@@ -14,6 +14,9 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 - **Trakt-list collections show "Trakt list not found or not public"** (29 Nov). Cause: build has no Trakt client ID (`TRAKT_CLIENT_ID` blank), so every Trakt call fails. TMDB key is also blank. **Building (29 Nov):** workflow reads secret `TRAKT_CLIENT_ID` (+ optional `TMDB_API_KEY`).
 - **Update banner offers "1.2.0-beta.4"** = official NuvioTV (release build checks NuvioMedia/NuvioTV). Must not be installed from our app. **Building (29 Nov):** update check now reads GhostOfNoble/nuvio-echo-noble releases, and each build's version is `1.1.0-beta.6-noble.<run>` so it can tell what's newer. (Batch 1 item 4 mostly done by this.)
 
+- **Hero shows a zoomed-in portrait poster instead of a landscape picture** (29 Nov, e.g. "Mehmed: Fetihler Sultanı"). Cause: when an item has no landscape backdrop, the hero falls back to the poster (`NewLookHome.kt` ~line 1586: `preview.backdrop ?: details?.backdrop ?: item.imageUrl`). Fix: (a) Nabil adds a free TMDB key as secret `TMDB_API_KEY` (slot already in the workflow) so the app can look up backdrops; (b) code: hero never uses a portrait poster, asks TMDB for a full-resolution landscape backdrop, and skips the item if there is none. M, must-have.
+- **Turkish metadata (AIOMetadata)** moved to its own thread (outside this app).
+
 ## Batch 1 (proposed, not yet confirmed)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
 2. Live channels play straight away, skipping the details page. M, must-have.
