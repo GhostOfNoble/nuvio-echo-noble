@@ -46,6 +46,10 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
+## Decisions 29 Nov 18:00
+- TV guide: Nabil is fine with adding programme data (XMLTV) to his IPTV addon later. Ask before touching the live addon.
+- Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.
+
 ## Backlog
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
