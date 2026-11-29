@@ -39,7 +39,7 @@ internal val subtitleHttpClient: OkHttpClient by lazy {
 }
 
 internal val subtitleUnvalidatedTlsHttpClient: OkHttpClient by lazy {
-    PlayerPlaybackNetworking.trustAllPlaybackHttpClient.newBuilder()
+    PlayerPlaybackNetworking.playbackHttpClient.newBuilder()
         .subtitleDownloadDefaults()
         .build()
 }

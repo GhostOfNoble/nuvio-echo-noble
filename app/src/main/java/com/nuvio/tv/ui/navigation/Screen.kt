@@ -9,6 +9,12 @@ sealed class Screen(val route: String) {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
+        /** Live TV: Nabil's IPTV addon ids ("xtl:<row>:<stream>") and Stremio's "tv"/"channel" types. */
+        fun isLiveChannel(itemId: String, itemType: String): Boolean =
+            itemId.startsWith("xtl:", ignoreCase = true) ||
+                itemType.equals("tv", ignoreCase = true) ||
+                itemType.equals("channel", ignoreCase = true)
+
         fun createRoute(
             itemId: String,
             itemType: String,
@@ -20,11 +26,12 @@ sealed class Screen(val route: String) {
             playOnLoad: Boolean = false,
             manualSelection: Boolean = false
         ): String {
+            // Noble fork: live channels start playing straight away instead of stopping on the details page.
             val encodedItemId = encode(itemId)
             val encodedItemType = encode(itemType)
             val encodedAddon = addonBaseUrl?.let { encode(it) } ?: ""
             val encodedHeroBackdrop = heroBackdropUrl?.let { encode(it) } ?: ""
-            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=$playOnLoad&manualSelection=$manualSelection"
+            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=${playOnLoad || isLiveChannel(itemId, itemType)}&manualSelection=$manualSelection"
         }
     }
     data object Stream : Screen("stream/{videoId}/{contentType}/{title}?poster={poster}&backdrop={backdrop}&logo={logo}&season={season}&episode={episode}&episodeName={episodeName}&genres={genres}&year={year}&contentId={contentId}&contentName={contentName}&runtime={runtime}&manualSelection={manualSelection}&returnToDetailOnBack={returnToDetailOnBack}&returnToHomeOnBack={returnToHomeOnBack}&startFromBeginning={startFromBeginning}&contentLanguage={contentLanguage}&profileId={profileId}") {

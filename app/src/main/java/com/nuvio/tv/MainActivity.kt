@@ -237,6 +237,20 @@ open class MainActivity : ComponentActivity() {
     lateinit var deepLinkHandler: DeepLinkHandler
 
     private val pendingDeepLinkUrl = MutableStateFlow<String?>(null)
+
+    // Noble fork: addon links ask before installing.
+    private class AddonInstallPrompt(val url: String, val answer: kotlinx.coroutines.CompletableDeferred<Boolean>)
+    private val addonInstallPrompt = MutableStateFlow<AddonInstallPrompt?>(null)
+
+    private suspend fun askToInstallAddon(url: String): Boolean {
+        val prompt = AddonInstallPrompt(url, kotlinx.coroutines.CompletableDeferred())
+        addonInstallPrompt.value = prompt
+        return try {
+            prompt.answer.await()
+        } finally {
+            if (addonInstallPrompt.value === prompt) addonInstallPrompt.value = null
+        }
+    }
     private val pendingLaunchIntent = MutableStateFlow<Intent?>(null)
 
     private lateinit var jankStats: JankStats
@@ -732,6 +746,10 @@ open class MainActivity : ComponentActivity() {
                         val url = pendingDeepLink ?: return@LaunchedEffect
                         val deepLink = DeepLinkParser.parse(url)
                         if (deepLink is AppDeepLink.AddonInstall && (needsEssentialAddonSetup || !setupDone)) {
+                            if (!askToInstallAddon(deepLink.manifestUrl)) {
+                                if (pendingDeepLinkUrl.value == url) pendingDeepLinkUrl.value = null
+                                return@LaunchedEffect
+                            }
                             Toast.makeText(context, context.getString(R.string.addon_installing), Toast.LENGTH_SHORT).show()
                             val installResult = deepLinkHandler.installAddon(deepLink.manifestUrl)
                             if (pendingDeepLinkUrl.value == url) {
@@ -739,6 +757,15 @@ open class MainActivity : ComponentActivity() {
                             }
                             Toast.makeText(context, installResult.message, Toast.LENGTH_LONG).show()
                         }
+                    }
+
+                    val addonPrompt by addonInstallPrompt.collectAsState()
+                    addonPrompt?.let { prompt ->
+                        com.nuvio.tv.ui.components.AddonInstallConfirmationDialog(
+                            manifestUrl = prompt.url,
+                            onConfirm = { prompt.answer.complete(true) },
+                            onDismiss = { prompt.answer.complete(false) }
+                        )
                     }
 
                     if (needsEssentialAddonSetup) {
@@ -892,6 +919,10 @@ open class MainActivity : ComponentActivity() {
                                 }
                             }
                             is AppDeepLink.AddonInstall -> {
+                                if (!askToInstallAddon(deepLink.manifestUrl)) {
+                                    if (pendingDeepLinkUrl.value == url) pendingDeepLinkUrl.value = null
+                                    return@LaunchedEffect
+                                }
                                 navController.navigate(Screen.AddonManager.route) {
                                     launchSingleTop = true
                                 }

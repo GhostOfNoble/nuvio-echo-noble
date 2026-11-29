@@ -17,7 +17,7 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 - **Hero shows a zoomed-in portrait poster instead of a landscape picture** (29 Nov, e.g. "Mehmed: Fetihler Sultanı"). Cause: when an item has no landscape backdrop, the hero falls back to the poster (`NewLookHome.kt` ~line 1586: `preview.backdrop ?: details?.backdrop ?: item.imageUrl`). Fix: (a) Nabil adds a free TMDB key as secret `TMDB_API_KEY` (slot already in the workflow) so the app can look up backdrops; (b) code: hero never uses a portrait poster, asks TMDB for a full-resolution landscape backdrop, and skips the item if there is none. M, must-have.
 - **Turkish metadata (AIOMetadata)** moved to its own thread (outside this app).
 
-## Batch 1 (agreed list, 29 Nov; waiting for "make the change" + TMDB key)
+## Batch 1 (agreed 29 Nov, building as noble.4)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
 2. Live channels play straight away, skipping the details page. M, must-have.
 3. Hero uses full-resolution landscape backdrops, never a zoomed poster (needs `TMDB_API_KEY` secret). M, must-have.
@@ -27,6 +27,8 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 - Done already: self-update from GhostOfNoble releases (build 3).
 
 ## Backlog
+- **Playback intro still says "nuvio echo"** (animated logo before playback, `PlaybackIntro.kt`). Rebrand to Noble or turn off. S.
+- **Live channels:** they now skip the details page, but whether they start without a source list depends on the profile's auto-play setting ("First source"). If a list still shows, force auto-play for live channels. S.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
 - **Production team of agents + master manual in Google Drive.** Separate thread, after Batch 1.

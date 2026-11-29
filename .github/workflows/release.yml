@@ -101,10 +101,10 @@ jobs:
           tag="v${version}-noble.${GITHUB_RUN_NUMBER}"
           echo "TAG=$tag" >> "$GITHUB_ENV"
           mkdir -p out
-          for f in app/build/outputs/apk/full/release/*.apk; do
-            name=$(basename "$f" .apk | sed -E 's/^app-full-//; s/-release$//')
-            cp "$f" "out/NuvioNoble-${tag}-${name}.apk"
-          done
+          # Only the two APKs we use, under fixed names, so
+          # .../releases/latest/download/Noble-universal.apk always gets the newest build.
+          cp app/build/outputs/apk/full/release/app-full-universal-release.apk out/Noble-universal.apk
+          cp app/build/outputs/apk/full/release/app-full-armeabi-v7a-release.apk out/Noble-armeabi-v7a.apk
           ls -la out
 
       - name: Publish GitHub Release
@@ -115,7 +115,7 @@ jobs:
           {
             echo "Build of commit ${GITHUB_SHA::7}. Gradle build took $(( GRADLE_SECONDS / 60 )) min $(( GRADLE_SECONDS % 60 )) s."
             echo
-            echo "If unsure, use the **universal** APK. It works on every device, including Fire Stick."
+            echo "TV boxes and Fire Stick: **Noble-armeabi-v7a.apk** (smaller). If that does not install, use **Noble-universal.apk**."
             if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
           } > notes.md
           gh release create "$TAG" out/*.apk --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"

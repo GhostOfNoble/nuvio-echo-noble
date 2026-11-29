@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Noble fork strings (English only). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="noble_addon_install_confirm_title">Install this addon?</string>
+    <string name="noble_addon_install_confirm_subtitle">A link wants to add an addon from %1$s. Only install addons you trust.</string>
+    <string name="noble_addon_install_confirm_action">Install</string>
+</resources>

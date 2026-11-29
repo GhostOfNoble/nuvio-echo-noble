@@ -78,7 +78,8 @@ class ProfileDataStore @Inject constructor(
         flow {
             migrateGeneralSettings()
             emitAll(profileDataStoreFactory.get(profileId, GENERAL_SETTINGS_FEATURE).data.map { prefs ->
-                prefs[confirmExitEnabledKey] ?: false
+                // Noble fork: on by default, so Back at the home screen asks once, then closes the app.
+                prefs[confirmExitEnabledKey] ?: true
             })
         }
     }

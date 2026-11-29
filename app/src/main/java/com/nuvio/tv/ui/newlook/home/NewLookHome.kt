@@ -508,7 +508,8 @@ internal fun NewLookHomeContent(
                 HeroSlide(
                     key = item.id,
                     title = item.name,
-                    backdrop = item.backdropUrl ?: d?.backdrop,
+                    // Noble fork: TMDB's landscape backdrop (w1280) first; an addon's "background" can be a portrait poster.
+                    backdrop = d?.backdrop ?: item.backdropUrl,
                     logo = item.logo ?: d?.logo,
                     typeLabel = if (isSeries) showLabel else movieLabel,
                     genre = item.genres.firstOrNull() ?: d?.genres?.firstOrNull(),
@@ -1034,7 +1035,7 @@ internal fun NewLookHomeContent(
                         onWatchNow = { heroItem?.let { onWatchNow(it.id, it.apiType, "") } },
                         onWatchNowLongClick = {
                             heroItem?.let { item ->
-                                val backdrop = item.backdropUrl ?: slides.getOrNull(slide)?.backdrop
+                                val backdrop = slides.getOrNull(slide)?.backdrop ?: item.backdropUrl
                                 if (!backdrop.isNullOrBlank()) onSaveHomeTheme(item.name, backdrop)
                             }
                         },
@@ -1583,7 +1584,8 @@ private fun RowCard(
     open: Boolean
 ) {
     val preview = item.heroPreview
-    val backdrop = preview.backdrop ?: details?.backdrop ?: item.imageUrl
+    // Noble fork: never fall back to the portrait poster (it was shown zoomed in); TMDB's landscape backdrop first.
+    val backdrop = details?.backdrop ?: preview.backdrop
     val logo = preview.logo ?: details?.logo
     when {
         row.onlyPlaceholders -> SkeletonCard(row.cardWidth(dims), row.cardHeight(dims), onFocusChanged, modifier)

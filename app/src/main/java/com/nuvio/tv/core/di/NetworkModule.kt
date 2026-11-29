@@ -145,8 +145,8 @@ object NetworkModule {
     }
 
     /**
-     * Permissive client for addon-provided URLs, including self-hosted servers with self-signed
-     * certificates. Uses a separate cache from first-party traffic.
+     * Client for addon-provided URLs. Uses a separate cache from first-party traffic.
+     * Noble fork: certificates are checked normally (no trust-all).
      *
      * Do not use for first-party endpoints.
      */
@@ -157,18 +157,8 @@ object NetworkModule {
         @ApplicationContext context: Context,
         okHttpClient: OkHttpClient
     ): OkHttpClient {
-        val trustAllManager = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-        }
-        val sslContext = SSLContext.getInstance("TLS").apply {
-            init(null, arrayOf<TrustManager>(trustAllManager), SecureRandom())
-        }
         return okHttpClient.newBuilder()
             .cache(Cache(File(context.cacheDir, "addon_http_cache"), 50L * 1024 * 1024))
-            .sslSocketFactory(sslContext.socketFactory, trustAllManager)
-            .hostnameVerifier { _, _ -> true }
             // Home asks one addon for many catalogs at once (and meta for what's focused): at OkHttp's
             // default of 5 per host they queued behind each other.
             .dispatcher(Dispatcher().apply {
