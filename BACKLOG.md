@@ -35,6 +35,8 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 - **Menus feel laggy.** Performance pass later. M–L.
 - **Production team of agents + master manual in Google Drive.** Separate thread, after Batch 1.
 
+- **Google TV integration** (29 Nov). Noble already has Echo's code to add Continue Watching items to Google TV's "Continue watching" row and a "Noble" channel, opening straight into Noble. First: Nabil checks whether Noble items appear on the Google TV home after watching something. If not, fix that. Google TV's personalised "For you" suggestions only take content from Google's partner apps, so a sideloaded app probably can't appear there (unconfirmed). S–M.
+
 ## Batch 2
 - "Top 20 Today" movie and show rows with big rank numbers, built in. M.
 - Simple mode for Mum: bigger tiles, thick coloured focus border, no text, no side menu. M–L.
