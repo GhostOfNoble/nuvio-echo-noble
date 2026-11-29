@@ -20,6 +20,7 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 ## Next fix (from Batch 1 test, 29 Nov — not started, waiting for "make the change")
 1. **Live TV still needs too many clicks.** Path tested: IPTV collection > Live Football > Today > Barcelona game > details > source list (IPTV Live / IPTV Live HLS Backup) > pick > intro logo > playback. Wanted: press the game/channel and it plays the first source (IPTV Live). Likely cause: event items don't use the `xtl:` id / `tv` type the build checks, and playback still shows the source list when the profile's auto-play is Manual. Fix: treat anything from the IPTV addons (`com.nabil.iptv`, `com.nabil.iptv.mum`) as live, skip details, and always auto-play the first source for live. M, must-have.
 2. **Intro logo ("nuvio echo") before playback.** Show it only when starting a movie or show for the first time. Never on Continue Watching / resume, never on live TV. Also rebrand it to Noble (or drop it). S–M, must-have.
+3. **Hero: IPTV items still show a zoomed-in portrait tile** (everything else now looks right). IPTV items have no TMDB match, so the hero uses the addon's portrait artwork. Options: skip IPTV items in the hero, or show the channel logo/art centred on a blurred or coloured backdrop instead of zooming it. May become part of a bigger UI change Nabil has in mind. S–M.
 
 ## Batch 1 (agreed 29 Nov, building as noble.4)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
