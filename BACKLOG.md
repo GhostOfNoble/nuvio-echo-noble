@@ -53,6 +53,9 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Live TV cushion: same place, on by default. Plays 3% slower until ~20 s is buffered.
 - Not in this build: OK showing a banner (OK still pauses), a dark-mode mock-up before build (skipped to keep moving; review on the TV instead).
 
+## Fix for Phase 3 build (from noble.6 test, 29 Nov 18:41)
+- **IPTV films and shows: Play goes straight into playback.** They load again in noble.6, but Play still opens the source picker, and IPTV only ever has one source. Anything from the IPTV addons should be one press, like live TV. Fits with one-click play below. S, must-have.
+
 ## Requested 29 Nov 18:19 (decided: goes in Phase 3)
 - **One-click play for films and episodes.** Play goes straight into the film or episode with no source or quality list. If a source hasn't started showing picture within about 10 seconds, move to the next source and say "Trying next source". What exists already: Settings > Playback > Auto-play "First stream" skips the list; the Beta "Source fallback" (on) only moves on when a link is plainly dead (404/403), not when it's slow or stuck. Needed: the 10 s no-picture timeout + "Trying next source" message, and First stream on by default. S–M, must-have. Nabil chose Phase 3 (Fast and polished).
 
