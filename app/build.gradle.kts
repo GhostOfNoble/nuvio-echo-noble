@@ -373,6 +373,10 @@ androidComponents {
     onVariants(selector().withBuildType("beta")) { variant ->
         variant.applicationId.set("com.nuviobeta.tv")
     }
+    // Noble fork: own app ID so it installs alongside official Nuvio (com.nuvio.tv) and Echo (com.nuviobeta.tv).
+    onVariants(selector().withBuildType("release").withFlavor("distribution" to "full")) { variant ->
+        variant.applicationId.set("com.noble.nuviotv")
+    }
 }
 
 afterEvaluate {
