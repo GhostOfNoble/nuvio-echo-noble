@@ -49,10 +49,19 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "cmake;3.22.1" > /dev/null
 
-      - name: Write build settings (no secrets)
+      - name: Write build settings
+        env:
+          # Nuvio's official account server. The address is public (see NuvioMedia/self-host);
+          # the publishable key is public client config too, but is kept in a repo secret anyway.
+          NUVIO_SUPABASE_URL: https://api.nuvio.tv
+          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
         run: |
+          if [ -z "$NUVIO_SUPABASE_ANON_KEY" ]; then echo "::warning::NUVIO_SUPABASE_ANON_KEY secret not set: Nuvio account sign-in will not work in this build"; fi
           cat > local.properties <<PROPS
           sdk.dir=$ANDROID_HOME
+          NUVIO_SUPABASE_URL=$NUVIO_SUPABASE_URL
+          NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY
+          AVATAR_PUBLIC_BASE_URL=$NUVIO_SUPABASE_URL/storage/v1/object/public/avatars
           USE_LOCAL_FFMPEG_DECODER=false
           DOVI_NATIVE_ENABLED=true
           DOVI_EXTRACTOR_HOOK_READY=true
