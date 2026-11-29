@@ -6,8 +6,7 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 ## Done
 - **Test build** (v1.1.0-beta.6-noble.1, 29 Nov 2026): own app ID `com.noble.nuviotv`, signed release workflow, GitHub Release. Build time 19 min.
 
-## Next fix
-_Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
+## Findings and fixes so far (29 Nov 2026)
 - **Nuvio account sign-in does not work** (TV shows "QR unavailable" / "An unexpected error occurred"), as expected with no Supabase values in the build. Nabil prefers (b): build with Nuvio's own account server (`https://api.nuvio.tv`) and its publishable key, kept in Actions secrets. Nuvio's self-host repo publishes both and calls the key "public client configuration, not a secret". Maintainers have given no yes/no on forks using it (issues #4717, #4728 were closed by a bot). Free test done (29 Nov): "Connect to custom server" with `https://api.nuvio.tv` works but only offers email/password, because the server's discovery document doesn't advertise QR (TV) login and custom mode sends QR to api.nuvio.tv/tv-login. Building with the values (official mode) turns QR on and uses nuvio.tv/tv-login, like the normal app. **Done in build 2 (QR sign-in and sync confirmed on TV):** workflow writes the official server address and the NUVIO_SUPABASE_ANON_KEY secret into local.properties. Fallback: (a) JSON import per profile.
 - **arm64-v8a APK "not compatible" on the Google TV Streamer.** Use universal or armeabi-v7a (32-bit) on the Streamer and Fire Stick. Consider making the release notes say so.
 
