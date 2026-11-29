@@ -46,6 +46,9 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
+## Feedback from noble.8 test (29 Nov 19:44, not started)
+- **Live TV settings leak between profiles.** Turning on "Start in last channel" on Mum's profile turned it on for Nabil too, and he was dropped into her channel. Fix: keep start-in-last-channel, the last/previous channel and the live cushion per profile (like simple mode already is). Open on boot stays per TV, since it's about the device. S, must-have.
+
 ## Fixes from noble.7 test (29 Nov 19:10; go given 19:17, building as noble.8)
 - **Can't get into Settings from the left menu.** Cause (found in code): since noble.5 the menu opens a section on focus and keeps focus in the menu while it loads. Right/OK then hands focus to the screen through a focus hook that Search, Genres, Calendar and Library use but Settings doesn't, so nothing happens. Fix: fall back to moving focus right when the screen has no hook (and give Settings the hook). S, must-have.
 - **Mum mode setting can't be found.** It sat under Playback > Buffer & Network, which only shows for the ExoPlayer engine. Fix: new "Noble" section at the top of Settings holding Mum mode (simple mode, open on boot) and Live TV (start in last channel, live cushion). S, must-have.
