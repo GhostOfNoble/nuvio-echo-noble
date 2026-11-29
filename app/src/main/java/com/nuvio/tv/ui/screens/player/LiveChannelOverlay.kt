@@ -17,12 +17,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.core.live.LiveChannel
 import com.nuvio.tv.core.live.LiveChannels
+import com.nuvio.tv.core.live.LiveGuide
 
 /** Noble fork: one row of the live channel list. [section] starts a new heading above it. */
 internal data class LiveMenuEntry(val channel: LiveChannel, val section: String?)
@@ -69,8 +74,15 @@ internal fun LiveChannelOverlays(
     currentId: String,
     bannerVisible: Boolean,
     bannerName: String,
-    bannerLogo: String?
+    bannerLogo: String?,
+    /** Noble fork (TV guide): the schedule panel beside the list has the keys, at this programme. */
+    guideFocused: Boolean = false,
+    guideIndex: Int = 0
 ) {
+    // Redraw when programmes arrive or reminders change.
+    val guideUpdates by LiveGuide.updates.collectAsState()
+    val currentChannel = entries.firstOrNull { it.channel.id == currentId }?.channel ?: LiveChannels.find(currentId)
+    LaunchedEffect(currentId) { currentChannel?.let { LiveGuide.load(it) } }
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = bannerVisible && !listOpen,
@@ -97,8 +109,37 @@ internal fun LiveChannelOverlays(
                 }
                 Column {
                     Text(bannerName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    val (cur, next) = remember(guideUpdates, currentId) { LiveGuide.nowAndNext(currentId) }
+                    if (cur != null) {
+                        Text(
+                            "Now: ${cur.title}  ·  until ${clock(cur.end)}",
+                            color = Color.White,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 640.dp)
+                        )
+                        val total = (cur.end - cur.start).coerceAtLeast(1)
+                        val done = (LiveGuide.nowSec() - cur.start).coerceIn(0, total)
+                        Box(
+                            Modifier.padding(vertical = 5.dp).width(240.dp).height(3.dp).clip(RoundedCornerShape(2.dp))
+                                .background(Color(0x33FFFFFF))
+                        ) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(done.toFloat() / total).background(Color(0xFFFFC233)))
+                        }
+                    }
+                    if (next != null) {
+                        Text(
+                            "Next: ${next.title}  ·  ${clock(next.start)}",
+                            color = Muted,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 640.dp)
+                        )
+                    }
                     Text(
-                        "▲ ▼ change channel   ◀ channel list",
+                        "▲ ▼ change channel   ◀ channel list and guide",
                         color = Muted,
                         fontSize = 14.sp
                     )
@@ -116,11 +157,12 @@ internal fun LiveChannelOverlays(
             LaunchedEffect(selectedIndex, entries.size) {
                 if (entries.isNotEmpty()) listState.animateScrollToItem((selectedIndex - 3).coerceAtLeast(0))
             }
+            Row {
             Box(
                 Modifier
                     .fillMaxHeight()
                     .width(420.dp)
-                    .background(Brush.horizontalGradient(listOf(Panel, Panel, Color.Transparent)))
+                    .background(Panel)
             ) {
                 if (entries.isEmpty()) {
                     Text(
@@ -150,7 +192,7 @@ internal fun LiveChannelOverlays(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (selected) Highlight else Color.Transparent)
                                     .padding(horizontal = 12.dp)
-                                    .height(52.dp),
+                                    .height(60.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
@@ -160,15 +202,27 @@ internal fun LiveChannelOverlays(
                                     modifier = Modifier.size(width = 56.dp, height = 36.dp)
                                 )
                                 Spacer(Modifier.width(14.dp))
-                                Text(
-                                    entry.channel.name,
-                                    color = if (selected) Color.Black else Color.White,
-                                    fontSize = 17.sp,
-                                    fontWeight = if (playing) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                LaunchedEffect(entry.channel.id) { LiveGuide.load(entry.channel) }
+                                val onNow = remember(guideUpdates, entry.channel.id) { LiveGuide.nowAndNext(entry.channel.id).first }
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        entry.channel.name,
+                                        color = if (selected) Color.Black else Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = if (playing) FontWeight.Bold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (onNow != null) {
+                                        Text(
+                                            onNow.title,
+                                            color = if (selected) Color(0xFF3A3F4B) else Muted,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                                 if (playing) {
                                     Text("● LIVE", color = if (selected) Color(0xFFB00020) else Color(0xFFFF5A5F), fontSize = 12.sp)
                                 }
@@ -177,6 +231,85 @@ internal fun LiveChannelOverlays(
                     }
                 }
             }
+            entries.getOrNull(selectedIndex)?.channel?.let { channel ->
+                GuidePanel(channel, guideFocused, guideIndex, guideUpdates)
+            }
+            }
         }
     }
 }
+
+/** Noble fork: the selected channel's programmes, beside the list. Right moves in; OK sets a reminder. */
+@Composable
+private fun GuidePanel(channel: LiveChannel, focused: Boolean, index: Int, updates: Int) {
+    val programmes = remember(updates, channel.id) { LiveGuide.upcoming(channel.id) }
+    Column(
+        Modifier
+            .fillMaxHeight()
+            .width(460.dp)
+            .background(Color(0xE60B0C12))
+            .padding(horizontal = 24.dp, vertical = 32.dp)
+    ) {
+        Text(channel.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(
+            if (focused) "OK sets a reminder (switches over when it starts)   ◀ back" else "▶ see what's on",
+            color = Muted,
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(14.dp))
+        if (programmes.isEmpty()) {
+            Text("No guide for this channel.", color = Muted, fontSize = 15.sp)
+            return@Column
+        }
+        val listState = rememberLazyListState()
+        LaunchedEffect(index, focused) { if (focused) listState.animateScrollToItem((index - 2).coerceAtLeast(0)) }
+        LazyColumn(state = listState) {
+            itemsIndexed(programmes) { i, p ->
+                val selected = focused && i == index
+                val reminder = LiveGuide.hasReminder(channel.id, p)
+                val on = p.isOnAt(LiveGuide.nowSec())
+                Column(
+                    Modifier
+                        .padding(vertical = 3.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) Highlight else Color.Transparent)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (on) "Now" else clock(p.start),
+                            color = if (selected) Color.Black else if (on) Color(0xFFFFC233) else Muted,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.width(56.dp)
+                        )
+                        Text(
+                            p.title,
+                            color = if (selected) Color.Black else Color.White,
+                            fontSize = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (reminder) Text("⏰", fontSize = 14.sp)
+                    }
+                    if (selected && p.description.isNotBlank()) {
+                        Text(
+                            p.description,
+                            color = Color(0xFF3A3F4B),
+                            fontSize = 13.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 56.dp, top = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun clock(epochSec: Long): String =
+    java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))

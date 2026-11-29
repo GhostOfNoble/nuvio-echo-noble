@@ -29,4 +29,7 @@
     <string name="noble_play_timer">Show play timer</string>
     <string name="noble_play_timer_sub">After each Play, shows how long it took to the picture. Turn the playback intro off while timing.</string>
     <string name="noble_play_timer_result">Play took %1$s s: sources %2$s s, link %3$s s, picture %4$s s</string>
+    <string name="noble_reminder_set">Reminder set: %1$s. Noble will switch over when it starts.</string>
+    <string name="noble_reminder_cleared">Reminder removed: %1$s</string>
+    <string name="noble_reminder_starting">Starting now: %1$s on %2$s</string>
 </resources>

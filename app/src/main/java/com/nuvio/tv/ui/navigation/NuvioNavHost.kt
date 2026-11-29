@@ -90,6 +90,7 @@ fun NuvioNavHost(
                 com.nuvio.tv.ui.screens.calendar.CalendarReminderHost(navController)
                 com.nuvio.tv.ui.screens.detail.ReleaseReminderHost(navController)
                 StartInLastChannel(navController)
+                LiveReminderSwitcher(navController)
             }
         }
     }
@@ -123,6 +124,49 @@ private fun StartInLastChannel(navController: NavHostController) {
                 returnToHomeOnBack = true
             )
         )
+    }
+}
+
+/**
+ * Noble fork: TV guide reminders. When a programme with a reminder starts (kick-off), the app switches to its
+ * channel, from wherever it is, and says why.
+ */
+@Composable
+private fun LiveReminderSwitcher(navController: NavHostController) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(15_000)
+            val due = com.nuvio.tv.core.live.LiveGuide.takeDue() ?: continue
+            val channel = due.channel
+            android.widget.Toast.makeText(
+                context,
+                context.getString(com.nuvio.tv.R.string.noble_reminder_starting, due.title, channel.name),
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+            navController.navigate(
+                Screen.Stream.createRoute(
+                    videoId = channel.id,
+                    contentType = channel.type,
+                    title = channel.name,
+                    poster = channel.poster,
+                    logo = channel.logo,
+                    contentId = channel.id,
+                    contentName = channel.name,
+                    returnToHomeOnBack = true
+                )
+            ) {
+                // Whatever was playing is replaced, so two players never run at once.
+                val stack = navController.currentBackStack.value
+                val playing = when {
+                    stack.any { it.destination.route == Screen.Stream.route } -> Screen.Stream.route
+                    stack.any { it.destination.route == Screen.Player.route } -> Screen.Player.route
+                    else -> null
+                }
+                if (playing != null) popUpTo(playing) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
     }
 }
 

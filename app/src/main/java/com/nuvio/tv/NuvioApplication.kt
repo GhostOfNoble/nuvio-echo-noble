@@ -88,6 +88,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         com.nuvio.tv.core.live.LiveChannels.init(this)
         com.nuvio.tv.core.mum.SimpleMode.init(this)
         com.nuvio.tv.core.noble.PlayTimer.init(this)
+        com.nuvio.tv.core.live.LiveGuide.init(this)
         super.onCreate()
         SentryInitializer.start(this, sentrySettingsDataStore)
         PluginRuntimeHooks.onApplicationCreate(this)

@@ -50,7 +50,12 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - **Live TV settings leak between profiles.** Turning on "Start in last channel" on Mum's profile turned it on for Nabil too, and he was dropped into her channel. Fix: keep start-in-last-channel, the last/previous channel and the live cushion per profile (like simple mode already is). Open on boot stays per TV, since it's about the device. S, must-have.
 - **Favourites row** on Mum's Home, on/off in Settings > Noble (off by default); hold OK on a channel on her Home to add/remove. **Most watched row** from channels she stays on for a minute or more (on by default). Photo on the tile: later, needs her photo. M.
 - **Play timer** (Settings > Noble > Speed check): after Play, a note with total time split into sources / link / picture, for the speed pass. S.
-- Not in noble.9: TV guide and sports (Phase 5) wait on the addon's programme data; Google TV row dropped (Nabil uses the Projectivy launcher).
+- Google TV row dropped (Nabil uses the Projectivy launcher).
+
+## noble.10: Phase 5 TV guide (29 Nov 21:10)
+- Found: the IPTV addon already reads the provider's guide (get_short_epg), shows Now/Next in channel descriptions, and already has football rows matched to ESPN fixtures plus a My Team tab. So most of the "sports hub" exists in the addon.
+- App: live banner shows Now (with progress) and Next; channel list shows what's on under each channel; Right opens the selected channel's schedule; OK on a later programme sets a reminder, and at start time the app switches to that channel from anywhere (kick-off auto-switch). Per profile. L, must-have.
+- Data: app asks the addon for `/guide/<streamId>.json`, falling back to the addon's existing `/debug/epg/<streamId>/12`, so it works with no addon change. Optional addon change (cached, tidier) drafted in project files, for Nabil to paste into Cloudflare himself.
 - **Mum mode Home: IPTV only.** In simple mode, Home should show only her IPTV rows (channels, categories, Turkish content from her IPTV addon), with no Top 20, hero or other built-in/add-on rows. S-M, must-have (Phase 4 polish).
 
 ## Fixes from noble.7 test (29 Nov 19:10; go given 19:17, building as noble.8)

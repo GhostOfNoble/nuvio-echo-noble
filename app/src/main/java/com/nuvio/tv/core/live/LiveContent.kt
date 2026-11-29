@@ -19,6 +19,9 @@ object LiveContent {
 
     @Volatile private var idPrefixes: Set<String> = FIXED_PREFIXES
     @Volatile private var addonBaseUrls: Set<String> = emptySet()
+    /** Noble fork: the installed IPTV addons' base URLs as installed (the TV guide asks them for programmes). */
+    @Volatile var liveAddonBaseUrls: List<String> = emptyList()
+        private set
 
     fun isLiveAddonId(addonId: String?): Boolean =
         addonId?.startsWith(LIVE_ADDON_ID_PREFIX, ignoreCase = true) == true
@@ -31,6 +34,7 @@ object LiveContent {
                 prefix.length >= 2 && COMMON_PREFIXES.none { prefix.startsWith(it, ignoreCase = true) }
             }
         addonBaseUrls = live.map { normalize(it.baseUrl) }.toSet()
+        liveAddonBaseUrls = live.map { it.baseUrl }
     }
 
     /** Anything served by the IPTV addons, live or on demand (by the id prefixes they declare). */

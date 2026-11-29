@@ -247,6 +247,10 @@ private fun PlayerScreenContent(
     var liveListOpen by remember { mutableStateOf(false) }
     var liveListIndex by remember { mutableStateOf(0) }
     var liveMenu by remember { mutableStateOf<List<LiveMenuEntry>>(emptyList()) }
+    // Noble fork (TV guide): the schedule panel beside the list, and the programme picked in it.
+    var liveGuideFocused by remember { mutableStateOf(false) }
+    var liveGuideIndex by remember { mutableStateOf(0) }
+    val playerContext = androidx.compose.ui.platform.LocalContext.current
     var liveBannerVisible by remember { mutableStateOf(liveChannelId != null) }
     val liveCurrentChannel = remember(liveChannelId) {
         liveChannelId?.let { id ->
@@ -280,6 +284,7 @@ private fun PlayerScreenContent(
         val (entries, index) = buildLiveMenu(id)
         liveMenu = entries
         liveListIndex = index
+        liveGuideFocused = false
         liveListOpen = true
         viewModel.hideControls()
     }
@@ -765,6 +770,41 @@ private fun PlayerScreenContent(
                 if (liveChannelId != null) {
                     val code = keyEvent.nativeKeyEvent.keyCode
                     val down = keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    if (liveListOpen && liveGuideFocused) {
+                        // The guide panel: Up/Down through the programmes, OK sets a reminder, Left/Back to the list.
+                        val channel = liveMenu.getOrNull(liveListIndex)?.channel
+                        val programmes = channel?.let { com.nuvio.tv.core.live.LiveGuide.upcoming(it.id) }.orEmpty()
+                        if (!down && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE)) {
+                            liveGuideFocused = false
+                        }
+                        if (down) {
+                            when (code) {
+                                KeyEvent.KEYCODE_DPAD_UP -> liveGuideIndex = (liveGuideIndex - 1).coerceAtLeast(0)
+                                KeyEvent.KEYCODE_DPAD_DOWN -> liveGuideIndex =
+                                    (liveGuideIndex + 1).coerceAtMost((programmes.size - 1).coerceAtLeast(0))
+                                KeyEvent.KEYCODE_DPAD_LEFT -> liveGuideFocused = false
+                                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                                    val programme = programmes.getOrNull(liveGuideIndex)
+                                    if (channel != null && programme != null && keyEvent.nativeKeyEvent.repeatCount == 0) {
+                                        if (programme.isOnAt(com.nuvio.tv.core.live.LiveGuide.nowSec())) {
+                                            if (!zapTo(channel)) liveListOpen = false
+                                        } else {
+                                            val set = com.nuvio.tv.core.live.LiveGuide.toggleReminder(channel, programme)
+                                            android.widget.Toast.makeText(
+                                                playerContext,
+                                                playerContext.getString(
+                                                    if (set) R.string.noble_reminder_set else R.string.noble_reminder_cleared,
+                                                    programme.title
+                                                ),
+                                                android.widget.Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
                     if (liveListOpen) {
                         // Back closes the list on release, so the release doesn't also leave the player.
                         if (!down && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE)) {
@@ -777,7 +817,15 @@ private fun PlayerScreenContent(
                                     (liveListIndex + 1).coerceAtMost((liveMenu.size - 1).coerceAtLeast(0))
                                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
                                     if (!zapTo(liveMenu.getOrNull(liveListIndex)?.channel)) liveListOpen = false
-                                KeyEvent.KEYCODE_DPAD_RIGHT -> liveListOpen = false
+                                KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                    val channel = liveMenu.getOrNull(liveListIndex)?.channel
+                                    if (channel != null && com.nuvio.tv.core.live.LiveGuide.upcoming(channel.id).isNotEmpty()) {
+                                        liveGuideIndex = 0
+                                        liveGuideFocused = true
+                                    } else {
+                                        liveListOpen = false
+                                    }
+                                }
                                 KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP ->
                                     liveListIndex = (liveListIndex - 8).coerceAtLeast(0)
                                 KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN ->
@@ -1768,7 +1816,9 @@ private fun PlayerScreenContent(
                 currentId = liveChannelId,
                 bannerVisible = liveBannerVisible && !uiState.showLoadingOverlay,
                 bannerName = liveCurrentChannel?.name.orEmpty(),
-                bannerLogo = liveCurrentChannel?.logo ?: liveCurrentChannel?.poster
+                bannerLogo = liveCurrentChannel?.logo ?: liveCurrentChannel?.poster,
+                guideFocused = liveGuideFocused,
+                guideIndex = liveGuideIndex
             )
         }
 
