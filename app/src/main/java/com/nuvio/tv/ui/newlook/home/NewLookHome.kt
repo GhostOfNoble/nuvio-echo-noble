@@ -371,8 +371,11 @@ internal fun NewLookHomeContent(
     } else {
         null
     }
-    val dims = remember(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp, highlightPercent, screenWidth, contentStart) {
-        NewLookDimens.of(uiState.posterCardWidthDp, uiState.posterCardCornerRadiusDp, highlightPercent)
+    // Noble fork: Mum mode shows tiles 40% bigger.
+    val simpleMode = com.nuvio.tv.core.mum.LocalSimpleMode.current
+    val posterWidthDp = if (simpleMode) (uiState.posterCardWidthDp * 1.4f).toInt() else uiState.posterCardWidthDp
+    val dims = remember(posterWidthDp, uiState.posterCardCornerRadiusDp, highlightPercent, screenWidth, contentStart) {
+        NewLookDimens.of(posterWidthDp, uiState.posterCardCornerRadiusDp, highlightPercent?.let { if (simpleMode) (it * 1.4f).toInt() else it })
             .withGrandWidth(screenWidth, contentStart)
     }
     val inset = chrome?.contentInset ?: 0.dp

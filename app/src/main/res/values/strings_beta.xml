@@ -101,7 +101,7 @@
         <item quantity="one">%d source</item>
         <item quantity="other">%d sources</item>
     </plurals>
-    <string name="player_source_fallback_searching">That source didn\'t play. Trying the next one…</string>
+    <string name="player_source_fallback_searching">Trying next source…</string>
 
     <string name="beta_settings_group_images">Images</string>
     <string name="beta_hardware_bitmaps_title">GPU image decoding</string>

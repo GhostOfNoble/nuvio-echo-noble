@@ -186,6 +186,7 @@ internal fun PlayerRuntimeController.initializePlayer(
         return
     }
     armAutoPlayHedge(url)
+    armStartTimeout(url)
     mpvMediaLoadPrepared = false
 
     scope.launch {

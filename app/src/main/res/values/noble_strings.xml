@@ -10,4 +10,10 @@
     <string name="noble_start_in_last_channel_sub">When the app opens, the last live channel you watched plays straight away. Back goes to Home.</string>
     <string name="noble_live_cushion">Live TV cushion</string>
     <string name="noble_live_cushion_sub">Plays live TV a touch slower until about 20 seconds are saved up, so channels stall less.</string>
+    <string name="noble_mum_mode_label">Mum mode</string>
+    <string name="noble_simple_mode">Simple mode for this profile</string>
+    <string name="noble_simple_mode_sub">Bigger tiles, a thick yellow focus border, no side menu and no profile switching. Back always goes home. To get out, hold Back for 3 seconds to open Settings.</string>
+    <string name="noble_open_on_boot">Open Noble when the TV turns on</string>
+    <string name="noble_open_on_boot_sub">Newer Fire TV sticks need the \"display over other apps\" permission for this; Noble asks for it when you turn this on.</string>
+    <string name="noble_open_on_boot_no_permission_screen">This TV has no screen for that permission. It can be granted from a computer with adb.</string>
 </resources>

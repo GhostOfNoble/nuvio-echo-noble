@@ -784,6 +784,15 @@ open class MainActivity : ComponentActivity() {
                         Screen.Home.route
                     }
                     val navController = rememberNavController()
+                    // Noble fork: Mum mode (simple mode per profile) and its way out: hold Back to open Settings.
+                    val simpleModeProfiles by com.nuvio.tv.core.mum.SimpleMode.profiles.collectAsState()
+                    val simpleMode = activeProfileId in simpleModeProfiles
+                    LaunchedEffect(activeProfileId) { com.nuvio.tv.core.mum.SimpleMode.activeProfileId = activeProfileId }
+                    LaunchedEffect(navController) {
+                        com.nuvio.tv.core.mum.SimpleMode.escape.collect {
+                            navController.navigate(Screen.Settings.route) { launchSingleTop = true }
+                        }
+                    }
                     var optimisticRoute by remember { mutableStateOf<String?>(null) }
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
                     val actualRoute = navBackStackEntry?.destination?.route
@@ -1088,6 +1097,7 @@ open class MainActivity : ComponentActivity() {
                               com.nuvio.tv.ui.screens.browse.LocalPosterColourMesh provides betaSettings.posterColourMesh,
                               com.nuvio.tv.ui.components.LocalTrailerVideoLayer provides betaSettings.trailerVideoLayer,
                               com.nuvio.tv.ui.newlook.LocalQuietFocus provides betaSettings.quietFocus,
+                              com.nuvio.tv.core.mum.LocalSimpleMode provides simpleMode,
                               com.nuvio.tv.ui.newlook.LocalQuietSelection provides betaSettings.quietSelection,
                               com.nuvio.tv.ui.newlook.LocalMenuGlass provides betaSettings.menuGlass,
                               com.nuvio.tv.ui.screens.detail.LocalDetailsAmbient provides
@@ -1107,7 +1117,7 @@ open class MainActivity : ComponentActivity() {
                                 activeProfileName = activeProfile?.name ?: "",
                                 activeProfileColorHex = activeProfile?.avatarColorHex ?: "#1E88E5",
                                 activeProfileAvatarImageUrl = activeProfileAvatarImageUrl,
-                                showProfileSelector = profiles.size > 1,
+                                showProfileSelector = profiles.size > 1 && !simpleMode,
                                 onSwitchProfile = handleSwitchProfile,
                                 onNavigate = { optimisticRoute = it },
                                 onExitApp = handleExitApp,
@@ -1116,7 +1126,8 @@ open class MainActivity : ComponentActivity() {
                                 },
                                 drawerIcon = { item, tint, modifier ->
                                     DrawerItemIcon(iconRes = item.iconRes, icon = item.icon, tint = tint, modifier = modifier)
-                                }
+                                },
+                                simpleMode = simpleMode
                             )
                           }
 
@@ -1244,8 +1255,18 @@ open class MainActivity : ComponentActivity() {
     // held Back key don't cascade through Compose BackHandlers (e.g. opening the sidebar
     // and then immediately exiting the app).
     val longPressBackHeld = mutableStateOf(false)
+    /** Noble fork: Back key repeats (about 20 a second after the first half second) before Mum mode's way out. */
+    private val SIMPLE_MODE_ESCAPE_REPEATS = 50
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Noble fork: in Mum mode, holding Back for about three seconds opens Settings (the only way out of it).
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == SIMPLE_MODE_ESCAPE_REPEATS && com.nuvio.tv.core.mum.SimpleMode.isActive
+        ) {
+            longPressBackHeld.value = true
+            com.nuvio.tv.core.mum.SimpleMode.requestEscape()
+            return true
+        }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (longPressBackHeld.value) {
                 if (event.action == KeyEvent.ACTION_UP) longPressBackHeld.value = false

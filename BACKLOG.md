@@ -46,6 +46,14 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
+## Phase 3 + 4 combined (go given 29 Nov 18:45, building as noble.7)
+- One-click play: Auto-play now defaults to "First stream"; any source with no picture after 10 s moves on with "Trying next source…" (torrents excluded).
+- IPTV films and shows: always first source, no picker.
+- Noble name in app-facing text (About credits Echo/Laking22 and Nuvio/NuvioMedia; licence credits unchanged).
+- Top 20 Today: already in the app (Echo built-in rows "Top 20 Movies/Shows Today", ranked, from TMDB). Nothing built; check they show on Home.
+- Mum mode (Settings > Playback > Buffer & Network > Mum mode, per profile, on this TV): simple mode = tiles 40% bigger, 5 dp yellow focus border, no side menu, no profile switching, Back goes Home then exit; hold Back 3 s opens Settings. Open Noble on power-on (boot receiver; Android 10+ needs "display over other apps").
+- Later: cleaner live overlay like NuvioPlusIPTV (nice-to-have); performance pass (needs timings on the devices); Mum's home = only her favourites; her photo + Favourites tile.
+
 ## Phase 2 "Live TV that feels like TV" (go given 29 Nov 18:10, building as noble.6)
 - Fix from noble.5 test: IPTV on-demand films and shows showed no content. Cause: noble.5 treated everything from the IPTV addons as live, so films/shows were sent straight to "play" as if they were channels. Now only `xtl:` ids, and other IPTV items whose type isn't movie/series, count as live.
 - Zapping while watching live: Up/Down = channel above/below in the list it was opened from, CH+/CH- too; Left opens the channel list (Last channel at the top, then the list, then other copies of the same channel); the remote's Last button jumps back. Channel banner for 5 s on each change. (Channel lists come from the catalog rows the app has loaded.)

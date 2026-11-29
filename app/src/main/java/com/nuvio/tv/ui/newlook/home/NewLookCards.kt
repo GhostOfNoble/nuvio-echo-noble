@@ -118,7 +118,12 @@ internal fun NewLookCard(
         animationSpec = androidx.compose.animation.core.tween(180),
         label = "cardRise"
     )
-    val focusedBorder = if (quietSelection) Border.None else Border(BorderStroke(1.dp, ring), shape = shape)
+    // Noble fork: Mum mode draws a thick yellow border so the focused tile is easy to see from the sofa.
+    val focusedBorder = when {
+        com.nuvio.tv.core.mum.LocalSimpleMode.current -> Border(BorderStroke(5.dp, Color(0xFFFFC233)), shape = shape)
+        quietSelection -> Border.None
+        else -> Border(BorderStroke(1.dp, ring), shape = shape)
+    }
     Card(
         onClick = onClick,
         onLongClick = onLongClick,

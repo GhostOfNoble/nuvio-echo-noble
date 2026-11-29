@@ -65,3 +65,29 @@ private fun PlayerRuntimeController.moveOnFromPick() {
     errorRetryJob?.cancel()
     if (!tryFallbackToNextSource(message, onExhausted = showError)) showError()
 }
+
+/** Noble fork: a source with no picture this long after it was started is given up for the next one. */
+private const val NOBLE_START_TIMEOUT_MS = 10_000L
+
+/**
+ * Noble fork: one-click play. Any source (picked by auto-play, by hand, or a fallback) that hasn't shown picture
+ * [NOBLE_START_TIMEOUT_MS] after it started moves on to the next source, and the player says "Trying next source".
+ * Paused-by-the-viewer and intro time don't count; a source that starts in time cancels it.
+ */
+internal fun PlayerRuntimeController.armStartTimeout(url: String) {
+    startTimeoutJob?.cancel()
+    startTimeoutJob = scope.launch {
+        var waitedMs = 0L
+        while (waitedMs < NOBLE_START_TIMEOUT_MS) {
+            delay(250)
+            if (pickStarted() || currentStreamUrl != url) return@launch
+            if (userPausedManually || com.nuvio.tv.core.intro.PlaybackIntroState.active.value) continue
+            if (!_uiState.value.error.isNullOrBlank() || _uiState.value.isTorrentStream) return@launch
+            waitedMs += 250
+        }
+        if (pickStarted() || currentStreamUrl != url) return@launch
+        Log.w(PlayerRuntimeController.TAG, "NOBLE_START_TIMEOUT: no picture after ${NOBLE_START_TIMEOUT_MS}ms; trying next source")
+        moveOnFromPick()
+    }
+}
+

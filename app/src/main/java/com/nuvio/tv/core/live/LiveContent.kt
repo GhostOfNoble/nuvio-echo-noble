@@ -33,6 +33,12 @@ object LiveContent {
         addonBaseUrls = live.map { normalize(it.baseUrl) }.toSet()
     }
 
+    /** Anything served by the IPTV addons, live or on demand (by the id prefixes they declare). */
+    fun isFromIptvAddon(itemId: String?): Boolean {
+        val id = itemId ?: return false
+        return idPrefixes.any { id.startsWith(it, ignoreCase = true) }
+    }
+
     fun isLiveAddonBaseUrl(baseUrl: String?): Boolean =
         !baseUrl.isNullOrBlank() && normalize(baseUrl) in addonBaseUrls
 

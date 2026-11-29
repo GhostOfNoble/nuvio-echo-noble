@@ -192,9 +192,11 @@ internal fun NewLookScaffold(
     onNavigate: (String) -> Unit,
     onExitApp: () -> Unit,
     navigateToRoute: (String) -> Unit,
-    drawerIcon: @Composable (item: DrawerItem, tint: Color, modifier: Modifier) -> Unit
+    drawerIcon: @Composable (item: DrawerItem, tint: Color, modifier: Modifier) -> Unit,
+    /** Noble fork: Mum mode. No menu or profile switching; Back from a menu screen goes Home, and from Home exits. */
+    simpleMode: Boolean = false
 ) {
-    val showMenu = currentRoute in rootRoutes
+    val showMenu = currentRoute in rootRoutes && !simpleMode
     val onHome = currentRoute == Screen.Home.route
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
@@ -284,6 +286,10 @@ internal fun NewLookScaffold(
         }
     }
 
+    BackHandler(enabled = simpleMode && currentRoute in rootRoutes) {
+        if (longPressBackHeld.value) return@BackHandler
+        if (currentRoute == Screen.Home.route) onExitApp() else navigateToRoute(Screen.Home.route)
+    }
     BackHandler(enabled = showMenu && !focusState.any) { openMenu() }
     BackHandler(enabled = showMenu && focusState.any) {
         if (longPressBackHeld.value) return@BackHandler
