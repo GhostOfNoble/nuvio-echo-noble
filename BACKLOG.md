@@ -56,7 +56,7 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Mum's Home showed only Continue Watching: her IPTV rows live inside collections (the addon sets showInHome false for her rows), and simple mode dropped collections. Fix: keep collections and IPTV rows. S, must-have.
 - Dragon Ball episode took 68 s with no move to the next source. Fix: "started" only counts once the loading screen is gone (an engine can report playing while loading), and a retry/engine switch of the same link no longer restarts the 10 s clock. S, must-have.
 - Timings (Nabil, 22:14-22:30): live 1.3 s; film 4.0 s (picture 3.4 s); reused link 2.8 s (picture 2.5 s). Almost all time is the stream server starting the video; app side is fast.
-- Nice-to-have: drop the addon's "⚽ On now ·" prefix from channel names in the live list/banner (the guide shows what's on already).
+- Live overlay polish (Nabil OK'd 22:42): channel names without the addon's "⚽ On now ·" lead-in, channel numbers in the list and banner, a clock and a bigger logo on the banner. S.
 
 ## noble.10: Phase 5 TV guide (29 Nov 21:10)
 - Found: the IPTV addon already reads the provider's guide (get_short_epg), shows Now/Next in channel descriptions, and already has football rows matched to ESPN fixtures plus a My Team tab. So most of the "sports hub" exists in the addon.

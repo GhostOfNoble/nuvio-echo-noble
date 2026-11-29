@@ -103,12 +103,31 @@ internal fun LiveChannelOverlays(
                         model = bannerLogo,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(width = 64.dp, height = 40.dp)
+                        modifier = Modifier.size(width = 96.dp, height = 60.dp).clip(RoundedCornerShape(10.dp))
                     )
-                    Spacer(Modifier.width(16.dp))
+                    Spacer(Modifier.width(18.dp))
                 }
                 Column {
-                    Text(bannerName, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    val number = remember(currentId) {
+                        LiveChannels.listFor(currentId).indexOfFirst { it.id == currentId }.takeIf { it >= 0 }?.plus(1)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (number != null) {
+                            Text("$number", color = Color(0xFFFFC233), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(12.dp))
+                        }
+                        Text(
+                            liveDisplayName(bannerName),
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 560.dp)
+                        )
+                        Spacer(Modifier.width(18.dp))
+                        Text(nowClock(), color = Muted, fontSize = 18.sp)
+                    }
                     val (cur, next) = remember(guideUpdates, currentId) { LiveGuide.nowAndNext(currentId) }
                     if (cur != null) {
                         Text(
@@ -139,7 +158,7 @@ internal fun LiveChannelOverlays(
                         )
                     }
                     Text(
-                        "▲ ▼ change channel   ◀ channel list and guide",
+                        "▲ ▼ channel   ◀ list and guide",
                         color = Muted,
                         fontSize = 14.sp
                     )
@@ -206,7 +225,7 @@ internal fun LiveChannelOverlays(
                                 val onNow = remember(guideUpdates, entry.channel.id) { LiveGuide.nowAndNext(entry.channel.id).first }
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        entry.channel.name,
+                                        (channelNumber(entries, index)?.let { "$it  " } ?: "") + liveDisplayName(entry.channel.name),
                                         color = if (selected) Color.Black else Color.White,
                                         fontSize = 17.sp,
                                         fontWeight = if (playing) FontWeight.Bold else FontWeight.Normal,
@@ -250,7 +269,7 @@ private fun GuidePanel(channel: LiveChannel, focused: Boolean, index: Int, updat
             .background(Color(0xE60B0C12))
             .padding(horizontal = 24.dp, vertical = 32.dp)
     ) {
-        Text(channel.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(liveDisplayName(channel.name), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Text(
             if (focused) "OK sets a reminder (switches over when it starts)   ◀ back" else "▶ see what's on",
             color = Muted,
@@ -313,3 +332,30 @@ private fun GuidePanel(channel: LiveChannel, focused: Boolean, index: Int, updat
 private fun clock(epochSec: Long): String =
     java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault())
         .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+/**
+ * Noble fork: the channel's name without the addon's "⚽ On now ·" / "LIVE ⚽ ·" lead-in (the guide already says
+ * what's on).
+ */
+internal fun liveDisplayName(name: String): String {
+    var out = name.trim()
+    val lead = Regex("^[^\\p{L}\\p{N}]*(?:LIVE|On now)[^\\p{L}\\p{N}]*·\\s*", RegexOption.IGNORE_CASE)
+    while (true) {
+        val next = out.replace(lead, "")
+        if (next == out) break
+        out = next.trim()
+    }
+    return out.ifBlank { name }
+}
+
+private fun nowClock(): String =
+    java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+/** A channel's number: its place in the "Channels" part of the list (1 up); none for the other parts. */
+private fun channelNumber(entries: List<LiveMenuEntry>, index: Int): Int? {
+    val start = entries.indexOfFirst { it.section == "Channels" }
+    if (start < 0 || index < start) return null
+    val end = entries.indexOfFirst { it.section != null && it.section != "Channels" && entries.indexOf(it) > start }
+    if (end in 1..index) return null
+    return index - start + 1
+}
