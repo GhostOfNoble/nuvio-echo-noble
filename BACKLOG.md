@@ -46,6 +46,10 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
+## Fixes from noble.7 test (29 Nov 19:10, not started)
+- **Can't get into Settings from the left menu.** Cause (found in code): since noble.5 the menu opens a section on focus and keeps focus in the menu while it loads. Right/OK then hands focus to the screen through a focus hook that Search, Genres, Calendar and Library use but Settings doesn't, so nothing happens. Fix: fall back to moving focus right when the screen has no hook (and give Settings the hook). S, must-have.
+- **Play on films/episodes still shows sources.** Most likely the saved Auto-play setting is Manual (the new default only applies when nothing was ever saved). Needs Settings working to switch it to First stream; if it still shows sources after that, investigate. S.
+
 ## Phase 3 + 4 combined (go given 29 Nov 18:45, building as noble.7)
 - One-click play: Auto-play now defaults to "First stream"; any source with no picture after 10 s moves on with "Trying next source…" (torrents excluded).
 - IPTV films and shows: always first source, no picker.
