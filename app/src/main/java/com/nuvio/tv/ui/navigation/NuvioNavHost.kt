@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.collectAsState
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -88,8 +89,39 @@ fun NuvioNavHost(
                 PlaybackIntroHost()
                 com.nuvio.tv.ui.screens.calendar.CalendarReminderHost(navController)
                 com.nuvio.tv.ui.screens.detail.ReleaseReminderHost(navController)
+                StartInLastChannel(navController)
             }
         }
+    }
+}
+
+/**
+ * Noble fork: with "Start in the last channel" on, the first time Home opens after the app starts, the last live
+ * channel plays straight away. Back from it returns to Home.
+ */
+@Composable
+private fun StartInLastChannel(navController: NavHostController) {
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!com.nuvio.tv.core.live.LiveChannels.startInLastChannel) return@LaunchedEffect
+        if (!com.nuvio.tv.core.live.LiveChannels.claimStartupChannel()) return@LaunchedEffect
+        val channel = com.nuvio.tv.core.live.LiveChannels.lastChannel() ?: return@LaunchedEffect
+        // Wait for Home (after the profile picker, if it shows), then give it a moment to settle.
+        androidx.compose.runtime.snapshotFlow { navController.currentBackStackEntry?.destination?.route }
+            .first { it == Screen.Home.route }
+        kotlinx.coroutines.delay(600)
+        if (navController.currentBackStackEntry?.destination?.route != Screen.Home.route) return@LaunchedEffect
+        navController.navigate(
+            Screen.Stream.createRoute(
+                videoId = channel.id,
+                contentType = channel.type,
+                title = channel.name,
+                poster = channel.poster,
+                logo = channel.logo,
+                contentId = channel.id,
+                contentName = channel.name,
+                returnToHomeOnBack = true
+            )
+        )
     }
 }
 
@@ -1088,6 +1120,36 @@ private fun PlaybackNavHost(
                                 }
                             }
                         }
+                    }
+                },
+                onSwitchLiveChannel = { channel ->
+                    // Noble fork: change channel by opening the other channel's stream; live TV plays its first
+                    // source straight away. The old channel's stream and player screens are replaced.
+                    val args = backStackEntry.arguments
+                    val route = Screen.Stream.createRoute(
+                        videoId = channel.id,
+                        contentType = channel.type,
+                        title = channel.name,
+                        poster = channel.poster,
+                        backdrop = null,
+                        logo = channel.logo,
+                        season = null,
+                        episode = null,
+                        episodeName = null,
+                        genres = null,
+                        year = null,
+                        contentId = channel.id,
+                        contentName = channel.name,
+                        runtime = null,
+                        manualSelection = false,
+                        returnToDetailOnBack = false,
+                        returnToHomeOnBack = args?.getString("returnToHomeOnBack")?.toBooleanStrictOrNull() == true,
+                        profileId = args?.getString("profileId")?.toIntOrNull()
+                    )
+                    val hasStream = navController.currentBackStack.value.any { it.destination.route == Screen.Stream.route }
+                    navController.navigate(route) {
+                        popUpTo(if (hasStream) Screen.Stream.route else Screen.Player.route) { inclusive = true }
+                        launchSingleTop = true
                     }
                 },
                 onPlayRecommendation = { recommendation, manualSelection ->

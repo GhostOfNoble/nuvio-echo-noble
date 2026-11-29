@@ -686,6 +686,8 @@ class PlayerRuntimeController(
     internal var sourceFallbackAttempts: Int = 0
     /** Noble fork: when live TV last moved to another source (elapsedRealtime), 0 if never. */
     internal var liveFallbackLastSwitchAtMs: Long = 0L
+    /** Noble fork: the live TV cushion's loop (PlayerRuntimeControllerLiveCushion). */
+    internal var liveCushionJob: kotlinx.coroutines.Job? = null
     internal var sourceFallbackJob: Job? = null
     internal var qualityOverlayJob: Job? = null
     internal var audioMenuJob: Job? = null

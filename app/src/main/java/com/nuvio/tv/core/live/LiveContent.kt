@@ -37,13 +37,25 @@ object LiveContent {
         !baseUrl.isNullOrBlank() && normalize(baseUrl) in addonBaseUrls
 
     fun isLive(itemId: String?, itemType: String? = null, addonBaseUrl: String? = null): Boolean {
-        if (isLiveAddonBaseUrl(addonBaseUrl)) return true
         val id = itemId ?: return false
-        if (idPrefixes.any { id.startsWith(it, ignoreCase = true) }) return true
+        // Live channel ids from the IPTV addon are always live.
+        if (FIXED_PREFIXES.any { id.startsWith(it, ignoreCase = true) }) return true
+        // The IPTV addons also serve on-demand films and shows: those are never live.
+        if (isFilmOrShowType(itemType)) return false
+        // Anything else from the IPTV addons (games, events) counts as live, but only when its type is known
+        // and isn't a film or show; an unknown type isn't guessed at.
+        if (itemType != null &&
+            (isLiveAddonBaseUrl(addonBaseUrl) || idPrefixes.any { id.startsWith(it, ignoreCase = true) })
+        ) {
+            return true
+        }
         // "tv" is also used for TV shows (TMDB, Trakt): only counts as live when the id isn't a film/show id.
         val liveType = itemType != null && (itemType.equals("tv", true) || itemType.equals("channel", true))
         return liveType && !isFilmOrShowId(id)
     }
+
+    private fun isFilmOrShowType(type: String?): Boolean =
+        type != null && (type.equals("movie", true) || type.equals("series", true) || type.equals("anime", true))
 
     private fun isFilmOrShowId(id: String): Boolean =
         id.all { it.isDigit() } || COMMON_PREFIXES.any { id.startsWith(it, ignoreCase = true) }

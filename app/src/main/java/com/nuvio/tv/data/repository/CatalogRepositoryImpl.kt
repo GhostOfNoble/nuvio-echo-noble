@@ -85,6 +85,8 @@ class CatalogRepositoryImpl @Inject constructor(
                     nextSkip = if (supportsSkip && rawItemCount > 0) skip + rawItemCount else skip,
                     extraArgs = extraArgs
                 )
+                // Noble fork: live channel lists for zapping in the player.
+                com.nuvio.tv.core.live.LiveChannels.record(catalogRow, skip)
                 emit(NetworkResult.Success(catalogRow))
             }
             is NetworkResult.Error -> {

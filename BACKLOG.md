@@ -46,6 +46,13 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
+## Phase 2 "Live TV that feels like TV" (go given 29 Nov 18:10, building as noble.6)
+- Fix from noble.5 test: IPTV on-demand films and shows showed no content. Cause: noble.5 treated everything from the IPTV addons as live, so films/shows were sent straight to "play" as if they were channels. Now only `xtl:` ids, and other IPTV items whose type isn't movie/series, count as live.
+- Zapping while watching live: Up/Down = channel above/below in the list it was opened from, CH+/CH- too; Left opens the channel list (Last channel at the top, then the list, then other copies of the same channel); the remote's Last button jumps back. Channel banner for 5 s on each change. (Channel lists come from the catalog rows the app has loaded.)
+- Start in the last channel: Settings > Playback > Live TV (off by default).
+- Live TV cushion: same place, on by default. Plays 3% slower until ~20 s is buffered.
+- Not in this build: OK showing a banner (OK still pauses), a dark-mode mock-up before build (skipped to keep moving; review on the TV instead).
+
 ## Decisions 29 Nov 18:00
 - TV guide: Nabil is fine with adding programme data (XMLTV) to his IPTV addon later. Ask before touching the live addon.
 - Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.

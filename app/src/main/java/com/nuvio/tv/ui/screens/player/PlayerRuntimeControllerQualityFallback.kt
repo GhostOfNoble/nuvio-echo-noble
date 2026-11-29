@@ -21,6 +21,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val MAX_SOURCE_FALLBACK_ATTEMPTS = 6
 private const val LIVE_SOURCE_GOOD_AFTER_MS = 60_000L
 
+/** Noble fork: the live channel playing (its id), or null when this isn't live TV. */
+internal fun PlayerRuntimeController.liveChannelIdOrNull(): String? =
+    if (isLivePlayback) (currentVideoId ?: contentId) else null
+
 /** Noble fork: whether what's playing is live TV (Nabil's IPTV addons). */
 internal val PlayerRuntimeController.isLivePlayback: Boolean
     get() = com.nuvio.tv.core.live.LiveContent.isLive(currentVideoId ?: contentId, contentType) ||

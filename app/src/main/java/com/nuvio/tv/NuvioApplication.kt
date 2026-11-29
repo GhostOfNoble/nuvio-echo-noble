@@ -85,6 +85,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         // Before anything else: the TMDB and Gemini keys are read synchronously from here on.
         com.nuvio.tv.core.apikeys.ApiKeys.init(this)
+        com.nuvio.tv.core.live.LiveChannels.init(this)
         super.onCreate()
         SentryInitializer.start(this, sentrySettingsDataStore)
         PluginRuntimeHooks.onApplicationCreate(this)

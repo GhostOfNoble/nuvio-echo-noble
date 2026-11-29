@@ -40,6 +40,29 @@ internal fun PlaybackBufferNetworkSection(
     }
     val context = LocalContext.current
     val isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+
+    // Noble fork: live TV options (kept on this TV).
+    SettingsSectionLabel(text = stringResource(R.string.noble_live_tv_label))
+    var startInLast by remember { mutableStateOf(com.nuvio.tv.core.live.LiveChannels.startInLastChannel) }
+    SettingsToggleRow(
+        title = stringResource(R.string.noble_start_in_last_channel),
+        subtitle = stringResource(R.string.noble_start_in_last_channel_sub),
+        checked = startInLast,
+        onToggle = {
+            startInLast = !startInLast
+            com.nuvio.tv.core.live.LiveChannels.startInLastChannel = startInLast
+        }
+    )
+    var liveCushion by remember { mutableStateOf(com.nuvio.tv.core.live.LiveChannels.adaptiveBuffer) }
+    SettingsToggleRow(
+        title = stringResource(R.string.noble_live_cushion),
+        subtitle = stringResource(R.string.noble_live_cushion_sub),
+        checked = liveCushion,
+        onToggle = {
+            liveCushion = !liveCushion
+            com.nuvio.tv.core.live.LiveChannels.adaptiveBuffer = liveCushion
+        }
+    )
     var showPerformanceModeWarning by remember { mutableStateOf(false) }
 
     SettingsToggleRow(

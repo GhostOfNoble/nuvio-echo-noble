@@ -196,9 +196,11 @@ fun PlayerScreen(
     onPlaybackErrorBack: () -> Unit = { onBackPress(null, null, null, false, false) },
     onPlaybackEnded: ((nextVideoId: String?, nextSeason: Int?, nextEpisode: Int?, exitReason: PlayerExitReason?) -> Unit)? = null,
     onPlayRecommendation: (PostPlayRecommendation, manualSelection: Boolean) -> Unit = { _, _ -> },
-    onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit = {}
+    onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit = {},
+    /** Noble fork: live TV changes channel by opening the other channel's stream. */
+    onSwitchLiveChannel: (com.nuvio.tv.core.live.LiveChannel) -> Unit = {}
 ) = PlayerGlassTheme {
-    PlayerScreenContent(viewModel, onBackPress, onPlaybackErrorBack, onPlaybackEnded, onPlayRecommendation, onOpenRecommendationDetails)
+    PlayerScreenContent(viewModel, onBackPress, onPlaybackErrorBack, onPlaybackEnded, onPlayRecommendation, onOpenRecommendationDetails, onSwitchLiveChannel)
 }
 
 @Composable
@@ -208,7 +210,8 @@ private fun PlayerScreenContent(
     onPlaybackErrorBack: () -> Unit,
     onPlaybackEnded: ((nextVideoId: String?, nextSeason: Int?, nextEpisode: Int?, exitReason: PlayerExitReason?) -> Unit)?,
     onPlayRecommendation: (PostPlayRecommendation, manualSelection: Boolean) -> Unit,
-    onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit
+    onOpenRecommendationDetails: (PostPlayRecommendation) -> Unit,
+    onSwitchLiveChannel: (com.nuvio.tv.core.live.LiveChannel) -> Unit
 ) {
     val rawUiState = viewModel.uiState.collectAsState()
     // A quality or audio picked in the player loads under the controls (the last frame held, a streak
@@ -238,6 +241,45 @@ private fun PlayerScreenContent(
     val postPlayRecommendationFocusRequester = remember { FocusRequester() }
     val postPlayRecommendationPlayerWindowFocusRequester = remember { FocusRequester() }
     var skipButtonActuallyVisible by remember { mutableStateOf(false) }
+
+    // ── Noble fork: live TV zapping ─────────────────────────────────────────────────────────
+    val liveChannelId = remember { viewModel.controller.liveChannelIdOrNull() }
+    var liveListOpen by remember { mutableStateOf(false) }
+    var liveListIndex by remember { mutableStateOf(0) }
+    var liveMenu by remember { mutableStateOf<List<LiveMenuEntry>>(emptyList()) }
+    var liveBannerVisible by remember { mutableStateOf(liveChannelId != null) }
+    val liveCurrentChannel = remember(liveChannelId) {
+        liveChannelId?.let { id ->
+            com.nuvio.tv.core.live.LiveChannels.find(id) ?: com.nuvio.tv.core.live.LiveChannel(
+                id = id,
+                type = viewModel.controller.contentType ?: "tv",
+                name = viewModel.controller.contentName ?: viewModel.controller.title,
+                poster = viewModel.controller.poster,
+                logo = viewModel.controller.logo,
+                addonBaseUrl = null
+            )
+        }
+    }
+    LaunchedEffect(liveCurrentChannel) {
+        val channel = liveCurrentChannel ?: return@LaunchedEffect
+        com.nuvio.tv.core.live.LiveChannels.onChannelStarted(channel)
+        kotlinx.coroutines.delay(5_000)
+        liveBannerVisible = false
+    }
+    fun zapTo(channel: com.nuvio.tv.core.live.LiveChannel?): Boolean {
+        if (channel == null || channel.id == liveChannelId) return false
+        liveListOpen = false
+        onSwitchLiveChannel(channel)
+        return true
+    }
+    fun openLiveList() {
+        val id = liveChannelId ?: return
+        val (entries, index) = buildLiveMenu(id)
+        liveMenu = entries
+        liveListIndex = index
+        liveListOpen = true
+        viewModel.hideControls()
+    }
     var restoreStreamInfoFocus by remember { mutableStateOf(false) }
     var focusPlayAfterMoreBack by remember { mutableStateOf(false) }
     val nextEpisodeFocusRequester = remember { FocusRequester() }
@@ -713,6 +755,63 @@ private fun PlayerScreenContent(
                 ) {
                     subtitleTimingConsumeNextConfirmKeyUp = false
                     return@onPreviewKeyEvent true
+                }
+
+                // Noble fork: live TV. While the channel list is open it takes every key; otherwise, with nothing
+                // else on screen, Up/Down and CH+/CH- change channel and Left opens the list.
+                if (liveChannelId != null) {
+                    val code = keyEvent.nativeKeyEvent.keyCode
+                    val down = keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
+                    if (liveListOpen) {
+                        // Back closes the list on release, so the release doesn't also leave the player.
+                        if (!down && (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE)) {
+                            liveListOpen = false
+                        }
+                        if (down) {
+                            when (code) {
+                                KeyEvent.KEYCODE_DPAD_UP -> liveListIndex = (liveListIndex - 1).coerceAtLeast(0)
+                                KeyEvent.KEYCODE_DPAD_DOWN -> liveListIndex =
+                                    (liveListIndex + 1).coerceAtMost((liveMenu.size - 1).coerceAtLeast(0))
+                                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+                                    if (!zapTo(liveMenu.getOrNull(liveListIndex)?.channel)) liveListOpen = false
+                                KeyEvent.KEYCODE_DPAD_RIGHT -> liveListOpen = false
+                                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP ->
+                                    liveListIndex = (liveListIndex - 8).coerceAtLeast(0)
+                                KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN ->
+                                    liveListIndex = (liveListIndex + 8).coerceAtMost((liveMenu.size - 1).coerceAtLeast(0))
+                            }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    val nothingElseOpen = !uiState.showControls && !uiState.showPauseOverlay && uiState.error == null &&
+                        !uiState.showEpisodesPanel && !uiState.showSourcesPanel && !uiState.showAudioOverlay &&
+                        !uiState.showQualityOverlay && !uiState.showSubtitleOverlay && !uiState.showSubtitleStylePanel &&
+                        !uiState.showSpeedDialog && !uiState.showSubtitleDelayOverlay &&
+                        !uiState.showSubtitleTimingDialog && !uiState.showMoreDialog
+                    val alwaysZaps = code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN ||
+                        code == KeyEvent.KEYCODE_LAST_CHANNEL
+                    if (nothingElseOpen || alwaysZaps) {
+                        val target = when (code) {
+                            KeyEvent.KEYCODE_DPAD_UP -> com.nuvio.tv.core.live.LiveChannels.neighbour(liveChannelId, -1)
+                            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_UP ->
+                                com.nuvio.tv.core.live.LiveChannels.neighbour(liveChannelId, 1)
+                            KeyEvent.KEYCODE_CHANNEL_DOWN -> com.nuvio.tv.core.live.LiveChannels.neighbour(liveChannelId, -1)
+                            KeyEvent.KEYCODE_LAST_CHANNEL -> com.nuvio.tv.core.live.LiveChannels.previousChannel()
+                            else -> null
+                        }
+                        val handled = when {
+                            target != null -> {
+                                if (down && keyEvent.nativeKeyEvent.repeatCount == 0) zapTo(target)
+                                true
+                            }
+                            code == KeyEvent.KEYCODE_DPAD_LEFT && nothingElseOpen -> {
+                                if (down && keyEvent.nativeKeyEvent.repeatCount == 0) openLiveList()
+                                true
+                            }
+                            else -> false
+                        }
+                        if (handled) return@onPreviewKeyEvent true
+                    }
                 }
 
                 val postPlayHandlesBack = postPlayRecommendationState.isVisible ||
@@ -1655,6 +1754,18 @@ private fun PlayerScreenContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.45f))
+            )
+        }
+
+        if (liveChannelId != null) {
+            LiveChannelOverlays(
+                listOpen = liveListOpen,
+                entries = liveMenu,
+                selectedIndex = liveListIndex,
+                currentId = liveChannelId,
+                bannerVisible = liveBannerVisible && !uiState.showLoadingOverlay,
+                bannerName = liveCurrentChannel?.name.orEmpty(),
+                bannerLogo = liveCurrentChannel?.logo ?: liveCurrentChannel?.poster
             )
         }
 
