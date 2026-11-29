@@ -7,7 +7,9 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 - **Test build** (v1.1.0-beta.6-noble.1, 29 Nov 2026): own app ID `com.noble.nuviotv`, signed release workflow, GitHub Release. Build time 19 min.
 
 ## Next fix
-_Nothing yet. Waiting on TV test feedback (installs alongside Nuvio/Echo? Nuvio account sign-in?)._
+_Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
+- **Nuvio account sign-in does not work** (TV shows "QR unavailable" / "An unexpected error occurred"), as expected with no Supabase values in the build. Options to decide: (a) import collections from a JSON file per profile; (b) build with Nuvio's own account server address and public key, added as Actions secrets. Decision needed.
+- **arm64-v8a APK "not compatible" on the Google TV Streamer.** Use universal or armeabi-v7a (32-bit) on the Streamer and Fire Stick. Consider making the release notes say so.
 
 ## Batch 1 (proposed, not yet confirmed)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
