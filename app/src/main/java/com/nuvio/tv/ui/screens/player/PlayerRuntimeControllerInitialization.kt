@@ -1110,6 +1110,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                     cacheKey = currentStreamCacheKey
                 )
 
+                com.nuvio.tv.core.noble.PlayTimer.onPlayerLoading()
                 if (initialResumePosition > 0L) {
                     setMediaSource(initialMediaSource, initialResumePosition)
                     clearPendingInitialResumePosition()
@@ -1451,6 +1452,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         hasRenderedFirstFrame = true
                         mediaSourceFactory.unlockStartupPrefetch()
                         startLiveCushion()
+                        if (isFirstFrame) com.nuvio.tv.core.noble.PlayTimer.onFirstFrame()
                         if (isFirstFrame && _uiState.value.postPlayDismissedForCurrentEpisode) {
                             _uiState.update { it.copy(postPlayDismissedForCurrentEpisode = false) }
                         }

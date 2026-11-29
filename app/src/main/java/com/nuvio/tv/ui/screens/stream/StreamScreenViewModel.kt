@@ -269,6 +269,7 @@ class StreamScreenViewModel @Inject constructor(
     }
 
     init {
+        com.nuvio.tv.core.noble.PlayTimer.onPlayPressed()
         viewModelScope.launch {
             val startOver = savedStateHandle.get<String>("startFromBeginning")?.toBooleanStrictOrNull() == true
             val allowed = !isLiveSession && !startOver && runCatching { !hasAnyProgress() }.getOrDefault(false)

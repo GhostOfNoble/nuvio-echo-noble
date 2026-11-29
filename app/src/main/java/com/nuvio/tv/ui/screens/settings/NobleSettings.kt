@@ -38,7 +38,7 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
             subtitle = stringResource(R.string.noble_settings_subtitle)
         )
 
-        // Mum mode, for the profile on screen (kept on this TV).
+        // Mum mode, for the profile on screen (kept on this TV). Everything below is per profile except open on boot.
         val simpleProfiles by SimpleMode.profiles.collectAsState()
         val profileId = SimpleMode.activeProfileId
         SettingsGroupCard(
@@ -84,7 +84,34 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
             )
         }
 
-        // Live TV options (kept on this TV).
+        // Mum mode's Home rows (per profile).
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.noble_home_rows_label)
+        ) {
+            var showFavourites by remember { mutableStateOf(LiveChannels.showFavouritesRow) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_row_favourites),
+                subtitle = stringResource(R.string.noble_show_favourites_sub),
+                checked = showFavourites,
+                onToggle = {
+                    showFavourites = !showFavourites
+                    LiveChannels.showFavouritesRow = showFavourites
+                }
+            )
+            var showMostWatched by remember { mutableStateOf(LiveChannels.showMostWatchedRow) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_row_most_watched),
+                subtitle = stringResource(R.string.noble_show_most_watched_sub),
+                checked = showMostWatched,
+                onToggle = {
+                    showMostWatched = !showMostWatched
+                    LiveChannels.showMostWatchedRow = showMostWatched
+                }
+            )
+        }
+
+        // Live TV options (per profile).
         SettingsGroupCard(
             modifier = Modifier.fillMaxWidth(),
             title = stringResource(R.string.noble_live_tv_label)
@@ -107,6 +134,23 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
                 onToggle = {
                     liveCushion = !liveCushion
                     LiveChannels.adaptiveBuffer = liveCushion
+                }
+            )
+        }
+
+        // Speed pass (this TV).
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.noble_speed_label)
+        ) {
+            var timerOn by remember { mutableStateOf(com.nuvio.tv.core.noble.PlayTimer.enabled) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_play_timer),
+                subtitle = stringResource(R.string.noble_play_timer_sub),
+                checked = timerOn,
+                onToggle = {
+                    timerOn = !timerOn
+                    com.nuvio.tv.core.noble.PlayTimer.enabled = timerOn
                 }
             )
         }

@@ -439,6 +439,16 @@ internal fun NewLookHomeContent(
         buildNewLookRows(
             presentation.rows.list, builtIns.withCustomPosterUrls(homePosterPattern), settings, titles, smartHighlights
         )
+    }.let { all ->
+        // Noble fork: Mum mode's Home shows only her IPTV rows, with Favourites and Most watched on top.
+        if (!simpleMode) all else {
+            val nobleChanges by com.nuvio.tv.core.live.LiveChannels.changes.collectAsState()
+            val favouritesTitle = stringResource(R.string.noble_row_favourites)
+            val mostWatchedTitle = stringResource(R.string.noble_row_most_watched)
+            remember(all, nobleChanges, favouritesTitle, mostWatchedTitle) {
+                simpleModeRows(all, favouritesTitle, mostWatchedTitle)
+            }
+        }
     }
     var sourcesIn by remember { mutableStateOf(false) }
     LaunchedEffect(source) {
@@ -470,8 +480,10 @@ internal fun NewLookHomeContent(
     // ---- Featured titles (hero carousel) ----
     // The hero catalogs picked in Layout when there are; otherwise a wide pool (this week's trending, today's top
     // movies and shows, and a few titles from each catalog row), so the carousel isn't always this week's trending.
-    val featuredSource = remember(uiState.heroItems, uiState.heroSectionEnabled, builtIns, rows) {
-        val base = if (uiState.heroSectionEnabled && uiState.heroItems.size >= 3) {
+    val featuredSource = remember(uiState.heroItems, uiState.heroSectionEnabled, builtIns, rows, simpleMode) {
+        val base = if (simpleMode) {
+            emptyList()
+        } else if (uiState.heroSectionEnabled && uiState.heroItems.size >= 3) {
             uiState.heroItems
         } else {
             builtIns.trendingWeek + builtIns.topMoviesToday.take(FEATURED_FROM_TOP) +
@@ -1011,7 +1023,7 @@ internal fun NewLookHomeContent(
                 contentPadding = PaddingValues(bottom = 240.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                item(key = "hero", contentType = "hero") {
+                if (!simpleMode) item(key = "hero", contentType = "hero") {
                     HeroBlock(
                         slides = slides,
                         slide = slide,
@@ -1124,6 +1136,19 @@ internal fun NewLookHomeContent(
                                 is ModernPayload.ContinueWatching -> cwOptions = payload.item
                                 is ModernPayload.Catalog -> if (row.smart != null) {
                                     smartOptions = row to item
+                                } else if (simpleMode && liveChannelOf(item) != null) {
+                                    // Noble fork: in Mum mode, holding OK on a channel adds it to (or removes it
+                                    // from) her Favourites.
+                                    val channel = liveChannelOf(item)!!
+                                    val added = com.nuvio.tv.core.live.LiveChannels.toggleFavourite(channel)
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        context.getString(
+                                            if (added) R.string.noble_favourite_added else R.string.noble_favourite_removed,
+                                            channel.name
+                                        ),
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
                                 } else {
                                     item.metaPreview?.let { onCatalogItemLongPress(it, payload.addonBaseUrl) }
                                 }

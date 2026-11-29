@@ -46,8 +46,11 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
 - Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
 
-## Feedback from noble.8 test (29 Nov 19:44, not started)
+## noble.9 (go given 29 Nov 19:59)
 - **Live TV settings leak between profiles.** Turning on "Start in last channel" on Mum's profile turned it on for Nabil too, and he was dropped into her channel. Fix: keep start-in-last-channel, the last/previous channel and the live cushion per profile (like simple mode already is). Open on boot stays per TV, since it's about the device. S, must-have.
+- **Favourites row** on Mum's Home, on/off in Settings > Noble (off by default); hold OK on a channel on her Home to add/remove. **Most watched row** from channels she stays on for a minute or more (on by default). Photo on the tile: later, needs her photo. M.
+- **Play timer** (Settings > Noble > Speed check): after Play, a note with total time split into sources / link / picture, for the speed pass. S.
+- Not in noble.9: TV guide and sports (Phase 5) wait on the addon's programme data; Google TV row dropped (Nabil uses the Projectivy launcher).
 - **Mum mode Home: IPTV only.** In simple mode, Home should show only her IPTV rows (channels, categories, Turkish content from her IPTV addon), with no Top 20, hero or other built-in/add-on rows. S-M, must-have (Phase 4 polish).
 
 ## Fixes from noble.7 test (29 Nov 19:10; go given 19:17, building as noble.8)

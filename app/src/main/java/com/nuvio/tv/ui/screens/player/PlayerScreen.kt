@@ -265,6 +265,9 @@ private fun PlayerScreenContent(
         com.nuvio.tv.core.live.LiveChannels.onChannelStarted(channel)
         kotlinx.coroutines.delay(5_000)
         liveBannerVisible = false
+        // Noble fork: a minute on a channel counts it as watched (Mum mode's "Most watched" row).
+        kotlinx.coroutines.delay(55_000)
+        com.nuvio.tv.core.live.LiveChannels.countWatched(channel)
     }
     fun zapTo(channel: com.nuvio.tv.core.live.LiveChannel?): Boolean {
         if (channel == null || channel.id == liveChannelId) return false

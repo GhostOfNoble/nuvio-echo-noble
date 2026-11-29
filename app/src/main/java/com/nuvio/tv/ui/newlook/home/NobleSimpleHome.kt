@@ -1,0 +1,106 @@
+package com.nuvio.tv.ui.newlook.home
+
+import com.nuvio.tv.core.live.LiveChannel
+import com.nuvio.tv.core.live.LiveChannels
+import com.nuvio.tv.core.live.LiveContent
+import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
+import com.nuvio.tv.ui.screens.home.HeroPreview
+import com.nuvio.tv.ui.screens.home.ModernCarouselItem
+import com.nuvio.tv.ui.screens.home.ModernPayload
+import com.nuvio.tv.ui.util.asStable
+
+/**
+ * Noble fork: Home in Mum mode. Only what comes from the IPTV addon (its channels, categories and on-demand rows),
+ * with her Favourites and Most watched channels on top, and Continue Watching kept to IPTV titles. No hero, no
+ * built-in rows (Top 20 and the like), no other addons' rows.
+ */
+internal fun simpleModeRows(
+    rows: List<NewLookRow>,
+    favouritesTitle: String,
+    mostWatchedTitle: String
+): List<NewLookRow> {
+    val out = ArrayList<NewLookRow>()
+    if (LiveChannels.showFavouritesRow) {
+        LiveChannels.favourites().takeIf { it.isNotEmpty() }?.let { out += channelRow(FAVOURITES_KEY, favouritesTitle, it) }
+    }
+    if (LiveChannels.showMostWatchedRow) {
+        LiveChannels.mostWatched().takeIf { it.isNotEmpty() }?.let { out += channelRow(MOST_WATCHED_KEY, mostWatchedTitle, it) }
+    }
+    for (row in rows) {
+        when {
+            row.kind == RowKind.WIDE -> {
+                val items = row.items.filter { item ->
+                    when (val payload = item.payload) {
+                        is ModernPayload.ContinueWatching -> LiveContent.isFromIptvAddon(payload.item.contentIdOrNull())
+                        is ModernPayload.Catalog -> LiveContent.isFromIptvAddon(payload.itemId)
+                        else -> false
+                    }
+                }
+                if (items.isNotEmpty()) out += row.copy(items = items)
+            }
+            row.builtIn != null || row.smart != null || row.collection -> Unit
+            LiveContent.isLiveAddonId(row.source?.addonId) -> out += row.copy(kind = RowKind.POSTER)
+        }
+    }
+    return out
+}
+
+private fun ContinueWatchingItem.contentIdOrNull(): String? = when (this) {
+    is ContinueWatchingItem.InProgress -> progress.contentId
+    is ContinueWatchingItem.NextUp -> info.contentId
+    else -> null
+}
+
+private const val FAVOURITES_KEY = "noble_favourites"
+private const val MOST_WATCHED_KEY = "noble_most_watched"
+
+private fun channelRow(key: String, title: String, channels: List<LiveChannel>) = NewLookRow(
+    key = key,
+    title = title,
+    kind = RowKind.POSTER,
+    items = channels.map { channel ->
+        val itemKey = "${key}_${channel.id}"
+        val image = channel.poster ?: channel.logo
+        ModernCarouselItem(
+            key = itemKey,
+            title = channel.name,
+            subtitle = null,
+            imageUrl = image,
+            heroPreview = HeroPreview(
+                title = channel.name,
+                logo = channel.logo,
+                description = null,
+                contentTypeText = null,
+                yearText = null,
+                imdbText = null,
+                genres = emptyList<String>().asStable(),
+                poster = channel.poster,
+                backdrop = null,
+                imageUrl = image
+            ),
+            payload = ModernPayload.Catalog(
+                focusKey = itemKey,
+                itemId = channel.id,
+                itemType = channel.type,
+                addonBaseUrl = channel.addonBaseUrl.orEmpty(),
+                trailerTitle = channel.name,
+                trailerReleaseInfo = null,
+                trailerApiType = channel.type
+            )
+        )
+    }
+)
+
+/** The channel behind a Home card, for holding OK to add or remove a favourite; null if it isn't a live channel. */
+internal fun liveChannelOf(item: ModernCarouselItem): LiveChannel? {
+    val payload = item.payload as? ModernPayload.Catalog ?: return null
+    if (!LiveContent.isLive(payload.itemId, payload.itemType, payload.addonBaseUrl.ifBlank { null })) return null
+    return LiveChannels.find(payload.itemId) ?: LiveChannel(
+        id = payload.itemId,
+        type = payload.itemType,
+        name = item.title,
+        poster = item.metaPreview?.poster ?: item.imageUrl,
+        logo = item.metaPreview?.logo,
+        addonBaseUrl = payload.addonBaseUrl.ifBlank { null }
+    )
+}

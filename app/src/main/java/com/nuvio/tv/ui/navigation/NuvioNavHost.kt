@@ -102,14 +102,15 @@ fun NuvioNavHost(
 @Composable
 private fun StartInLastChannel(navController: NavHostController) {
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (!com.nuvio.tv.core.live.LiveChannels.startInLastChannel) return@LaunchedEffect
         if (!com.nuvio.tv.core.live.LiveChannels.claimStartupChannel()) return@LaunchedEffect
-        val channel = com.nuvio.tv.core.live.LiveChannels.lastChannel() ?: return@LaunchedEffect
-        // Wait for Home (after the profile picker, if it shows), then give it a moment to settle.
+        // Wait for Home (after the profile picker, if it shows), then give it a moment to settle. The setting and the
+        // last channel are the profile's own, so they're read only once the profile is known.
         androidx.compose.runtime.snapshotFlow { navController.currentBackStackEntry?.destination?.route }
             .first { it == Screen.Home.route }
         kotlinx.coroutines.delay(600)
         if (navController.currentBackStackEntry?.destination?.route != Screen.Home.route) return@LaunchedEffect
+        if (!com.nuvio.tv.core.live.LiveChannels.startInLastChannel) return@LaunchedEffect
+        val channel = com.nuvio.tv.core.live.LiveChannels.lastChannel() ?: return@LaunchedEffect
         navController.navigate(
             Screen.Stream.createRoute(
                 videoId = channel.id,
