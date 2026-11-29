@@ -54,7 +54,10 @@ internal fun PlayerRuntimeController.armAutoPlayHedge(url: String) {
 }
 
 /** The link has shown a frame (or is playing, for an engine that reports no frames). */
-private fun PlayerRuntimeController.pickStarted(): Boolean = hasRenderedFirstFrame || _uiState.value.isPlaying
+private fun PlayerRuntimeController.pickStarted(): Boolean = hasRenderedFirstFrame ||
+    // Noble fork: an engine can report "playing" while it's still loading (mpv reports not-paused), so playing only
+    // counts once the loading screen has gone.
+    _uiState.value.let { it.isPlaying && !it.isBuffering && !it.showLoadingOverlay }
 
 /** The next source takes over (Source fallback), or, with that off or none left, the player says so. */
 private fun PlayerRuntimeController.moveOnFromPick() {
@@ -75,7 +78,10 @@ private const val NOBLE_START_TIMEOUT_MS = 10_000L
  * Paused-by-the-viewer and intro time don't count; a source that starts in time cancels it.
  */
 internal fun PlayerRuntimeController.armStartTimeout(url: String) {
+    // The same link started again (an engine switch or a retry) keeps its clock, so retries can't keep it waiting.
+    if (url == startTimeoutUrl && startTimeoutJob?.isActive == true) return
     startTimeoutJob?.cancel()
+    startTimeoutUrl = url
     startTimeoutJob = scope.launch {
         var waitedMs = 0L
         while (waitedMs < NOBLE_START_TIMEOUT_MS) {

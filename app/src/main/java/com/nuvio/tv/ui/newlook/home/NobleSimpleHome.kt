@@ -38,11 +38,25 @@ internal fun simpleModeRows(
                 }
                 if (items.isNotEmpty()) out += row.copy(items = items)
             }
-            row.builtIn != null || row.smart != null || row.collection -> Unit
-            LiveContent.isLiveAddonId(row.source?.addonId) -> out += row.copy(kind = RowKind.POSTER)
+            row.builtIn != null || row.smart != null -> Unit
+            // Her categories and channel groups (collections set up for her profile).
+            row.collection -> out += row
+            isIptvRow(row) -> out += row.copy(kind = RowKind.POSTER)
         }
     }
     return out
+}
+
+/**
+ * A row from the IPTV addon: by the addon's id when the row knows it, otherwise by its titles (IPTV ids, or the
+ * IPTV addon's address). A row still loading counts when its addon is the IPTV one.
+ */
+private fun isIptvRow(row: NewLookRow): Boolean {
+    if (LiveContent.isLiveAddonId(row.source?.addonId)) return true
+    return row.items.any { item ->
+        val payload = item.payload as? ModernPayload.Catalog ?: return@any false
+        LiveContent.isFromIptvAddon(payload.itemId) || LiveContent.isLiveAddonBaseUrl(payload.addonBaseUrl)
+    }
 }
 
 private fun ContinueWatchingItem.contentIdOrNull(): String? = when (this) {

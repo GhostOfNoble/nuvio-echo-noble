@@ -412,6 +412,7 @@ class PlayerRuntimeController(
     internal var autoPlayHedgeJob: Job? = null
     /** Noble fork: the 10 s no-picture timeout (armStartTimeout). */
     internal var startTimeoutJob: Job? = null
+    internal var startTimeoutUrl: String? = null
     internal var autoPlayHedgeUrl: String? = null
     /** When this screen last let go of an ExoPlayer (elapsed realtime), 0 if it never has; see markExoReleased. */
     internal var exoReleasedAtMs: Long = 0L
