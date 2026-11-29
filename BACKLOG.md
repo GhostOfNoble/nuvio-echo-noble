@@ -30,6 +30,17 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 6. Publish only armeabi-v7a + universal APKs, also under fixed names for Downloader. S, nice-to-have.
 - Done already: self-update from GhostOfNoble releases (build 3).
 
+## IPTV ideas from NuvioPlusIPTV (homelessbrian, GPL-3.0, reviewed 29 Nov — not started)
+Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon, so some features need adapting. GPL lets us reuse their code with credit.
+- Auto failover: if a channel's stream fails, switch to the next source (HLS backup) by itself. S–M, must-have.
+- Live overlay while watching: Up/Down or CH+/CH- zap, Left opens the channel list, last-channel button, start app straight into the last channel. M, must-have (replaces the parked channel up/down idea).
+- Adaptive live buffer (20 s cushion, fewer stalls). S, nice-to-have.
+- Backup channels button: list other copies of the same channel to switch to. M, nice-to-have.
+- TV guide (EPG grid, TiviMate style). Needs guide data from the addon or XMLTV. L, nice-to-have.
+- Sports hub: today's games matched to your channels, reminders, auto-switch at kick-off. L, nice-to-have.
+- Multiview (up to 4 channels). L, nice-to-have (heavy for the Fire Stick).
+- Not for us: built-in VPN, Stalker logins, recordings/catch-up (depends on provider).
+
 ## Backlog
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
