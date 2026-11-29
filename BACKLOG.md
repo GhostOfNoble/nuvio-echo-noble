@@ -12,18 +12,24 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 - **arm64-v8a APK "not compatible" on the Google TV Streamer.** Use universal or armeabi-v7a (32-bit) on the Streamer and Fire Stick. Consider making the release notes say so.
 
 - **Trakt-list collections show "Trakt list not found or not public"** (29 Nov). Cause: build has no Trakt client ID (`TRAKT_CLIENT_ID` blank), so every Trakt call fails. TMDB key is also blank. **Building (29 Nov):** workflow reads secret `TRAKT_CLIENT_ID` (+ optional `TMDB_API_KEY`).
-- **Update banner offers "1.2.0-beta.4"** = official NuvioTV (release build checks NuvioMedia/NuvioTV). Must not be installed from our app. **Building (29 Nov):** update check now reads GhostOfNoble/nuvio-echo-noble releases, and each build's version is `1.1.0-beta.6-noble.<run>` so it can tell what's newer. (Batch 1 item 4 mostly done by this.)
+- ~~**Update banner offers "1.2.0-beta.4"** = official NuvioTV (release build checks NuvioMedia/NuvioTV). Must not be installed from our app. **Building (29 Nov):** update check now reads GhostOfNoble/nuvio-echo-noble releases, and each build's version is `1.1.0-beta.6-noble.<run>` so it can tell what's newer. (Batch 1 item 4 mostly done by this.)
 
 - **Hero shows a zoomed-in portrait poster instead of a landscape picture** (29 Nov, e.g. "Mehmed: Fetihler Sultanı"). Cause: when an item has no landscape backdrop, the hero falls back to the poster (`NewLookHome.kt` ~line 1586: `preview.backdrop ?: details?.backdrop ?: item.imageUrl`). Fix: (a) Nabil adds a free TMDB key as secret `TMDB_API_KEY` (slot already in the workflow) so the app can look up backdrops; (b) code: hero never uses a portrait poster, asks TMDB for a full-resolution landscape backdrop, and skips the item if there is none. M, must-have.
 - **Turkish metadata (AIOMetadata)** moved to its own thread (outside this app).
 
-## Batch 1 (proposed, not yet confirmed)
+## Batch 1 (agreed list, 29 Nov; waiting for "make the change" + TMDB key)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
 2. Live channels play straight away, skipping the details page. M, must-have.
-3. Channel up/down in the player, within the same row. M, must-have.
-4. Self-update from GitHub Releases. S, must-have.
-5. Own app name and icon. S, nice-to-have.
-6. Publish only two APKs, armeabi-v7a (for TVs, ~57 MB) and universal (fallback), each also under a fixed name so one Downloader code always gets the latest build. Drop arm64/x86/x86_64. S, nice-to-have.
+3. Hero uses full-resolution landscape backdrops, never a zoomed poster (needs `TMDB_API_KEY` secret). M, must-have.
+4. App name **Noble** and own icon (an "N" mark; preview shown in dark mode before building). Wordmark in a font close to Nuvio's style, not Nuvio's logo itself. S, nice-to-have.
+5. Press Back twice at the home screen to exit the app ("Press back again to exit"). S, must-have.
+6. Publish only armeabi-v7a + universal APKs, also under fixed names for Downloader. S, nice-to-have.
+- Done already: self-update from GhostOfNoble releases (build 3).
+
+## Backlog
+- **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
+- **Menus feel laggy.** Performance pass later. M–L.
+- **Production team of agents + master manual in Google Drive.** Separate thread, after Batch 1.
 
 ## Batch 2
 - "Top 20 Today" movie and show rows with big rank numbers, built in. M.
