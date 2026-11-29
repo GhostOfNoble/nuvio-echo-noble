@@ -65,8 +65,13 @@ class TvRecommendationManager @Inject constructor(
         updateWatchNext(progressList)
     }
 
-    suspend fun updateWatchNext(items: List<WatchProgress>) {
+    suspend fun updateWatchNext(allItems: List<WatchProgress>) {
         if (!isTvDevice()) return
+        // Noble fork: live TV never goes on Google TV's Continue watching row.
+        val items = allItems.filterNot {
+            com.nuvio.tv.core.live.LiveContent.isLive(it.contentId, it.contentType, it.addonBaseUrl) ||
+                com.nuvio.tv.core.live.LiveContent.isLive(it.videoId)
+        }
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 try {
@@ -118,6 +123,9 @@ class TvRecommendationManager @Inject constructor(
 
     suspend fun updateSingleWatchNextProgram(progress: WatchProgress) {
         if (!isTvDevice()) return
+        if (com.nuvio.tv.core.live.LiveContent.isLive(progress.contentId, progress.contentType, progress.addonBaseUrl) ||
+            com.nuvio.tv.core.live.LiveContent.isLive(progress.videoId)
+        ) return
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 try {

@@ -1178,6 +1178,11 @@ internal fun PlayerRuntimeController.initializePlayer(
                         if (playbackState == Player.STATE_READY) {
                             mediaSourceFactory.unlockStartupPrefetch()
                         }
+                        // Noble fork: a live channel never "ends"; the feed dropped, so move to the backup source.
+                        if (playbackState == Player.STATE_ENDED && isLivePlayback) {
+                            val message = context.getString(R.string.noble_live_stream_dropped)
+                            if (tryFallbackToNextSource(message) { showPlaybackErrorAfterFallback(message) }) return
+                        }
                         val playerDuration = duration
                         if (playerDuration > lastKnownDuration) { lastKnownDuration = playerDuration }
                         val isBuffering = playbackState == Player.STATE_BUFFERING
@@ -1508,6 +1513,14 @@ internal fun PlayerRuntimeController.initializePlayer(
                         // A quality or audio picked in the player: no retries, straight on to the next
                         // source with that quality or audio (the switch has its own timeout).
                         if (handleSourceSwitchFailure(detailedError)) return
+
+                        // Noble fork: live TV doesn't sit retrying a dead feed; it moves to the next source
+                        // (the HLS backup) straight away.
+                        if (isLivePlayback &&
+                            tryFallbackToNextSource(detailedError) { showPlaybackErrorAfterFallback(detailedError) }
+                        ) {
+                            return
+                        }
 
                         // Error handlers: DV codec failures, audio decoder issues, codec state errors.
                         if (error.isDolbyVisionDecoderFailure() && !isMapDv7ToHevcActiveForCurrentPlayback) {

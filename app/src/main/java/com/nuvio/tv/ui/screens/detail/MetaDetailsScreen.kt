@@ -688,6 +688,15 @@ fun MetaDetailsScreen(
                 val isSeries = remember(meta.type, meta.videos) {
                     meta.type == ContentType.SERIES || meta.videos.isNotEmpty()
                 }
+                val isLiveMeta = remember(meta.id, meta.apiType) {
+                    com.nuvio.tv.core.live.LiveContent.isLive(meta.id, meta.apiType)
+                }
+                // Noble fork: coming back from a live channel skips the details page too.
+                LaunchedEffect(isLiveMeta, playOnLoad, playOnLoadReturnObserved.value) {
+                    if (isLiveMeta && playOnLoad && playOnLoadHandoffDispatched.value && playOnLoadReturnObserved.value) {
+                        onBackPress()
+                    }
+                }
                 val playOnLoadVideo = remember(meta, uiState.nextToWatch, uiState.episodesForSeason) {
                     resolveHeroPlaybackVideo(
                         meta = meta,
@@ -705,7 +714,7 @@ fun MetaDetailsScreen(
                     playOnLoadVideo?.id,
                     playbackAvailability
                 ) {
-                    if (!playOnLoad || playOnLoadConsumed.value || (isSeries && uiState.nextToWatch == null)) {
+                    if (!playOnLoad || playOnLoadConsumed.value || (!isLiveMeta && isSeries && uiState.nextToWatch == null)) {
                         return@LaunchedEffect
                     }
                     if (!playbackAvailability.isLoaded) return@LaunchedEffect
@@ -720,7 +729,10 @@ fun MetaDetailsScreen(
                         return@LaunchedEffect
                     }
                     playOnLoadHandoffDispatched.value = true
-                    if (playOnLoadVideo != null) {
+                    if (isLiveMeta) {
+                        // Noble fork: live TV goes straight to the stream; the first source plays by itself.
+                        playTitle(meta.id)
+                    } else if (playOnLoadVideo != null) {
                         if (playOnLoadManually) {
                             playEpisodeManually(playOnLoadVideo)
                         } else {

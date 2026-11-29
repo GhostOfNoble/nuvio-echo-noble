@@ -392,7 +392,11 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }.distinctUntilChanged()
     }
 
+    // Noble fork: live TV never shows in Continue Watching, including anything saved before this build.
     override val allProgress: Flow<List<WatchProgress>>
+        get() = allProgressIncludingLive.map { list -> list.filterNot { isLiveProgress(it) } }
+
+    private val allProgressIncludingLive: Flow<List<WatchProgress>>
         get() = profileManager.activeProfileId.flatMapLatest { profileId ->
             metadataState.value = emptyMap()
             synchronized(hydratedProgressKeys) {
@@ -745,6 +749,8 @@ class WatchProgressRepositoryImpl @Inject constructor(
         profileId: Int,
         syncRemote: Boolean
     ) {
+        // Noble fork: live TV is never saved, so it never shows in Continue Watching.
+        if (isLiveProgress(progress)) return
         if (progress.contentType.equals("series", ignoreCase = true) ||
             progress.contentType.equals("tv", ignoreCase = true)) {
             traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
@@ -793,8 +799,15 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }
     }
 
+    private fun isLiveProgress(progress: WatchProgress): Boolean =
+        com.nuvio.tv.core.live.LiveContent.isLive(progress.contentId, progress.contentType, progress.addonBaseUrl) ||
+            com.nuvio.tv.core.live.LiveContent.isLive(progress.videoId)
+
     override suspend fun saveProgressBatch(progressList: List<WatchProgress>, syncRemote: Boolean) {
         if (progressList.isEmpty()) return
+        if (progressList.any { isLiveProgress(it) }) {
+            return saveProgressBatch(progressList.filterNot { isLiveProgress(it) }, syncRemote)
+        }
         val profileId = profileManager.activeProfileId.value
         if (syncRemote) {
             mutationStore.queueProgressUpserts(

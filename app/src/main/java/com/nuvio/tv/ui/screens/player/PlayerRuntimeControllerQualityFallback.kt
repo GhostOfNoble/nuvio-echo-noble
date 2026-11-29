@@ -19,6 +19,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MAX_SOURCE_FALLBACK_ATTEMPTS = 6
+private const val LIVE_SOURCE_GOOD_AFTER_MS = 60_000L
+
+/** Noble fork: whether what's playing is live TV (Nabil's IPTV addons). */
+internal val PlayerRuntimeController.isLivePlayback: Boolean
+    get() = com.nuvio.tv.core.live.LiveContent.isLive(currentVideoId ?: contentId, contentType) ||
+        com.nuvio.tv.core.live.LiveContent.isLive(contentId, contentType)
 private const val SOURCE_FALLBACK_WAIT_MS = 12_000L
 
 // ── Quality menu ─────────────────────────────────────────────────────────────────────────────
@@ -211,7 +217,8 @@ internal fun PlayerRuntimeController.tryFallbackToNextSource(
 ): Boolean {
     // A quality or audio picked in the player: the next source with the same quality or audio.
     if (handleSourceSwitchFailure(detailedError)) return true
-    if (!BetaFeatures.settings(context).sourceFallback) return false
+    val live = isLivePlayback
+    if (!live && !BetaFeatures.settings(context).sourceFallback) return false
     if (sourceFallbackJob?.isActive == true) return true
     if (_uiState.value.isTorrentStream || contentType.equals("cloud", ignoreCase = true)) return false
 
@@ -221,6 +228,14 @@ internal fun PlayerRuntimeController.tryFallbackToNextSource(
         sourceFallbackTriedUrls.clear()
         sourceFallbackAttempts = 0
     }
+    // Noble fork: on live TV a source that played for a while counts as good again, so a long match can fail over
+    // more than once (TS to HLS backup and back), while a channel whose every feed is dead still stops.
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (live && liveFallbackLastSwitchAtMs != 0L && now - liveFallbackLastSwitchAtMs > LIVE_SOURCE_GOOD_AFTER_MS) {
+        sourceFallbackTriedUrls.clear()
+        sourceFallbackAttempts = 0
+    }
+    if (live) liveFallbackLastSwitchAtMs = now
     if (sourceFallbackAttempts >= MAX_SOURCE_FALLBACK_ATTEMPTS) return false
     sourceFallbackAttempts++
 

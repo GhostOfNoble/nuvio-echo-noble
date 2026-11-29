@@ -309,6 +309,8 @@ private class IntroRenderer(resources: Resources, private val timeline: IntroTim
     private val rect = RectF()
 
     private val logoPx = 200f * density
+    /** Noble fork: the "nuvio" word is not shown; the intro is the Noble N alone. */
+    private val SHOW_WORD = false
     private val wordHeightPx = 62f * density
     private val gapPx = 18f * density
     private val shrunk = 0.72f
@@ -335,7 +337,9 @@ private class IntroRenderer(resources: Resources, private val timeline: IntroTim
             t < timeline.landEnd -> lerp(1.08f, 1f, easeInOut((t - overshoot) / (timeline.landEnd - overshoot)))
             else -> 1f
         }
+        // Noble fork: just the N, no word. The N lands, drifts gently, then the zoom runs as before.
         val split = when {
+            !SHOW_WORD -> 0f
             t < timeline.wordOutStart -> 0f
             t < timeline.wordOutEnd -> easeInOut(progress(t, timeline.wordOutStart, timeline.wordOutEnd))
             t < timeline.wordInStart -> 1f
@@ -343,7 +347,11 @@ private class IntroRenderer(resources: Resources, private val timeline: IntroTim
         }
         // A slow drift while the word is out, so the hold doesn't look frozen.
         val hold = progress(t, timeline.wordOutEnd, timeline.wordInStart)
-        val drift = 1f + 0.035f * easeInOut(hold) * split
+        val drift = if (SHOW_WORD) {
+            1f + 0.035f * easeInOut(hold) * split
+        } else {
+            1f + 0.05f * easeInOut(progress(t, timeline.landEnd, timeline.zoomStart))
+        }
         val scale = landScale * lerp(1f, shrunk, split) * drift
         val logoX = lerp(cx, sideBySideX, split)
         val size = logoPx * scale

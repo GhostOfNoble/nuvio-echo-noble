@@ -147,6 +147,9 @@ class StreamScreenViewModel @Inject constructor(
         ?.toBooleanStrictOrNull()
         ?: false
     private val streamCacheKey: String = "${contentType.lowercase()}|$videoId"
+    private val isLiveSession: Boolean =
+        com.nuvio.tv.core.live.LiveContent.isLive(videoId, contentType) ||
+            com.nuvio.tv.core.live.LiveContent.isLive(contentId, contentType)
 
     private val _uiState = MutableStateFlow(
         StreamScreenUiState(
@@ -243,7 +246,31 @@ class StreamScreenViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Noble fork: the playback intro plays only when a film or show starts for the first time: not on live TV, not on
+     * resume or a rewatch (any saved progress). Null until known.
+     */
+    private val _introAllowed = MutableStateFlow<Boolean?>(null)
+    val introAllowed: StateFlow<Boolean?> = _introAllowed.asStateFlow()
+
+    private suspend fun hasAnyProgress(): Boolean {
+        val id = contentId ?: videoId
+        val flow = if (season != null && episode != null) {
+            watchProgressRepository.getEpisodeProgress(id, season, episode, playbackProfileId)
+        } else {
+            watchProgressRepository.getProgress(id, playbackProfileId)
+        }
+        val progress = kotlinx.coroutines.withTimeoutOrNull(1_500) { flow.first() }
+        return progress != null && (progress.position > 0L || progress.isCompleted())
+    }
+
     init {
+        viewModelScope.launch {
+            val startOver = savedStateHandle.get<String>("startFromBeginning")?.toBooleanStrictOrNull() == true
+            val allowed = !isLiveSession && !startOver && runCatching { !hasAnyProgress() }.getOrDefault(false)
+            com.nuvio.tv.core.intro.PlaybackIntroState.allowNextPlayerOpen(allowed)
+            _introAllowed.value = allowed
+        }
         viewModelScope.launch {
             _uiState
                 .map { state -> state.directAutoPlayMessage to state.directAutoPlayProgress }
@@ -386,7 +413,21 @@ class StreamScreenViewModel @Inject constructor(
                     }
                 }
             }
-            val playerSettings = playerSettingsDataStore.playerSettings.first()
+            // Noble fork: live TV always plays the first source by itself (TS first, then the HLS backup), never
+            // reuses a remembered link (live tokens expire) and never shows the source list unless asked for.
+            val playerSettings = playerSettingsDataStore.playerSettings.first().let { settings ->
+                if (isLiveSession) {
+                    settings.copy(
+                        streamAutoPlayMode = StreamAutoPlayMode.FIRST_STREAM,
+                        streamAutoPlaySource = com.nuvio.tv.data.local.StreamAutoPlaySource.ALL_SOURCES,
+                        streamAutoPlayPreferences = emptySet(),
+                        streamAutoPlayPreferBingeGroupForNextEpisode = false,
+                        streamReuseLastLinkEnabled = false
+                    )
+                } else {
+                    settings
+                }
+            }
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
                 directAutoPlayFlowEnabledForSession = false
@@ -524,7 +565,7 @@ class StreamScreenViewModel @Inject constructor(
             // Race matching sources: auto-play's matches start their check as the addons' results come in, so the race
             // is mostly run when auto-play picks. Not with a remembered release for the next episode, which plays
             // without a race when it's found.
-            val raceHeadStart = if (betaPerformanceSettings.current.value.raceAutoPlaySources &&
+            val raceHeadStart = if (!isLiveSession && betaPerformanceSettings.current.value.raceAutoPlaySources &&
                 persistedBingeGroup == null && !autoPlayHandledForSession
             ) {
                 com.nuvio.tv.core.player.AutoPlayRace.HeadStart(newScope)
@@ -584,6 +625,8 @@ class StreamScreenViewModel @Inject constructor(
                 val shouldAutoSelect = !autoPlayHandledForSession && !resolvedAutoPlayTarget && isAllLoaded
                 val selectedAutoPlayStream = if (!shouldAutoSelect) {
                     null
+                } else if (isLiveSession) {
+                    allStreams.firstOrNull { StreamAutoPlaySelector.isPlayable(it) } ?: allStreams.firstOrNull()
                 } else {
                     StreamAutoPlaySelector.selectAutoPlayStream(
                         streams = allStreams,
@@ -617,7 +660,7 @@ class StreamScreenViewModel @Inject constructor(
                 }
                 // Race matching sources: auto-play's matches race and the first to return video plays; it's handed
                 // over when the race ends.
-                val raceField = selectedAutoPlayStream?.let { pick ->
+                val raceField = selectedAutoPlayStream?.takeUnless { isLiveSession }?.let { pick ->
                     autoPlayRaceField(pick, allStreams, playerSettings, installedAddonOrder.toSet(), persistedBingeGroup)
                 }
                 if (selectedAutoPlayStream != null && raceField != null) {

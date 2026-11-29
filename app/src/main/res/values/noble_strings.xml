@@ -4,4 +4,5 @@
     <string name="noble_addon_install_confirm_title">Install this addon?</string>
     <string name="noble_addon_install_confirm_subtitle">A link wants to add an addon from %1$s. Only install addons you trust.</string>
     <string name="noble_addon_install_confirm_action">Install</string>
+    <string name="noble_live_stream_dropped">The live feed dropped. Switching to the backup.</string>
 </resources>

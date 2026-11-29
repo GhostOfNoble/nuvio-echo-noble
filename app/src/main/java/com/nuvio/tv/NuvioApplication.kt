@@ -47,6 +47,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var imagePerformancePreferences: ImagePerformancePreferences
     @Inject lateinit var simklAnimeIdPreferenceHolder: SimklAnimeIdPreferenceHolder
     @Inject lateinit var streamPrefetcher: dagger.Lazy<com.nuvio.tv.core.streams.StreamPrefetcher>
+    @Inject lateinit var addonRepository: dagger.Lazy<com.nuvio.tv.domain.repository.AddonRepository>
     private val startupScope = kotlinx.coroutines.CoroutineScope(
         kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default
     )
@@ -90,6 +91,12 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         androidTvChannelSyncService.start()
         // Off the main thread and after launch: building the stream stack (repositories, HTTP
         // clients, plugin manager) is not free on a TV CPU and used to run before the first frame.
+        // Noble fork: keep the live TV detector in step with the installed IPTV addons.
+        startupScope.launch {
+            addonRepository.get().getInstalledAddons().collect { addons ->
+                com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(addons)
+            }
+        }
         startupScope.launch {
             kotlinx.coroutines.delay(3_000)
             streamPrefetcher.get().warmUpAddonHosts()

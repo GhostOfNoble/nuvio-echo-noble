@@ -16,13 +16,15 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 - **Hero shows a zoomed-in portrait poster instead of a landscape picture** (29 Nov, e.g. "Mehmed: Fetihler Sultanı"). Cause: when an item has no landscape backdrop, the hero falls back to the poster (`NewLookHome.kt` ~line 1586: `preview.backdrop ?: details?.backdrop ?: item.imageUrl`). Fix: (a) Nabil adds a free TMDB key as secret `TMDB_API_KEY` (slot already in the workflow) so the app can look up backdrops; (b) code: hero never uses a portrait poster, asks TMDB for a full-resolution landscape backdrop, and skips the item if there is none. M, must-have.
 - **Turkish metadata (AIOMetadata)** moved to its own thread (outside this app).
 
-## Next fix (from Batch 1 test, 29 Nov — not started, waiting for "make the change")
+## Batch 1.1 / Phase 1 (go given 29 Nov 17:40, building as noble.5)
 1. **Live TV still needs too many clicks.** Path tested: IPTV collection > Live Football > Today > Barcelona game > details > source list (IPTV Live / IPTV Live HLS Backup) > pick > intro logo > playback. Wanted: press the game/channel and it plays the first source (IPTV Live). Likely cause: event items don't use the `xtl:` id / `tv` type the build checks, and playback still shows the source list when the profile's auto-play is Manual. Fix: treat anything from the IPTV addons (`com.nabil.iptv`, `com.nabil.iptv.mum`) as live, skip details, and always auto-play the first source for live. M, must-have.
 2. **Intro logo ("nuvio echo") before playback.** Show it only when starting a movie or show for the first time. Never on Continue Watching / resume, never on live TV. Rebrand: replace the "Nuvio Echo" wordmark with just the Chrome N from our logo (no "noble" text). Keep the same animation and the same sound. S–M, must-have.
 3. **Hero: IPTV items still show a zoomed-in portrait tile** (everything else now looks right). IPTV items have no TMDB match, so the hero uses the addon's portrait artwork. **Decided (29 Nov): IPTV items never appear in the hero.** Filter out anything from the IPTV addons. S, must-have.
 4. **Continue Watching: no live TV.** Live channels and games from the IPTV addons are never saved to Continue Watching (in the app or on the Google TV row). S, must-have.
 5. **Left menu: no clicking.** Moving focus onto a menu section opens it straight away, the way genres already switch as you scroll. Clicking is only for playing something. S–M, must-have.
 6. **Auto failover** (from the NuvioPlusIPTV review): if the live stream fails, switch to the HLS backup by itself. S–M, must-have.
+
+How it was built: live = anything from the IPTV addons (found at runtime from their declared id prefixes; no URLs in code), plus `xtl:` ids. Intro: no word, the Chrome N lands and the zoom runs through Ns; plays only when the title has no saved progress, never live, never for in-player switches or next episode. Menu: resting 0.35 s on a left-menu section opens it and focus stays in the menu.
 
 ## Batch 1 (agreed 29 Nov, building as noble.4)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
@@ -35,7 +37,7 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 
 ## IPTV ideas from NuvioPlusIPTV (homelessbrian, GPL-3.0, reviewed 29 Nov — not started)
 Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon, so some features need adapting. GPL lets us reuse their code with credit.
-- Auto failover: if a channel's stream fails, switch to the next source (HLS backup) by itself. S–M, must-have.
+- Auto failover: moved into Batch 1.1.
 - Live overlay while watching: Up/Down or CH+/CH- zap, Left opens the channel list, last-channel button, start app straight into the last channel. M, must-have (replaces the parked channel up/down idea).
 - Adaptive live buffer (20 s cushion, fewer stalls). S, nice-to-have.
 - Backup channels button: list other copies of the same channel to switch to. M, nice-to-have.

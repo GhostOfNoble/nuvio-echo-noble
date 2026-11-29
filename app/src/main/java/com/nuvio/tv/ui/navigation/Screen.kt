@@ -9,11 +9,9 @@ sealed class Screen(val route: String) {
         private fun encode(value: String): String =
             URLEncoder.encode(value, "UTF-8").replace("+", "%20")
 
-        /** Live TV: Nabil's IPTV addon ids ("xtl:<row>:<stream>") and Stremio's "tv"/"channel" types. */
-        fun isLiveChannel(itemId: String, itemType: String): Boolean =
-            itemId.startsWith("xtl:", ignoreCase = true) ||
-                itemType.equals("tv", ignoreCase = true) ||
-                itemType.equals("channel", ignoreCase = true)
+        /** Live TV: anything from Nabil's IPTV addons, "xtl:" ids and Stremio's "tv"/"channel" types. */
+        fun isLiveChannel(itemId: String, itemType: String, addonBaseUrl: String? = null): Boolean =
+            com.nuvio.tv.core.live.LiveContent.isLive(itemId, itemType, addonBaseUrl)
 
         fun createRoute(
             itemId: String,
@@ -31,7 +29,7 @@ sealed class Screen(val route: String) {
             val encodedItemType = encode(itemType)
             val encodedAddon = addonBaseUrl?.let { encode(it) } ?: ""
             val encodedHeroBackdrop = heroBackdropUrl?.let { encode(it) } ?: ""
-            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=${playOnLoad || isLiveChannel(itemId, itemType)}&manualSelection=$manualSelection"
+            return "detail/$encodedItemId/$encodedItemType?addonBaseUrl=$encodedAddon&returnFocusSeason=${returnFocusSeason ?: ""}&returnFocusEpisode=${returnFocusEpisode ?: ""}&returnToHomeOnBack=$returnToHomeOnBack&heroBackdropUrl=$encodedHeroBackdrop&playOnLoad=${playOnLoad || isLiveChannel(itemId, itemType, addonBaseUrl)}&manualSelection=$manualSelection"
         }
     }
     data object Stream : Screen("stream/{videoId}/{contentType}/{title}?poster={poster}&backdrop={backdrop}&logo={logo}&season={season}&episode={episode}&episodeName={episodeName}&genres={genres}&year={year}&contentId={contentId}&contentName={contentName}&runtime={runtime}&manualSelection={manualSelection}&returnToDetailOnBack={returnToDetailOnBack}&returnToHomeOnBack={returnToHomeOnBack}&startFromBeginning={startFromBeginning}&contentLanguage={contentLanguage}&profileId={profileId}") {

@@ -684,6 +684,8 @@ class PlayerRuntimeController(
     internal var sourceFallbackVideoKey: String? = null
     internal val sourceFallbackTriedUrls: MutableSet<String> = mutableSetOf()
     internal var sourceFallbackAttempts: Int = 0
+    /** Noble fork: when live TV last moved to another source (elapsedRealtime), 0 if never. */
+    internal var liveFallbackLastSwitchAtMs: Long = 0L
     internal var sourceFallbackJob: Job? = null
     internal var qualityOverlayJob: Job? = null
     internal var audioMenuJob: Job? = null

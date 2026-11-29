@@ -616,7 +616,11 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
             rows.forEachIndexed { index, row ->
                 val slot = baseSlot + if (index < remainder) 1 else 0
                 val existing = currentOrder.filter { id -> row.items.any { it.id == id } }
-                val byId = row.items.filter(filter).associateBy { it.id }
+                // Noble fork: live TV (the IPTV addons) never appears in the hero.
+                if (com.nuvio.tv.core.live.LiveContent.isLiveAddonId(row.addonId)) return@forEachIndexed
+                val byId = row.items
+                    .filter { !com.nuvio.tv.core.live.LiveContent.isLive(it.id, it.rawType) }
+                    .filter(filter).associateBy { it.id }
                 val ordered = existing.mapNotNull { byId[it] }
                 val new = stableHeroCandidates(
                     row = row,

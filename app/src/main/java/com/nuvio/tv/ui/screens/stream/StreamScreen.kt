@@ -394,9 +394,10 @@ fun StreamScreen(
     val betaSettings by rememberBetaPerformanceSettings()
     val introActive by PlaybackIntroState.active.collectAsState()
     var introStartedHere by rememberSaveable { mutableStateOf(false) }
-    val introWanted = betaSettings.playbackIntro && !introStartedHere
-    LaunchedEffect(uiState.autoPlayDecided, uiState.showDirectAutoPlayOverlay) {
-        if (introWanted && uiState.autoPlayDecided && uiState.showDirectAutoPlayOverlay) {
+    val introAllowed by viewModel.introAllowed.collectAsStateWithLifecycle()
+    val introWanted = betaSettings.playbackIntro && !introStartedHere && introAllowed != false
+    LaunchedEffect(uiState.autoPlayDecided, uiState.showDirectAutoPlayOverlay, introAllowed) {
+        if (introWanted && introAllowed == true && uiState.autoPlayDecided && uiState.showDirectAutoPlayOverlay) {
             introStartedHere = true
             PlaybackIntroState.startBeforePlayer()
         }

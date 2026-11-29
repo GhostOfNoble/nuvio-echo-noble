@@ -210,6 +210,10 @@ internal fun NewLookScaffold(
     val barItems = remember(drawerItems) { topBarOrder(drawerItems) }
     val leftGate = remember { SidebarLeftGate() }
     val pageScroll = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val latestRoute = rememberUpdatedState(currentRoute)
+    var focusNavJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var menuHoldRoute by remember { mutableStateOf<String?>(null) }
+    var menuHoldUntilMs by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
 
     fun focusAfterLayout(requester: FocusRequester) {
         scope.launch {
@@ -229,10 +233,40 @@ internal fun NewLookScaffold(
 
     fun closeMenu() {
         overlayBarShown = false
+        menuHoldUntilMs = 0L
+        focusNavJob?.cancel()
         runCatching { contentFocusRequester.requestFocus() }
     }
 
+    // Noble fork: the left menu follows focus. Resting on a section for a moment opens it, with no click, and focus
+    // stays in the menu while the new screen loads (a screen opening can take focus for its content).
+    fun openOnFocus(route: String) {
+        focusNavJob?.cancel()
+        focusNavJob = scope.launch {
+            kotlinx.coroutines.delay(MENU_FOLLOW_FOCUS_DELAY_MS)
+            if (!focusState.pill || route == latestRoute.value) return@launch
+            menuHoldRoute = route
+            menuHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MENU_HOLD_FOCUS_MS
+            onNavigate(route)
+            navigateToRoute(route)
+            focusAfterLayout(itemFocus.getValue(route))
+        }
+    }
+
+    fun onPillFocusChanged(hasFocus: Boolean) {
+        focusState.pill = hasFocus
+        if (!hasFocus) {
+            focusNavJob?.cancel()
+            val route = menuHoldRoute
+            if (route != null && android.os.SystemClock.elapsedRealtime() < menuHoldUntilMs) {
+                focusAfterLayout(itemFocus.getValue(route))
+            }
+        }
+    }
+
     fun click(route: String) {
+        focusNavJob?.cancel()
+        menuHoldUntilMs = 0L
         onNavigate(route)
         navigateToRoute(route)
         overlayBarShown = false
@@ -418,8 +452,11 @@ internal fun NewLookScaffold(
                     focused = focusState.pill,
                     focusedIndex = focusedIndex,
                     itemFocus = itemFocus,
-                    onFocusChanged = { focusState.pill = it },
-                    onItemFocused = { focusedIndex = it },
+                    onFocusChanged = ::onPillFocusChanged,
+                    onItemFocused = { index ->
+                        focusedIndex = index
+                        drawerItems.getOrNull(index)?.let { openOnFocus(it.route) }
+                    },
                     onClick = ::click,
                     onUpFromFirst = { if (onHome) focusAfterLayout(avatarFocus) },
                     onRight = ::closeMenu,
@@ -867,3 +904,8 @@ internal fun ProfileBubble(
         )
     }
 }
+
+/** Noble fork: how long focus rests on a menu section before it opens. */
+private const val MENU_FOLLOW_FOCUS_DELAY_MS = 350L
+/** Noble fork: how long after a section opens the menu keeps focus while the screen loads. */
+private const val MENU_HOLD_FOCUS_MS = 1_500L

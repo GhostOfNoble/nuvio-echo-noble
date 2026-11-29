@@ -676,7 +676,7 @@ internal fun PlayerRuntimeController.startIntroHold() {
 
 /** Anything that starts a stream in the player plays the intro too, while it's switched on. */
 internal fun PlayerRuntimeController.startIntroForNewStream() {
-    if (playbackIntroEnabled) PlaybackIntroState.start()
+    // Noble fork: no intro for streams started inside the player (next episode, source or quality changes).
 }
 
 /** Ends the hold; playback held back during the intro starts now. */

@@ -34,10 +34,21 @@ object PlaybackIntroState {
         start()
     }
 
+    /** Noble fork: whether the next player opening may play the intro (a first-time film or show start). */
+    @Volatile
+    private var nextOpenAllowed = false
+
+    fun allowNextPlayerOpen(allowed: Boolean) {
+        nextOpenAllowed = allowed
+    }
+
     /** For the player opening: starts the intro unless the screen that opened it already did. */
     fun startOnPlayerOpen() {
+        val allowed = nextOpenAllowed
+        nextOpenAllowed = false
         val handedOff = handedOffAtMs
         handedOffAtMs = 0L
+        if (!allowed) return
         if (handedOff != 0L && SystemClock.elapsedRealtime() - handedOff < HANDOFF_WINDOW_MS) return
         start()
     }
