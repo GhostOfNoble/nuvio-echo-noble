@@ -108,6 +108,12 @@ android {
         targetSdk = 36
         versionCode = 1069
         versionName = "1.1.0-beta.6"
+        // Noble fork: CI passes -PnobleBuild=<run number> so each build has its own version
+        // (e.g. 1.1.0-beta.6-noble.3) that the in-app update check can compare with its releases.
+        providers.gradleProperty("nobleBuild").orNull?.toIntOrNull()?.let { build ->
+            versionCode = 1069 * 1000 + build
+            versionName = "1.1.0-beta.6-noble.$build"
+        }
 
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "").ifBlank { "https://api.introdb.app/" }}\"")
@@ -154,8 +160,9 @@ android {
         buildConfigField("String", "SENTRY_DSN", buildConfigString(sentryDsn))
 
         // In-app updater (GitHub Releases)
-        buildConfigField("String", "GITHUB_OWNER", "\"NuvioMedia\"")
-        buildConfigField("String", "GITHUB_REPO", "\"NuvioTV\"")
+        // Noble fork: update check reads this fork's GitHub Releases, not official Nuvio's.
+        buildConfigField("String", "GITHUB_OWNER", "\"GhostOfNoble\"")
+        buildConfigField("String", "GITHUB_REPO", "\"nuvio-echo-noble\"")
         // The beta must never offer to replace itself with an upstream Nuvio release.
         buildConfigField("boolean", "IN_APP_UPDATES_ALLOWED", "true")
     }

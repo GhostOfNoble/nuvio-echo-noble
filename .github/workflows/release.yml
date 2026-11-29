@@ -55,13 +55,16 @@ jobs:
           # the publishable key is public client config too, but is kept in a repo secret anyway.
           NUVIO_SUPABASE_URL: https://api.nuvio.tv
           NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
         run: |
+          if [ -z "$TRAKT_CLIENT_ID" ]; then echo "::warning::TRAKT_CLIENT_ID secret not set: Trakt lists will not load in this build"; fi
           if [ -z "$NUVIO_SUPABASE_ANON_KEY" ]; then echo "::warning::NUVIO_SUPABASE_ANON_KEY secret not set: Nuvio account sign-in will not work in this build"; fi
           cat > local.properties <<PROPS
           sdk.dir=$ANDROID_HOME
           NUVIO_SUPABASE_URL=$NUVIO_SUPABASE_URL
           NUVIO_SUPABASE_ANON_KEY=$NUVIO_SUPABASE_ANON_KEY
           AVATAR_PUBLIC_BASE_URL=$NUVIO_SUPABASE_URL/storage/v1/object/public/avatars
+          TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID
           USE_LOCAL_FFMPEG_DECODER=false
           DOVI_NATIVE_ENABLED=true
           DOVI_EXTRACTOR_HOOK_READY=true
@@ -80,9 +83,11 @@ jobs:
           NUVIO_RELEASE_STORE_PASSWORD: ${{ secrets.NOBLE_KEYSTORE_PASSWORD }}
           NUVIO_RELEASE_KEY_ALIAS: ${{ secrets.NOBLE_KEY_ALIAS }}
           NUVIO_RELEASE_KEY_PASSWORD: ${{ secrets.NOBLE_KEY_PASSWORD }}
+          # Optional: your own TMDB key. The app reads it from the environment if set.
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
         run: |
           start=$(date +%s)
-          ./gradlew :app:assembleFullRelease --stacktrace
+          ./gradlew :app:assembleFullRelease -PnobleBuild=$GITHUB_RUN_NUMBER --stacktrace
           echo "GRADLE_SECONDS=$(( $(date +%s) - start ))" >> "$GITHUB_ENV"
 
       - name: Remove signing key
@@ -92,6 +97,7 @@ jobs:
       - name: Collect APKs
         run: |
           version=$(grep -m1 'versionName = ' app/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          # Must match the app's versionName (see nobleBuild in app/build.gradle.kts).
           tag="v${version}-noble.${GITHUB_RUN_NUMBER}"
           echo "TAG=$tag" >> "$GITHUB_ENV"
           mkdir -p out
