@@ -8,7 +8,7 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 
 ## Next fix
 _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
-- **Nuvio account sign-in does not work** (TV shows "QR unavailable" / "An unexpected error occurred"), as expected with no Supabase values in the build. Options to decide: (a) import collections from a JSON file per profile; (b) build with Nuvio's own account server address and public key, added as Actions secrets. Decision needed.
+- **Nuvio account sign-in does not work** (TV shows "QR unavailable" / "An unexpected error occurred"), as expected with no Supabase values in the build. Nabil prefers (b): build with Nuvio's own account server (`https://api.nuvio.tv`) and its publishable key, kept in Actions secrets. Nuvio's self-host repo publishes both and calls the key "public client configuration, not a secret". Maintainers have given no yes/no on forks using it (issues #4717, #4728 were closed by a bot). First, free test: try Echo's "Connect to custom server" with `https://api.nuvio.tv` in the current build. Fallback: (a) JSON import per profile. S.
 - **arm64-v8a APK "not compatible" on the Google TV Streamer.** Use universal or armeabi-v7a (32-bit) on the Streamer and Fire Stick. Consider making the release notes say so.
 
 ## Batch 1 (proposed, not yet confirmed)
