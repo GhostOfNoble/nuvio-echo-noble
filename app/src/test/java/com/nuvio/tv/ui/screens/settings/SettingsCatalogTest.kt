@@ -17,6 +17,7 @@ class SettingsCatalogTest {
 
         assertEquals(
             listOf(
+                SettingsCategory.NOBLE,
                 SettingsCategory.ACCOUNT,
                 SettingsCategory.PROFILES,
                 SettingsCategory.APPEARANCE,
@@ -43,7 +44,7 @@ class SettingsCatalogTest {
 
         assertFalse(SettingsCategory.ACCOUNT in categories)
         assertFalse(SettingsCategory.PROFILES in categories)
-        assertEquals(SettingsCategory.APPEARANCE, categories.first())
+        assertEquals(SettingsCategory.NOBLE, categories.first())
     }
 
     @Test

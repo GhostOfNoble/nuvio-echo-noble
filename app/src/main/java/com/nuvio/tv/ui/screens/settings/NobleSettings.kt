@@ -1,0 +1,114 @@
+package com.nuvio.tv.ui.screens.settings
+
+// Noble fork: Noble's own options (Live TV and Mum mode), in a Settings section of their own.
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.nuvio.tv.R
+import com.nuvio.tv.core.live.LiveChannels
+import com.nuvio.tv.core.mum.SimpleMode
+import com.nuvio.tv.ui.theme.NuvioTheme
+
+@Composable
+internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+    ) {
+        SettingsDetailHeader(
+            title = stringResource(R.string.noble_settings_title),
+            subtitle = stringResource(R.string.noble_settings_subtitle)
+        )
+
+        // Mum mode, for the profile on screen (kept on this TV).
+        val simpleProfiles by SimpleMode.profiles.collectAsState()
+        val profileId = SimpleMode.activeProfileId
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.noble_mum_mode_label)
+        ) {
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_simple_mode),
+                subtitle = stringResource(R.string.noble_simple_mode_sub),
+                checked = profileId in simpleProfiles,
+                onToggle = { SimpleMode.set(profileId, profileId !in simpleProfiles) },
+                modifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier
+            )
+            var openOnBoot by remember { mutableStateOf(SimpleMode.openOnBoot) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_open_on_boot),
+                subtitle = stringResource(R.string.noble_open_on_boot_sub),
+                checked = openOnBoot,
+                onToggle = {
+                    openOnBoot = !openOnBoot
+                    SimpleMode.openOnBoot = openOnBoot
+                    if (openOnBoot &&
+                        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+                        !android.provider.Settings.canDrawOverlays(context)
+                    ) {
+                        // Ask for "display over other apps"; some TVs have no screen for it (then it's granted over adb).
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:" + context.packageName)
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                        }.onFailure {
+                            android.widget.Toast.makeText(
+                                context,
+                                context.getString(R.string.noble_open_on_boot_no_permission_screen),
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            )
+        }
+
+        // Live TV options (kept on this TV).
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.noble_live_tv_label)
+        ) {
+            var startInLast by remember { mutableStateOf(LiveChannels.startInLastChannel) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_start_in_last_channel),
+                subtitle = stringResource(R.string.noble_start_in_last_channel_sub),
+                checked = startInLast,
+                onToggle = {
+                    startInLast = !startInLast
+                    LiveChannels.startInLastChannel = startInLast
+                }
+            )
+            var liveCushion by remember { mutableStateOf(LiveChannels.adaptiveBuffer) }
+            SettingsToggleRow(
+                title = stringResource(R.string.noble_live_cushion),
+                subtitle = stringResource(R.string.noble_live_cushion_sub),
+                checked = liveCushion,
+                onToggle = {
+                    liveCushion = !liveCushion
+                    LiveChannels.adaptiveBuffer = liveCushion
+                }
+            )
+        }
+    }
+}

@@ -236,8 +236,17 @@ internal fun NewLookScaffold(
     fun closeMenu() {
         overlayBarShown = false
         menuHoldUntilMs = 0L
+        menuHoldRoute = null
         focusNavJob?.cancel()
-        runCatching { contentFocusRequester.requestFocus() }
+        // Noble fork: not every screen attaches the content requester (Settings doesn't), and then focus stayed stuck
+        // in the menu. Fall back to moving focus out of the menu towards the screen.
+        val outOfMenu = if (menuOnTop) FocusDirection.Down else FocusDirection.Right
+        val attached = runCatching { contentFocusRequester.requestFocus() }.isSuccess
+        if (!attached) focusManager.moveFocus(outOfMenu)
+        scope.launch {
+            withFrameNanos { }
+            if (focusState.any) focusManager.moveFocus(outOfMenu)
+        }
     }
 
     // Noble fork: the left menu follows focus. Resting on a section for a moment opens it, with no click, and focus

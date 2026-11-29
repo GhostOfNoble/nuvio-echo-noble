@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,69 +41,6 @@ internal fun PlaybackBufferNetworkSection(
     val context = LocalContext.current
     val isSupported = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
 
-    // Noble fork: live TV options (kept on this TV).
-    SettingsSectionLabel(text = stringResource(R.string.noble_live_tv_label))
-    var startInLast by remember { mutableStateOf(com.nuvio.tv.core.live.LiveChannels.startInLastChannel) }
-    SettingsToggleRow(
-        title = stringResource(R.string.noble_start_in_last_channel),
-        subtitle = stringResource(R.string.noble_start_in_last_channel_sub),
-        checked = startInLast,
-        onToggle = {
-            startInLast = !startInLast
-            com.nuvio.tv.core.live.LiveChannels.startInLastChannel = startInLast
-        }
-    )
-    // Noble fork: Mum mode, for the profile on screen (kept on this TV).
-    SettingsSectionLabel(text = stringResource(R.string.noble_mum_mode_label))
-    val simpleProfiles by com.nuvio.tv.core.mum.SimpleMode.profiles.collectAsState()
-    val profileId = com.nuvio.tv.core.mum.SimpleMode.activeProfileId
-    SettingsToggleRow(
-        title = stringResource(R.string.noble_simple_mode),
-        subtitle = stringResource(R.string.noble_simple_mode_sub),
-        checked = profileId in simpleProfiles,
-        onToggle = { com.nuvio.tv.core.mum.SimpleMode.set(profileId, profileId !in simpleProfiles) }
-    )
-    var openOnBoot by remember { mutableStateOf(com.nuvio.tv.core.mum.SimpleMode.openOnBoot) }
-    SettingsToggleRow(
-        title = stringResource(R.string.noble_open_on_boot),
-        subtitle = stringResource(R.string.noble_open_on_boot_sub),
-        checked = openOnBoot,
-        onToggle = {
-            openOnBoot = !openOnBoot
-            com.nuvio.tv.core.mum.SimpleMode.openOnBoot = openOnBoot
-            if (openOnBoot &&
-                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
-                !android.provider.Settings.canDrawOverlays(context)
-            ) {
-                // Ask for "display over other apps"; some TVs have no screen for it (then it's granted over adb).
-                runCatching {
-                    context.startActivity(
-                        android.content.Intent(
-                            android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            android.net.Uri.parse("package:" + context.packageName)
-                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }.onFailure {
-                    android.widget.Toast.makeText(
-                        context,
-                        context.getString(R.string.noble_open_on_boot_no_permission_screen),
-                        android.widget.Toast.LENGTH_LONG
-                    ).show()
-                }
-            }
-        }
-    )
-
-    var liveCushion by remember { mutableStateOf(com.nuvio.tv.core.live.LiveChannels.adaptiveBuffer) }
-    SettingsToggleRow(
-        title = stringResource(R.string.noble_live_cushion),
-        subtitle = stringResource(R.string.noble_live_cushion_sub),
-        checked = liveCushion,
-        onToggle = {
-            liveCushion = !liveCushion
-            com.nuvio.tv.core.live.LiveChannels.adaptiveBuffer = liveCushion
-        }
-    )
     var showPerformanceModeWarning by remember { mutableStateOf(false) }
 
     SettingsToggleRow(
