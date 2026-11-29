@@ -17,7 +17,7 @@ _Nothing confirmed yet. Findings from the test build (29 Nov 2026):_
 3. Channel up/down in the player, within the same row. M, must-have.
 4. Self-update from GitHub Releases. S, must-have.
 5. Own app name and icon. S, nice-to-have.
-6. Each build also publishes fixed-name APKs (e.g. `NuvioNoble-arm64-v8a.apk`) so one Downloader code always gets the latest build. S, nice-to-have.
+6. Publish only two APKs, armeabi-v7a (for TVs, ~57 MB) and universal (fallback), each also under a fixed name so one Downloader code always gets the latest build. Drop arm64/x86/x86_64. S, nice-to-have.
 
 ## Batch 2
 - "Top 20 Today" movie and show rows with big rank numbers, built in. M.
