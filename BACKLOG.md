@@ -20,6 +20,9 @@ Sizes: S / M / L. Priority: must-have / nice-to-have.
 1. **Live TV still needs too many clicks.** Path tested: IPTV collection > Live Football > Today > Barcelona game > details > source list (IPTV Live / IPTV Live HLS Backup) > pick > intro logo > playback. Wanted: press the game/channel and it plays the first source (IPTV Live). Likely cause: event items don't use the `xtl:` id / `tv` type the build checks, and playback still shows the source list when the profile's auto-play is Manual. Fix: treat anything from the IPTV addons (`com.nabil.iptv`, `com.nabil.iptv.mum`) as live, skip details, and always auto-play the first source for live. M, must-have.
 2. **Intro logo ("nuvio echo") before playback.** Show it only when starting a movie or show for the first time. Never on Continue Watching / resume, never on live TV. Also rebrand it to Noble (or drop it). S–M, must-have.
 3. **Hero: IPTV items still show a zoomed-in portrait tile** (everything else now looks right). IPTV items have no TMDB match, so the hero uses the addon's portrait artwork. **Decided (29 Nov): IPTV items never appear in the hero.** Filter out anything from the IPTV addons. S, must-have.
+4. **Continue Watching: no live TV.** Live channels and games from the IPTV addons are never saved to Continue Watching (in the app or on the Google TV row). S, must-have.
+5. **Left menu: no clicking.** Moving focus onto a menu section opens it straight away, the way genres already switch as you scroll. Clicking is only for playing something. S–M, must-have.
+6. **Auto failover** (from the NuvioPlusIPTV review): if the live stream fails, switch to the HLS backup by itself. S–M, must-have.
 
 ## Batch 1 (agreed 29 Nov, building as noble.4)
 1. Fix trust-all TLS everywhere; addon-link installs ask first. S, must-have.
