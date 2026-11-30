@@ -1,0 +1,312 @@
+package com.nuvio.tv.ui.screens.live
+
+import android.content.Context
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.live.LiveChannel
+import com.nuvio.tv.core.live.LiveChannels
+import com.nuvio.tv.core.live.LiveContent
+import com.nuvio.tv.core.live.LiveGuide
+import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.domain.model.Addon
+import com.nuvio.tv.domain.model.CatalogDescriptor
+import com.nuvio.tv.domain.model.nextCatalogSkip
+import com.nuvio.tv.domain.model.skipStep
+import com.nuvio.tv.domain.model.supportsExtra
+import com.nuvio.tv.domain.repository.AddonRepository
+import com.nuvio.tv.domain.repository.CatalogRepository
+import com.nuvio.tv.domain.repository.StreamRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/** Noble fork: one entry in the Live screen's group list. */
+data class LiveGroup(
+    val key: String,
+    val name: String,
+    val kind: Kind,
+    val addon: Addon? = null,
+    val catalog: CatalogDescriptor? = null
+) {
+    enum class Kind { FAVOURITES, RECENT, CATALOG }
+}
+
+/** What the preview window is doing. */
+sealed interface LivePreview {
+    data object Idle : LivePreview
+    data class Tuning(val channel: LiveChannel) : LivePreview
+    data class Playing(val channel: LiveChannel, val url: String, val headers: Map<String, String>) : LivePreview
+    data class Failed(val channel: LiveChannel) : LivePreview
+}
+
+data class LiveUiState(
+    val groupsLoaded: Boolean = false,
+    val groups: List<LiveGroup> = emptyList(),
+    val selectedGroup: Int = 0,
+    val channels: List<LiveChannel> = emptyList(),
+    val channelsLoading: Boolean = false,
+    /** The channel in focus (its now/next shows at the top). */
+    val focused: LiveChannel? = null,
+    val preview: LivePreview = LivePreview.Idle
+)
+
+/**
+ * Noble fork: the Live TV screen. Groups are the live rows of the IPTV addons (plus Favourites and Recent), the
+ * channel list is the chosen group, and the preview plays the channel in focus (with sound) a moment after focus
+ * rests on it. It opens on the last channel watched, already playing.
+ */
+@HiltViewModel
+class LiveViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val addonRepository: AddonRepository,
+    private val catalogRepository: CatalogRepository,
+    private val streamRepository: StreamRepository
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(LiveUiState())
+    val uiState: StateFlow<LiveUiState> = _uiState.asStateFlow()
+
+    private val prefs = context.getSharedPreferences("noble_live_screen", Context.MODE_PRIVATE)
+    private val channelCache = HashMap<String, List<LiveChannel>>()
+    private var channelsJob: Job? = null
+    private var previewJob: Job? = null
+    private var guideJob: Job? = null
+
+    /** Set when a channel goes full screen; coming back puts focus on the channel that was playing. */
+    var returningFromFullScreen: Boolean = false
+
+    init {
+        viewModelScope.launch { loadGroups() }
+    }
+
+    private fun groupPrefKey() = "group_p${com.nuvio.tv.core.mum.SimpleMode.activeProfileId}"
+
+    private suspend fun loadGroups() {
+        val addons = runCatching { addonRepository.getInstalledAddons().first() }.getOrDefault(emptyList())
+        val live = addons.filter { it.isActive && LiveContent.isLiveAddonId(it.id) }
+        val catalogGroups = live.flatMap { addon ->
+            addon.catalogs
+                .filter { it.apiType == "tv" && it.extraRequired.none { name -> name != "skip" } }
+                .map { catalog ->
+                    LiveGroup(
+                        key = "${addon.baseUrl}|${catalog.id}",
+                        name = catalog.name,
+                        kind = LiveGroup.Kind.CATALOG,
+                        addon = addon,
+                        catalog = catalog
+                    )
+                }
+        }
+        val groups = buildList {
+            add(LiveGroup("favourites", context.getString(com.nuvio.tv.R.string.noble_live_group_favourites), LiveGroup.Kind.FAVOURITES))
+            add(LiveGroup("recent", context.getString(com.nuvio.tv.R.string.noble_live_group_recent), LiveGroup.Kind.RECENT))
+            addAll(catalogGroups)
+        }
+        val saved = prefs.getString(groupPrefKey(), null)
+        val start = groups.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
+            ?: groups.indexOfFirst { it.kind == LiveGroup.Kind.CATALOG }.takeIf { it >= 0 }
+            ?: 0
+        _uiState.update { it.copy(groupsLoaded = true, groups = groups, selectedGroup = start) }
+        loadChannels(start)
+        // Opens on the last channel, already playing.
+        LiveChannels.lastChannel()?.let { last ->
+            _uiState.update { it.copy(focused = last) }
+            startPreview(last, delayMs = 0)
+            loadGuide(listOf(last))
+        }
+    }
+
+    fun selectGroup(index: Int) {
+        val state = _uiState.value
+        if (index == state.selectedGroup || index !in state.groups.indices) return
+        _uiState.update { it.copy(selectedGroup = index) }
+        prefs.edit().putString(groupPrefKey(), state.groups[index].key).apply()
+        loadChannels(index)
+    }
+
+    private fun loadChannels(index: Int) {
+        val group = _uiState.value.groups.getOrNull(index) ?: return
+        channelsJob?.cancel()
+        when (group.kind) {
+            LiveGroup.Kind.FAVOURITES -> setChannels(LiveChannels.favourites(), loading = false)
+            LiveGroup.Kind.RECENT -> setChannels(recentChannels(), loading = false)
+            LiveGroup.Kind.CATALOG -> {
+                val cached = channelCache[group.key]
+                setChannels(cached.orEmpty(), loading = cached == null)
+                channelsJob = viewModelScope.launch {
+                    // Groups go past quickly while moving down the list: only load the one focus rests on.
+                    if (cached == null) delay(GROUP_SETTLE_MS)
+                    val loaded = fetchGroup(group)
+                    if (loaded != null) channelCache[group.key] = loaded
+                    if (_uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key == group.key) {
+                        setChannels(loaded ?: cached.orEmpty(), loading = false)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setChannels(channels: List<LiveChannel>, loading: Boolean) {
+        _uiState.update { it.copy(channels = channels, channelsLoading = loading) }
+        if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
+    }
+
+    private fun recentChannels(): List<LiveChannel> =
+        (listOfNotNull(LiveChannels.lastChannel(), LiveChannels.previousChannel()) + LiveChannels.mostWatched(20))
+            .distinctBy { it.id }
+
+    /** All of a group's channels (a few pages at most); null if the first page failed. */
+    private suspend fun fetchGroup(group: LiveGroup): List<LiveChannel>? {
+        val addon = group.addon ?: return null
+        val catalog = group.catalog ?: return null
+        val supportsSkip = catalog.supportsExtra("skip")
+        val all = ArrayList<LiveChannel>()
+        var skip = 0
+        for (page in 0 until MAX_PAGES) {
+            val result = catalogRepository.getCatalog(
+                addonBaseUrl = addon.baseUrl,
+                addonId = addon.id,
+                addonName = addon.displayName,
+                catalogId = catalog.id,
+                catalogName = catalog.name,
+                type = catalog.apiType,
+                skip = skip,
+                skipStep = catalog.skipStep(),
+                supportsSkip = supportsSkip
+            ).first { it !is NetworkResult.Loading }
+            val row = (result as? NetworkResult.Success)?.data ?: return if (page == 0) null else all
+            val before = all.size
+            row.items.forEach { item ->
+                if (all.none { it.id == item.id }) {
+                    all += LiveChannel(
+                        id = item.id,
+                        type = item.rawType,
+                        name = item.name,
+                        poster = item.poster,
+                        logo = item.logo,
+                        addonBaseUrl = addon.baseUrl
+                    )
+                }
+            }
+            if (!supportsSkip || !row.hasMore || all.size == before || row.items.isEmpty()) break
+            skip = row.nextCatalogSkip()
+        }
+        return all
+    }
+
+    /** Focus moved onto [channel]: its now/next shows at once; the preview follows once focus rests. */
+    fun onChannelFocused(channel: LiveChannel) {
+        _uiState.update { it.copy(focused = channel) }
+        val list = _uiState.value.channels
+        val index = list.indexOfFirst { it.id == channel.id }
+        if (index >= 0) {
+            loadGuide(list.subList((index - 3).coerceAtLeast(0), (index + GUIDE_AHEAD).coerceAtMost(list.size)))
+        } else {
+            loadGuide(listOf(channel))
+        }
+        val current = _uiState.value.preview
+        val sameChannel = when (current) {
+            is LivePreview.Tuning -> current.channel.id == channel.id
+            is LivePreview.Playing -> current.channel.id == channel.id
+            else -> false
+        }
+        if (!sameChannel) startPreview(channel, delayMs = PREVIEW_SETTLE_MS)
+    }
+
+    private fun startPreview(channel: LiveChannel, delayMs: Long) {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            if (delayMs > 0) delay(delayMs)
+            _uiState.update { it.copy(preview = LivePreview.Tuning(channel)) }
+            val resolved = resolve(channel)
+            _uiState.update {
+                it.copy(
+                    preview = if (resolved != null) {
+                        LivePreview.Playing(channel, resolved.first, resolved.second)
+                    } else {
+                        LivePreview.Failed(channel)
+                    }
+                )
+            }
+        }
+    }
+
+    fun onPreviewError() {
+        val current = _uiState.value.preview as? LivePreview.Playing ?: return
+        _uiState.update { it.copy(preview = LivePreview.Failed(current.channel)) }
+    }
+
+    /** Going full screen: the preview lets go of the picture so the player has the decoder to itself. */
+    fun onWatch(channel: LiveChannel) {
+        previewJob?.cancel()
+        returningFromFullScreen = true
+        _uiState.update { it.copy(preview = LivePreview.Idle, focused = channel) }
+    }
+
+    /** Back from full screen: the channel last watched (zapping may have moved on) plays in the preview again. */
+    fun onReturn() {
+        val last = LiveChannels.lastChannel() ?: _uiState.value.focused ?: return
+        if (_uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.kind == LiveGroup.Kind.RECENT) {
+            setChannels(recentChannels(), loading = false)
+        }
+        _uiState.update { it.copy(focused = last) }
+        startPreview(last, delayMs = 0)
+    }
+
+    /** Leaving the screen: stop playing. */
+    fun stopPreview() {
+        previewJob?.cancel()
+        _uiState.update { it.copy(preview = LivePreview.Idle) }
+    }
+
+    fun resumePreview() {
+        if (_uiState.value.preview != LivePreview.Idle) return
+        val channel = _uiState.value.focused ?: LiveChannels.lastChannel() ?: return
+        startPreview(channel, delayMs = 0)
+    }
+
+    fun toggleFavourite(channel: LiveChannel): Boolean {
+        val added = LiveChannels.toggleFavourite(channel)
+        if (_uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.kind == LiveGroup.Kind.FAVOURITES) {
+            setChannels(LiveChannels.favourites(), loading = false)
+        }
+        return added
+    }
+
+    private fun loadGuide(channels: List<LiveChannel>) {
+        guideJob?.cancel()
+        guideJob = viewModelScope.launch {
+            channels.forEach { runCatching { LiveGuide.load(it) } }
+        }
+    }
+
+    /** The channel's first playable link from its own addon. */
+    private suspend fun resolve(channel: LiveChannel): Pair<String, Map<String, String>>? {
+        val addons = runCatching { addonRepository.getInstalledAddons().first() }.getOrDefault(emptyList())
+        val addon = addons.firstOrNull { it.baseUrl == channel.addonBaseUrl }
+            ?: addons.firstOrNull { it.isActive && LiveContent.isLiveAddonId(it.id) }
+            ?: return null
+        val result = runCatching { streamRepository.getStreamsFromAddon(addon, channel.type, channel.id) }.getOrNull()
+        val streams = (result as? NetworkResult.Success)?.data.orEmpty()
+        val stream = streams.firstOrNull { !it.getStreamUrl().isNullOrBlank() } ?: return null
+        val url = stream.getStreamUrl() ?: return null
+        val headers = stream.behaviorHints?.proxyHeaders?.request.orEmpty()
+        return url to headers
+    }
+
+    companion object {
+        private const val GROUP_SETTLE_MS = 250L
+        private const val PREVIEW_SETTLE_MS = 700L
+        private const val MAX_PAGES = 6
+        private const val GUIDE_PRELOAD = 12
+        private const val GUIDE_AHEAD = 8
+    }
+}

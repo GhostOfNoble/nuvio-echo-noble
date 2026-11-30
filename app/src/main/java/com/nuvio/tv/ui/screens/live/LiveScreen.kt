@@ -1,0 +1,655 @@
+package com.nuvio.tv.ui.screens.live
+
+import android.view.KeyEvent as AndroidKeyEvent
+import android.view.ViewGroup
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import com.nuvio.tv.LocalContentFocusRequester
+import com.nuvio.tv.R
+import com.nuvio.tv.core.live.LiveChannel
+import com.nuvio.tv.core.live.LiveGuide
+import com.nuvio.tv.core.live.Programme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val PageColor = Color(0xFF0A0B10)
+private val Yellow = Color(0xFFFFC233)
+private val LiveRed = Color(0xFFFF5A5F)
+private val Muted = Color(0xFF9AA3B8)
+private val Soft = Color(0xFFC9CEDA)
+private val Highlight = Color(0xFFE6E9F0)
+private val OnHighlight = Color(0xFF0B0C12)
+private val OnHighlightMuted = Color(0xFF3A3F4B)
+private val Divider = Color.White.copy(alpha = 0.08f)
+
+/**
+ * Noble fork: Live TV. Groups on the left, the group's channels on the right, and at the top the channel in focus:
+ * a live preview (with sound) and what's on now and next. OK plays it full screen; Left and Back step out one level
+ * (channels, then groups, then the menu).
+ */
+@Composable
+fun LiveScreen(
+    viewModel: LiveViewModel = hiltViewModel(),
+    onWatch: (LiveChannel) -> Unit
+) {
+    val state by viewModel.uiState.collectAsState()
+    val guideVersion by LiveGuide.updates.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    val groupRequesters = remember { HashMap<Int, FocusRequester>() }
+    fun groupRequester(index: Int) = groupRequesters.getOrPut(index) { FocusRequester() }
+    val channelRequesters = remember { HashMap<String, FocusRequester>() }
+    fun channelRequester(id: String) = channelRequesters.getOrPut(id) { FocusRequester() }
+    val groupListState = rememberLazyListState()
+    val channelListState = rememberLazyListState()
+    var inChannels by remember { mutableStateOf(false) }
+    var inGroups by remember { mutableStateOf(false) }
+
+    fun tryFocus(requester: FocusRequester): Boolean = runCatching { requester.requestFocus() }.getOrDefault(false)
+
+    /** Into the channel list: the channel in focus last (or playing), else the first. */
+    fun focusChannels(): Boolean {
+        val list = viewModel.uiState.value.channels
+        if (list.isEmpty()) return false
+        val wanted = viewModel.uiState.value.focused?.id
+        val index = list.indexOfFirst { it.id == wanted }.takeIf { it >= 0 } ?: 0
+        scope.launch {
+            if (index !in channelListState.layoutInfo.visibleItemsInfo.map { it.index }) {
+                channelListState.scrollToItem((index - 2).coerceAtLeast(0))
+                repeat(2) { withFrameNanos { } }
+            }
+            tryFocus(channelRequester(list[index].id))
+        }
+        return true
+    }
+
+    fun focusGroups(): Boolean {
+        val index = viewModel.uiState.value.selectedGroup
+        scope.launch {
+            if (index !in groupListState.layoutInfo.visibleItemsInfo.map { it.index }) {
+                groupListState.scrollToItem(index)
+                repeat(2) { withFrameNanos { } }
+            }
+            tryFocus(groupRequester(index))
+        }
+        return true
+    }
+
+    fun watch(channel: LiveChannel) {
+        viewModel.onWatch(channel)
+        onWatch(channel)
+    }
+
+    // Coming back from full screen: focus goes to the channel that was playing, and it plays here again.
+    LaunchedEffect(Unit) {
+        if (viewModel.returningFromFullScreen) {
+            viewModel.returningFromFullScreen = false
+            viewModel.onReturn()
+            repeat(3) { withFrameNanos { } }
+            focusChannels()
+        } else {
+            viewModel.resumePreview()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
+
+    // Back steps out one level: channels to groups. From the groups, Back goes on to the menu as on other screens.
+    BackHandler(enabled = inChannels) { focusGroups() }
+
+    val contentFocusRequester = LocalContentFocusRequester.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PageColor)
+            .focusRequester(contentFocusRequester)
+            .focusProperties {
+                onEnter = {
+                    val ok = when {
+                        inGroups -> focusGroups()
+                        else -> focusChannels() || focusGroups()
+                    }
+                    if (!ok) focusGroups()
+                }
+            }
+            .focusGroup()
+    ) {
+        // Header: the section title in Noble's white-bar style, and the clock.
+        Row(
+            modifier = Modifier.padding(start = 24.dp, top = 20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
+            Spacer(Modifier.width(9.dp))
+            Text(stringResource(R.string.noble_live_tv_label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+        }
+        LiveClock(Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 24.dp))
+
+        Row(modifier = Modifier.fillMaxSize().padding(top = 65.dp)) {
+            // Groups.
+            Column(modifier = Modifier.width(140.dp).fillMaxHeight().padding(start = 16.dp)) {
+                Text(
+                    stringResource(R.string.noble_live_groups),
+                    color = Muted,
+                    fontSize = 12.sp,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
+                )
+                LazyColumn(
+                    state = groupListState,
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 40.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    itemsIndexed(state.groups, key = { _, g -> g.key }) { index, group ->
+                        GroupItem(
+                            name = group.name,
+                            selected = index == state.selectedGroup,
+                            modifier = Modifier
+                                .focusRequester(groupRequester(index))
+                                .onFocusChanged {
+                                    if (it.isFocused) {
+                                        inGroups = true
+                                        inChannels = false
+                                        viewModel.selectGroup(index)
+                                    } else if (inGroups && !it.hasFocus) {
+                                        inGroups = false
+                                    }
+                                }
+                                .onPreviewKeyEvent { event ->
+                                    val native = event.nativeKeyEvent
+                                    if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                    when (native.keyCode) {
+                                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
+                                        AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+                                        AndroidKeyEvent.KEYCODE_ENTER -> {
+                                            focusChannels()
+                                            true
+                                        }
+                                        // The list ends: no wrapping, and focus doesn't fall out of it.
+                                        AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.groups.lastIndex
+                                        else -> false
+                                    }
+                                }
+                        )
+                    }
+                }
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().padding(bottom = 24.dp).background(Divider))
+
+            Column(modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 24.dp)) {
+                NowPanel(
+                    channel = state.focused,
+                    preview = state.preview,
+                    number = state.focused?.let { f -> state.channels.indexOfFirst { it.id == f.id }.takeIf { it >= 0 }?.plus(1) },
+                    guideVersion = guideVersion,
+                    onPreviewError = viewModel::onPreviewError
+                )
+                Spacer(Modifier.height(14.dp))
+                val emptyText = when {
+                    !state.groupsLoaded || state.channelsLoading -> stringResource(R.string.noble_live_loading_channels)
+                    state.groups.none { it.kind == LiveGroup.Kind.CATALOG } && state.channels.isEmpty() ->
+                        stringResource(R.string.noble_live_no_addon)
+                    state.channels.isNotEmpty() -> null
+                    else -> when (state.groups.getOrNull(state.selectedGroup)?.kind) {
+                        LiveGroup.Kind.FAVOURITES -> stringResource(R.string.noble_live_empty_favourites)
+                        LiveGroup.Kind.RECENT -> stringResource(R.string.noble_live_empty_recent)
+                        else -> stringResource(R.string.noble_live_no_channels)
+                    }
+                }
+                if (emptyText != null) {
+                    Text(emptyText, color = Muted, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp))
+                } else {
+                    LazyColumn(
+                        state = channelListState,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 60.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        itemsIndexed(state.channels, key = { _, c -> c.id }) { index, channel ->
+                            var longPressed by remember { mutableStateOf(false) }
+                            ChannelRow(
+                                number = index + 1,
+                                channel = channel,
+                                playing = (state.preview as? LivePreview.Playing)?.channel?.id == channel.id,
+                                guideVersion = guideVersion,
+                                modifier = Modifier
+                                    .focusRequester(channelRequester(channel.id))
+                                    .onFocusChanged {
+                                        if (it.isFocused) {
+                                            inChannels = true
+                                            inGroups = false
+                                            viewModel.onChannelFocused(channel)
+                                        }
+                                    }
+                                    .onPreviewKeyEvent { event ->
+                                        val native = event.nativeKeyEvent
+                                        val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                                        when {
+                                            isOk && native.action == AndroidKeyEvent.ACTION_DOWN -> {
+                                                // Hold OK: add to (or take off) Favourites.
+                                                if (native.repeatCount > 0 && !longPressed) {
+                                                    longPressed = true
+                                                    val added = viewModel.toggleFavourite(channel)
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(
+                                                            if (added) R.string.noble_favourite_added else R.string.noble_favourite_removed,
+                                                            channel.name
+                                                        ),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                                true
+                                            }
+                                            isOk && native.action == AndroidKeyEvent.ACTION_UP -> {
+                                                if (!longPressed) watch(channel)
+                                                longPressed = false
+                                                true
+                                            }
+                                            native.action != AndroidKeyEvent.ACTION_DOWN -> false
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT -> focusGroups()
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.channels.lastIndex
+                                            else -> false
+                                        }
+                                    }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LiveClock(modifier: Modifier) {
+    var now by remember { mutableStateOf(clockText(System.currentTimeMillis() / 1000)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = clockText(System.currentTimeMillis() / 1000)
+            delay(15_000)
+        }
+    }
+    Text(now, color = Highlight, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = modifier)
+}
+
+@Composable
+private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(17.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(
+                when {
+                    focused -> Highlight
+                    selected -> Color.White.copy(alpha = 0.06f)
+                    else -> Color.Transparent
+                }
+            )
+            .then(if (selected && !focused) Modifier.border(1.dp, Color(0xFF3A3D46), shape) else Modifier)
+            .focusable()
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (selected) {
+            Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(Yellow))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            name,
+            color = when {
+                focused -> OnHighlight
+                selected -> Color.White
+                else -> Soft
+            },
+            fontSize = 15.sp,
+            fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun NowPanel(
+    channel: LiveChannel?,
+    preview: LivePreview,
+    number: Int?,
+    guideVersion: Int,
+    onPreviewError: () -> Unit
+) {
+    Row(modifier = Modifier.fillMaxWidth().height(135.dp)) {
+        PreviewWindow(preview = preview, onError = onPreviewError, modifier = Modifier.size(width = 240.dp, height = 135.dp))
+        Spacer(Modifier.width(20.dp))
+        if (channel != null) Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+            val (now, next) = remember(channel.id, guideVersion) { LiveGuide.nowAndNext(channel.id) }
+            val name = liveName(channel.name)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (number != null) {
+                    Text("$number", color = Yellow, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(name, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                now?.title ?: name,
+                color = Color.White,
+                fontSize = 25.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(6.dp))
+            if (now != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.noble_live_now), color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(8.dp))
+                    Text("${clockText(now.start)} to ${clockText(now.end)}", color = Muted, fontSize = 14.sp)
+                    Spacer(Modifier.width(10.dp))
+                    ProgressBar(now, Modifier.width(100.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.noble_live_left, minutesLeft(now)), color = Muted, fontSize = 14.sp)
+                }
+                if (now.description.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(now.description, color = Soft, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            } else {
+                Text(stringResource(R.string.noble_live_no_guide), color = Muted, fontSize = 14.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            if (next != null) {
+                Row {
+                    Text(stringResource(R.string.noble_live_next), color = Muted, fontSize = 14.sp)
+                    Spacer(Modifier.width(10.dp))
+                    Text("${clockText(next.start)}  ${next.title}", color = Highlight, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } else {
+                Text(stringResource(R.string.noble_live_ok_to_watch), color = Muted, fontSize = 14.sp)
+            }
+        }
+    }
+}
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun PreviewWindow(preview: LivePreview, onError: () -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val dataSource = remember { DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true) }
+    val player = remember {
+        ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
+            .build()
+            .apply { volume = 1f }
+    }
+    var buffering by remember { mutableStateOf(true) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                onError()
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            runCatching { player.stop() }
+            runCatching { player.release() }
+        }
+    }
+    // Home button or screen off: the preview pauses, and carries on when the app comes back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, player) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> player.pause()
+                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val playing = preview as? LivePreview.Playing
+    LaunchedEffect(playing?.url, playing?.channel?.id) {
+        if (playing == null) {
+            player.stop()
+            player.clearMediaItems()
+        } else {
+            dataSource.setDefaultRequestProperties(playing.headers)
+            player.setMediaItem(MediaItem.fromUri(playing.url))
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+
+    Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF14161D))) {
+        if (playing != null) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        isFocusable = false
+                        isFocusableInTouchMode = false
+                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        this.player = player
+                    }
+                },
+                modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }
+            )
+        }
+        val failed = preview is LivePreview.Failed
+        val tuning = preview is LivePreview.Tuning || (playing != null && buffering)
+        if (tuning) {
+            Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    color = Yellow,
+                    trackColor = Color.White.copy(alpha = 0.18f),
+                    strokeWidth = 3.dp,
+                    modifier = Modifier.size(30.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.noble_live_tuning), color = Soft, fontSize = 12.sp)
+            }
+        } else if (failed) {
+            Text(
+                stringResource(R.string.noble_live_preview_failed),
+                color = Soft,
+                fontSize = 12.sp,
+                modifier = Modifier.align(Alignment.Center).padding(12.dp)
+            )
+        }
+        if (playing != null && !buffering) {
+            Row(
+                modifier = Modifier
+                    .padding(9.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(LiveRed))
+                Spacer(Modifier.width(4.dp))
+                Text("LIVE", color = LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChannelRow(
+    number: Int,
+    channel: LiveChannel,
+    playing: Boolean,
+    guideVersion: Int,
+    modifier: Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    val (now, next) = remember(channel.id, guideVersion) { LiveGuide.nowAndNext(channel.id) }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) Highlight else Color.White.copy(alpha = 0.05f))
+            .focusable()
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "$number",
+            color = if (focused) OnHighlight else if (playing) Yellow else Muted,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.width(34.dp)
+        )
+        if (!channel.logo.isNullOrBlank() || !channel.poster.isNullOrBlank()) {
+            AsyncImage(
+                model = channel.logo ?: channel.poster,
+                contentDescription = null,
+                modifier = Modifier.size(width = 44.dp, height = 28.dp).clip(RoundedCornerShape(5.dp))
+            )
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            liveName(channel.name),
+            color = if (focused) OnHighlight else Color.White,
+            fontSize = 15.sp,
+            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.width(190.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            if (now != null) {
+                Text(
+                    now.title,
+                    color = if (focused) OnHighlight else Color.White,
+                    fontSize = 14.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${clockText(now.start)} to ${clockText(now.end)}" + (next?.let { "  ·  ${clockText(it.start)} ${it.title}" } ?: ""),
+                    color = if (focused) OnHighlightMuted else Muted,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            } else {
+                Text(
+                    stringResource(R.string.noble_live_no_guide_short),
+                    color = if (focused) OnHighlightMuted else Muted,
+                    fontSize = 13.sp
+                )
+            }
+        }
+        if (playing) {
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if (focused) Color(0xFFB00020) else LiveRed))
+            Spacer(Modifier.width(4.dp))
+            Text("LIVE", color = if (focused) Color(0xFFB00020) else LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ProgressBar(programme: Programme, modifier: Modifier) {
+    val now = System.currentTimeMillis() / 1000
+    val span = (programme.end - programme.start).coerceAtLeast(1)
+    val fraction = ((now - programme.start).toFloat() / span).coerceIn(0f, 1f)
+    Box(modifier.height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.2f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(Yellow))
+    }
+}
+
+private fun minutesLeft(programme: Programme): String {
+    val left = ((programme.end - System.currentTimeMillis() / 1000) / 60).coerceAtLeast(0)
+    return if (left >= 60) "${left / 60} h ${left % 60}" else "$left min"
+}
+
+private fun clockText(epochSec: Long): String =
+    java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+
+/** The channel's name without the addon's "LIVE ·" / "On now ·" lead-in. */
+private fun liveName(name: String): String = com.nuvio.tv.ui.screens.player.liveDisplayName(name)
+

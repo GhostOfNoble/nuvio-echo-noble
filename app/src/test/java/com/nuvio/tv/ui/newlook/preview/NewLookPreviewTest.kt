@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -422,6 +423,105 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `live tv - groups on the left, channels, now and next`() {
+        // Noble fork: the Live screen over its real view model, with an IPTV addon, its rows and a guide faked.
+        val context = rule.activity.applicationContext
+        com.nuvio.tv.core.live.LiveChannels.init(context)
+        com.nuvio.tv.core.live.LiveGuide.init(context)
+        val base = "https://iptv.example/addon"
+        fun catalog(id: String, name: String) = com.nuvio.tv.domain.model.CatalogDescriptor(
+            type = ContentType.TV, rawType = "tv", id = id, name = name,
+            extra = listOf(com.nuvio.tv.domain.model.CatalogExtra("skip"))
+        )
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.10.2", description = null, logo = null,
+            baseUrl = base,
+            catalogs = listOf(catalog("uk", "UK"), catalog("sports", "Sports"), catalog("myteam", "My Team"),
+                catalog("arabic", "Arabic"), catalog("turkish", "Turkish"), catalog("kids", "Kids")),
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val names = mapOf(
+            "uk" to listOf("BBC One", "ITV1", "Sky Sports Main Event", "Channel 4", "BBC News", "Sky News", "Dave", "E4"),
+            "sports" to listOf("Sky Sports Premier League", "TNT Sports 1", "beIN Sports 1", "Eurosport 1"),
+            "arabic" to listOf("MBC 1", "MBC Drama", "Al Jazeera", "Rotana Cinema", "Kurdistan 24"),
+            "turkish" to listOf("TRT 1", "ATV", "Show TV"),
+            "kids" to listOf("Spacetoon", "Baraem", "Cartoon Network"),
+            "myteam" to emptyList()
+        )
+        fun channelId(group: String, i: Int) = "xtl:$group:${1000 + i}"
+        val now = System.currentTimeMillis() / 1000
+        val shows = listOf("Monday Night Football", "Gladiators", "BBC News at Ten", "I'm a Celebrity", "Arabs Got Talent", "Kurulus Osman")
+        names.forEach { (group, list) ->
+            list.forEachIndexed { i, _ ->
+                if (group == "arabic" && i == 4) return@forEachIndexed // Kurdistan 24 has no guide
+                val start = now - 1800 - i * 300L
+                com.nuvio.tv.core.live.LiveGuide.seedForPreview(
+                    channelId(group, i),
+                    listOf(
+                        com.nuvio.tv.core.live.Programme(shows[(i + group.length) % shows.size], "Live coverage and the latest.", start, start + 5400),
+                        com.nuvio.tv.core.live.Programme(shows[(i + group.length + 1) % shows.size], "", start + 5400, start + 9000)
+                    )
+                )
+            }
+        }
+        val addons = io.mockk.mockk<com.nuvio.tv.domain.repository.AddonRepository>(relaxed = true)
+        io.mockk.every { addons.getInstalledAddons() } returns kotlinx.coroutines.flow.flowOf(listOf(addon))
+        val catalogs = io.mockk.mockk<com.nuvio.tv.domain.repository.CatalogRepository>()
+        io.mockk.every {
+            catalogs.getCatalog(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } answers {
+            val group = arg<String>(3)
+            val items = names[group].orEmpty().mapIndexed { i, n ->
+                MetaPreview(
+                    id = channelId(group, i), type = ContentType.TV, name = n, poster = null, posterShape = PosterShape.LANDSCAPE,
+                    background = null, logo = null, description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+                )
+            }
+            kotlinx.coroutines.flow.flowOf(
+                com.nuvio.tv.core.network.NetworkResult.Success(
+                    com.nuvio.tv.domain.model.CatalogRow(
+                        addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = group,
+                        catalogName = group, type = ContentType.TV, items = items, hasMore = false
+                    )
+                )
+            )
+        }
+        val streams = io.mockk.mockk<com.nuvio.tv.domain.repository.StreamRepository>(relaxed = true)
+        io.mockk.coEvery { streams.getStreamsFromAddon(any(), any(), any()) } returns
+            com.nuvio.tv.core.network.NetworkResult.Error("not in the preview")
+        com.nuvio.tv.core.live.LiveChannels.onChannelStarted(
+            com.nuvio.tv.core.live.LiveChannel(channelId("uk", 2), "tv", "Sky Sports Main Event", null, null, base)
+        )
+        context.getSharedPreferences("noble_live_screen", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val viewModel = com.nuvio.tv.ui.screens.live.LiveViewModel(context, addons, catalogs, streams)
+
+        val pill = show(menuOnTop = false, hideMenu = false, route = Screen.Live.route) {
+            com.nuvio.tv.ui.screens.live.LiveScreen(viewModel = viewModel, onWatch = {})
+        }
+        settle(2500)
+        shot("59-live-opens-focus-in-menu")
+        // As on the TV: the menu opened Live, and Right goes into it, to the channel that's playing.
+        rule.runOnUiThread { pill.requestFocus() }
+        settle(300)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("60-live-opens-on-last-channel")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
+        shot("61-live-next-channel")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        shot("62-live-left-to-groups")
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600) }
+        settle(1200)
+        shot("63-live-arabic-group")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400) }
+        settle(1200)
+        shot("64-live-channel-with-no-guide")
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        shot("65-live-back-to-groups")
+    }
+
+    @Test
     fun `library bins`() {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->
@@ -721,7 +821,7 @@ class NewLookPreviewTest {
                     listOf(
                         DrawerItem(Screen.Home.route, "Home", icon = Icons.Default.Home),
                         DrawerItem(Screen.Search.route, "Search", iconRes = R.raw.sidebar_search),
-                        DrawerItem(Screen.Genres.route, "Discover", icon = Icons.Default.GridView),
+                        DrawerItem(Screen.Live.route, "Live", icon = androidx.compose.material.icons.Icons.Default.LiveTv),
                         DrawerItem(Screen.Calendar.route, "Calendar", icon = calendarIcon),
                         DrawerItem(Screen.Library.route, "Library", iconRes = R.raw.sidebar_library),
                         DrawerItem(Screen.Settings.route, "Settings", iconRes = R.raw.sidebar_settings)

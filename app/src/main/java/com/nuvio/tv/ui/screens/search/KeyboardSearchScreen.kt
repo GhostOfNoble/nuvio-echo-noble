@@ -133,7 +133,9 @@ private val keyboardRows: List<List<Pair<KeyboardKey, Int>>> = buildList {
 fun KeyboardSearchScreen(
     searchViewModel: SearchViewModel,
     viewModel: KeyboardSearchViewModel = hiltViewModel(),
-    onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit
+    onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
+    /** Noble fork: a "Browse by genre" tile opens the Genres screen at that genre. */
+    onOpenGenre: (genreId: String) -> Unit = {}
 ) {
     val searchState by searchViewModel.uiState.collectAsState()
     val state by viewModel.uiState.collectAsState()
@@ -152,12 +154,15 @@ fun KeyboardSearchScreen(
     val firstItemFocus = remember { FocusRequester() }
     val restoreItemFocus = remember { FocusRequester() }
     val firstRecentFocus = remember { FocusRequester() }
+    val firstGenreFocus = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
     val query = searchState.query
     val trimmedQuery = query.trim()
     val showingKeyword = state.selectedKeyword
     val showingResults = showingKeyword == null && trimmedQuery.length >= MIN_SEARCH_QUERY_LENGTH
+    // Noble fork: Genres lives inside Search now; its tiles show while nothing is being searched.
+    val showGenres = !showingResults && showingKeyword == null
 
     val rankedTitles = if (state.rankedForQuery == trimmedQuery) state.rankedTitles else emptyList()
     val results = remember(searchState.catalogRows, trimmedQuery, state.resultFilter, rankedTitles) {
@@ -466,13 +471,27 @@ fun KeyboardSearchScreen(
                 firstFocusRequester = firstRecentFocus,
                 onFocused = { gridHasFocus = false },
                 onLeftFromFirst = { backToKeyboard() },
-                onDown = { enterGrid() },
+                onDown = {
+                    (showGenres && runCatching { firstGenreFocus.requestFocus() }.isSuccess) || enterGrid()
+                },
                 onPick = { recent ->
                     viewModel.selectKeyword(null)
                     setQuery(recent)
                     searchViewModel.onEvent(SearchEvent.SubmitSearch)
                 }
             )
+            if (showGenres) {
+                GenreTilesRow(
+                    firstFocusRequester = firstGenreFocus,
+                    onFocused = { gridHasFocus = false },
+                    onLeftFromFirst = { backToKeyboard() },
+                    onUp = {
+                        searchState.recentSearches.isNotEmpty() && runCatching { firstRecentFocus.requestFocus() }.isSuccess
+                    },
+                    onDown = { enterGrid() },
+                    onPick = onOpenGenre
+                )
+            }
             val header = when {
                 showingKeyword != null -> showingKeyword.label
                 showingResults -> "“$trimmedQuery”"
@@ -543,10 +562,14 @@ fun KeyboardSearchScreen(
                                 native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP &&
                                 gridHasFocus &&
                                 viewModel.lastFocusedItemIndex < BrowseGridColumns &&
-                                searchState.recentSearches.isNotEmpty()
+                                (showGenres || searchState.recentSearches.isNotEmpty())
                             ) {
                                 gridHasFocus = false
-                                runCatching { firstRecentFocus.requestFocus() }
+                                if (showGenres) {
+                                    runCatching { firstGenreFocus.requestFocus() }
+                                } else {
+                                    runCatching { firstRecentFocus.requestFocus() }
+                                }
                                 true
                             } else {
                                 false
@@ -829,5 +852,64 @@ private fun Modifier.glassKey(shape: Shape, focused: Boolean): Modifier = drawWi
     onDrawBehind {
         drawOutline(outline, body)
         drawOutline(outline, rim, style = stroke)
+    }
+}
+
+/** Noble fork: "Browse by genre" tiles; one opens the full Genres screen at that genre. */
+@Composable
+private fun GenreTilesRow(
+    firstFocusRequester: FocusRequester,
+    onFocused: () -> Unit,
+    onLeftFromFirst: () -> Unit,
+    onUp: () -> Boolean,
+    onDown: () -> Boolean,
+    onPick: (String) -> Unit
+) {
+    val genres = remember { com.nuvio.tv.core.browse.BrowseCatalog.genres }
+    Row(
+        modifier = Modifier
+            .padding(top = 8.dp, start = 4.dp)
+            .height(32.dp)
+            .horizontalScroll(rememberScrollState()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.noble_browse_by_genre),
+            style = MaterialTheme.typography.titleSmall,
+            color = NuvioTheme.colors.TextSecondary,
+            modifier = Modifier.padding(end = 4.dp)
+        )
+        genres.forEachIndexed { index, genre ->
+            BrowsePill(
+                text = stringResource(genre.labelRes),
+                selected = false,
+                modifier = Modifier
+                    .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
+                    .onPreviewKeyEvent { event ->
+                        val native = event.nativeKeyEvent
+                        if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                        when (native.keyCode) {
+                            AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (index == 0) {
+                                onLeftFromFirst()
+                                true
+                            } else {
+                                false
+                            }
+                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
+                                onDown()
+                                true
+                            }
+                            AndroidKeyEvent.KEYCODE_DPAD_UP -> {
+                                onUp()
+                                true
+                            }
+                            else -> false
+                        }
+                    },
+                onFocused = onFocused,
+                onClick = { onPick(genre.id) }
+            )
+        }
     }
 }

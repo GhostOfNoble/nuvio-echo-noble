@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -962,6 +963,7 @@ open class MainActivity : ComponentActivity() {
                             add(Screen.Home.route)
                             add(Screen.Search.route)
                             add(Screen.Genres.route)
+                            add(Screen.Live.route)
                             add(Screen.Calendar.route)
                             add(Screen.Library.route)
                             add(Screen.Settings.route)
@@ -974,6 +976,7 @@ open class MainActivity : ComponentActivity() {
                     val strNavSettings = stringResource(R.string.nav_settings)
                     val strNavGenres = stringResource(R.string.nav_genres)
                     val strNavCalendar = stringResource(R.string.nav_calendar)
+                    val strNavLive = stringResource(R.string.noble_nav_live)
                     val calendarIcon = ImageVector.vectorResource(R.drawable.ic_nav_calendar)
                     val drawerItems = remember(
                         strNavHome,
@@ -981,6 +984,7 @@ open class MainActivity : ComponentActivity() {
                         strNavLibrary,
                         strNavSettings,
                         strNavGenres,
+                        strNavLive,
                         strNavCalendar,
                         calendarIcon
                     ) {
@@ -999,11 +1003,12 @@ open class MainActivity : ComponentActivity() {
                                     iconRes = R.raw.sidebar_search
                                 )
                             )
+                            // Noble fork: Genres moved into Search (its tiles open it); Live TV takes its place.
                             add(
                                 DrawerItem(
-                                    route = Screen.Genres.route,
-                                    label = strNavGenres,
-                                    icon = Icons.Default.GridView
+                                    route = Screen.Live.route,
+                                    label = strNavLive,
+                                    icon = Icons.Default.LiveTv
                                 )
                             )
                             add(
@@ -1029,9 +1034,14 @@ open class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                    val selectedDrawerRoute = drawerItems.firstOrNull { item ->
-                        currentRoute == item.route || currentRoute?.startsWith("${item.route}/") == true
-                    }?.route
+                    val selectedDrawerRoute = if (currentRoute == Screen.Genres.route) {
+                        // Noble fork: Genres opens from Search, so Search stays lit in the menu.
+                        Screen.Search.route
+                    } else {
+                        drawerItems.firstOrNull { item ->
+                            currentRoute == item.route || currentRoute?.startsWith("${item.route}/") == true
+                        }?.route
+                    }
 
                     val confirmExitEnabled by profileManager.confirmExitEnabled.collectAsState()
                     var backPressedOnce by remember { mutableStateOf(false) }

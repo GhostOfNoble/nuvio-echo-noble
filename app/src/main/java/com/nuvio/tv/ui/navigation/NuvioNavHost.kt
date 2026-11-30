@@ -20,6 +20,14 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -75,6 +83,7 @@ fun NuvioNavHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .onPreviewKeyEvent { event -> LiveReminderPrompt.handleKey(event) }
                     .onPreviewKeyEvent { event ->
                         if (!PlaybackIntroState.active.value) return@onPreviewKeyEvent false
                         if (event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_BACK &&
@@ -128,22 +137,54 @@ private fun StartInLastChannel(navController: NavHostController) {
 }
 
 /**
- * Noble fork: TV guide reminders. When a programme with a reminder starts (kick-off), the app switches to its
- * channel, from wherever it is, and says why.
+ * Noble fork: TV guide reminders. When a programme with a reminder starts (kick-off), a card says so, wherever you
+ * are: OK switches now, Back stays where you are, and with no answer it switches by itself after 10 seconds.
  */
+private object LiveReminderPrompt {
+    val due = androidx.compose.runtime.mutableStateOf<com.nuvio.tv.core.live.LiveReminder?>(null)
+    val secondsLeft = androidx.compose.runtime.mutableIntStateOf(0)
+    /** Set by the keys (OK true, Back false); read by the switcher. */
+    val answer = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
+    /** While the card shows it answers OK and Back itself; both act on key-up so nothing below sees the press. */
+    fun handleKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (due.value == null) return false
+        val native = event.nativeKeyEvent
+        val code = native.keyCode
+        val isOk = code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER ||
+            code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+        val isBack = code == android.view.KeyEvent.KEYCODE_BACK || code == android.view.KeyEvent.KEYCODE_ESCAPE
+        if (!isOk && !isBack) return false
+        if (native.action == android.view.KeyEvent.ACTION_UP) answer.value = isOk
+        return true
+    }
+}
+
 @Composable
 private fun LiveReminderSwitcher(navController: NavHostController) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
             kotlinx.coroutines.delay(15_000)
             val due = com.nuvio.tv.core.live.LiveGuide.takeDue() ?: continue
+            LiveReminderPrompt.answer.value = null
+            LiveReminderPrompt.due.value = due
+            var switch = true
+            for (left in 10 downTo 1) {
+                LiveReminderPrompt.secondsLeft.intValue = left
+                var waited = 0
+                while (waited < 1_000 && LiveReminderPrompt.answer.value == null) {
+                    kotlinx.coroutines.delay(100)
+                    waited += 100
+                }
+                val answer = LiveReminderPrompt.answer.value
+                if (answer != null) {
+                    switch = answer
+                    break
+                }
+            }
+            LiveReminderPrompt.due.value = null
+            if (!switch) continue
             val channel = due.channel
-            android.widget.Toast.makeText(
-                context,
-                context.getString(com.nuvio.tv.R.string.noble_reminder_starting, due.title, channel.name),
-                android.widget.Toast.LENGTH_LONG
-            ).show()
             navController.navigate(
                 Screen.Stream.createRoute(
                     videoId = channel.id,
@@ -168,7 +209,89 @@ private fun LiveReminderSwitcher(navController: NavHostController) {
             }
         }
     }
+    LiveReminderCard()
 }
+
+/** The card itself, bottom right, over whatever is on screen. It never takes focus. */
+@Composable
+private fun LiveReminderCard() {
+    val due = LiveReminderPrompt.due.value ?: return
+    val left = LiveReminderPrompt.secondsLeft.intValue
+    Box(modifier = Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier
+                .align(androidx.compose.ui.Alignment.BottomEnd)
+                .padding(30.dp)
+                .width(360.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .background(androidx.compose.ui.graphics.Color(0xEB0E0F14))
+                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            androidx.tv.material3.Text(
+                androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.noble_reminder_starting_now),
+                color = androidx.compose.ui.graphics.Color(0xFFFFC233),
+                fontSize = 13.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
+            androidx.tv.material3.Text(
+                due.title,
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 22.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                maxLines = 2
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
+            androidx.tv.material3.Text(
+                com.nuvio.tv.ui.screens.player.liveDisplayName(due.channel.name),
+                color = androidx.compose.ui.graphics.Color(0xFFC9CEDA),
+                fontSize = 14.sp,
+                maxLines = 1
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+            androidx.compose.foundation.layout.Row {
+                ReminderButton(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.noble_reminder_switch_now) + "  (OK)", filled = true)
+                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                ReminderButton(androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.noble_reminder_stay) + "  (Back)", filled = false)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+            androidx.tv.material3.Text(
+                androidx.compose.ui.res.stringResource(com.nuvio.tv.R.string.noble_reminder_countdown, left),
+                color = androidx.compose.ui.graphics.Color(0xFF9AA3B8),
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReminderButton(text: String, filled: Boolean) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp)
+    Box(
+        modifier = Modifier
+            .height(36.dp)
+            .then(
+                if (filled) {
+                    Modifier.background(androidx.compose.ui.graphics.Color(0xFFE6E9F0), shape)
+                } else {
+                    Modifier.border(1.dp, androidx.compose.ui.graphics.Color(0xFF3A3D46), shape)
+                }
+            )
+            .padding(horizontal = 16.dp),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        androidx.tv.material3.Text(
+            text,
+            color = if (filled) androidx.compose.ui.graphics.Color(0xFF0B0C12) else androidx.compose.ui.graphics.Color(0xFFE6E6E6),
+            fontSize = 14.sp,
+            fontWeight = if (filled) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal
+        )
+    }
+}
+
+private fun Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)): Modifier =
+    this.then(androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)))
 
 /** A menu screen: it leaves room for the sidebar itself (see RootScreenInset). */
 private fun androidx.navigation.NavGraphBuilder.rootScreen(
@@ -1267,6 +1390,10 @@ private fun PlaybackNavHost(
                             addonBaseUrl = addonBaseUrl
                         )
                     )
+                },
+                onOpenGenre = { genreId ->
+                    com.nuvio.tv.core.browse.GenreLaunch.open(genreId)
+                    navController.navigate(Screen.Genres.route) { launchSingleTop = true }
                 }
             )
         }
@@ -1279,6 +1406,32 @@ private fun PlaybackNavHost(
                             itemId = itemId,
                             itemType = itemType,
                             addonBaseUrl = addonBaseUrl
+                        )
+                    )
+                },
+                onBack = {
+                    val fromSearch = navController.previousBackStackEntry?.destination?.route == Screen.Search.route
+                    if (fromSearch) navController.popBackStack() else navController.navigate(Screen.Search.route) {
+                        popUpTo(Screen.Genres.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Noble fork: Live TV. OK on a channel plays it full screen; Back from there comes back here.
+        rootScreen(Screen.Live.route) {
+            com.nuvio.tv.ui.screens.live.LiveScreen(
+                onWatch = { channel ->
+                    navController.navigate(
+                        Screen.Stream.createRoute(
+                            videoId = channel.id,
+                            contentType = channel.type,
+                            title = channel.name,
+                            poster = channel.poster,
+                            logo = channel.logo,
+                            contentId = channel.id,
+                            contentName = channel.name
                         )
                     )
                 }

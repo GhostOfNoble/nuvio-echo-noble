@@ -142,6 +142,8 @@ sealed class Screen(val route: String) {
     }
     data object Search : Screen("search")
     data object Genres : Screen("genres")
+    /** Noble fork: the Live TV screen (groups, channels, preview). */
+    data object Live : Screen("live")
     data object Calendar : Screen("calendar")
     data object SpeedTest : Screen("speed_test")
     data object Library : Screen("library")

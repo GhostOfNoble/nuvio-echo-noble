@@ -61,6 +61,13 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## Live part 1 (go given 30 Nov 03:20, with the noble.13 fixes)
+- Menu: Home, Search, Live, Calendar, Library, Settings. Genres left the menu; Search shows "Browse by genre" tiles under Recent, and a tile opens the full Genres screen at that genre (film/show/anime and sub-genres kept). Back from Genres returns to Search.
+- Live screen (ui/screens/live): groups on the left (Favourites, Recent, then the IPTV addon's live rows), the group's channels with what's on now (and next), and at the top the channel in focus: a preview that plays with sound and now/next with progress. Opens on the last channel, already playing. OK plays full screen; Back from there returns to the same channel, still playing. Left/Back: channels, then groups, then the menu. Hold OK on a channel adds/removes a Favourite.
+- States from the signed-off mock-ups: tuning in (spinner), channel with no guide ("No guide"), preview that fails ("OK tries it full screen").
+- Reminder card: when a reminder's programme starts, a card shows (Switch now with OK, Stay here with Back) and switches by itself after 10 s.
+- Not in this build (Live part 2): the guide grid with times across, reminders from the grid, Fire Stick speed work.
+
 ## From noble.13 test (30 Nov 03:05) - code done, ships with Live part 1 (Nabil, 03:15)
 - Hero: works, but the slide never changed while sitting on it (with a trailer it waits for the trailer to end, up to 3 min). Change: Right on More Info shows the next title and stays on More Info; Left goes back to Watch Now, then the menu. S.
 - A watched IPTV football match showed in Continue Watching as a movie. Cause: match ids start "xtc:", which the app didn't know was live. Fix: "xtc:" counts as live (kept out of Continue Watching, opens as live). S, must-have.

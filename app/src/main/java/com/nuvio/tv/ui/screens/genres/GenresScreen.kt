@@ -91,7 +91,9 @@ private val ListPanelShape = RoundedCornerShape(20.dp)
 @Composable
 fun GenresScreen(
     viewModel: GenresViewModel = hiltViewModel(),
-    onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit
+    onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
+    /** Noble fork: Back from the genre list steps out to Search, which opened this screen. */
+    onBack: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     var zone by rememberSaveable { mutableStateOf(GenresZone.GENRES) }
@@ -154,6 +156,8 @@ fun GenresScreen(
             GenresZone.GRID -> focusAfterLayout(restoreItemFocus, fallback = gridFocus)
         }
     }
+
+    BackHandler(enabled = zone == GenresZone.GENRES && onBack != null) { onBack?.invoke() }
 
     BackHandler(enabled = zone != GenresZone.GENRES) {
         when (zone) {

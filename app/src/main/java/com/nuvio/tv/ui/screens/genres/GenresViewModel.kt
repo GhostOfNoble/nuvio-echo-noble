@@ -89,10 +89,15 @@ class GenresViewModel @Inject constructor(
 
     init {
         val genres = repository.availableGenres()
+        // Noble fork: opened from a Search genre tile, start at that genre.
+        val launchIndex = com.nuvio.tv.core.browse.GenreLaunch.take()
+            ?.let { id -> genres.indexOfFirst { it.id == id } }
+            ?.takeIf { it >= 0 } ?: 0
         _uiState.update {
             it.copy(
                 genres = genres,
-                entries = entriesFor(genres.firstOrNull()),
+                selectedGenreIndex = launchIndex,
+                entries = entriesFor(genres.getOrNull(launchIndex)),
                 usesTmdb = repository.hasTmdb
             )
         }
