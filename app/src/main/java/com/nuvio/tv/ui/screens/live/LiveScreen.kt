@@ -170,6 +170,14 @@ fun LiveScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
+    // A new category starts at its top, so its first heading shows (the list kept the last category's scroll).
+    var shownGroup by remember { mutableStateOf(state.selectedGroup) }
+    LaunchedEffect(state.selectedGroup) {
+        if (state.selectedGroup != shownGroup) {
+            shownGroup = state.selectedGroup
+            channelListState.scrollToItem(0)
+        }
+    }
     LaunchedEffect(state.channels, enterChannelsWhenLoaded) {
         if (enterChannelsWhenLoaded && state.channels.isNotEmpty()) {
             enterChannelsWhenLoaded = false
