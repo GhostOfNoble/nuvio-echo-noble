@@ -430,6 +430,10 @@ class NewLookPreviewTest {
         val repository = io.mockk.mockk<com.nuvio.tv.core.browse.BrowseRepository>(relaxed = true)
         io.mockk.every { repository.hasTmdb } returns true
         io.mockk.every { repository.availableGenres(any()) } returns com.nuvio.tv.core.browse.BrowseCatalog.genres
+        io.mockk.every { repository.supportedSorts() } returns com.nuvio.tv.core.browse.BrowseSort.entries
+        io.mockk.every { repository.supportsKeywords() } returns true
+        io.mockk.coEvery { repository.load(any(), any()) } returns
+            com.nuvio.tv.core.browse.BrowsePage(titles, com.nuvio.tv.core.browse.BrowseCursor(null, null))
         io.mockk.every { repository.cachedPage(any(), any()) } returns
             com.nuvio.tv.core.browse.BrowsePage(titles, com.nuvio.tv.core.browse.BrowseCursor(null, null))
         val details = io.mockk.mockk<com.nuvio.tv.core.browse.BrowseDetailsLoader>(relaxed = true)
