@@ -196,6 +196,25 @@ object BinsReducer {
      * same set of titles: a saved title in no bin goes into the starred bin (or a new [defaultName] bin when there
      * are none), and once bins exist, a title removed from the library leaves every bin.
      */
+    /**
+     * Noble fork: a bin keeps a copy of each title's details from when it was saved. This puts in fresh ones (name,
+     * pictures, description) from the current metadata, so titles saved while metadata was in another language
+     * (Turkish, before 29 Nov 2026) show in English. Order, dates and everything else stay as they were.
+     */
+    fun refreshDetails(state: BinsState, binId: String, fresh: Map<String, BinEntry>): BinsState =
+        state.updateBin(binId) { bin ->
+            bin.copy(entries = bin.entries.map { entry ->
+                val f = fresh[entry.key] ?: return@map entry
+                entry.copy(
+                    name = f.name.ifBlank { entry.name },
+                    poster = f.poster ?: entry.poster,
+                    background = f.background ?: entry.background,
+                    logo = f.logo ?: entry.logo,
+                    description = f.description ?: entry.description
+                )
+            })
+        }
+
     fun reconcile(
         state: BinsState,
         library: List<BinEntry>,

@@ -161,7 +161,56 @@ class BinsViewModel @Inject constructor(
 
     fun openBin(bin: Bin) {
         local.update { Local(openBinId = bin.id) }
-        if (bin.source == null) viewModelScope.launch { repository.markBinViewed(bin.id) }
+        if (bin.source == null) {
+            viewModelScope.launch { repository.markBinViewed(bin.id) }
+            refreshDetails(bin)
+        }
+    }
+
+    private val refreshedBins = HashSet<String>()
+
+    /**
+     * Noble fork: titles in a bin show the details saved with them, which can be out of date (titles binned while
+     * metadata was in Turkish still showed Turkish names and posters). Once per visit, look each title up again and
+     * save what has changed.
+     */
+    private fun refreshDetails(bin: Bin) {
+        if (!refreshedBins.add(bin.id)) return
+        viewModelScope.launch {
+            val fresh = java.util.concurrent.ConcurrentHashMap<String, com.nuvio.tv.core.bins.BinEntry>()
+            val gate = kotlinx.coroutines.sync.Semaphore(4)
+            kotlinx.coroutines.coroutineScope {
+                bin.entries.forEach { entry ->
+                    launch {
+                        gate.acquire()
+                        try {
+                            val meta = runCatching {
+                                kotlinx.coroutines.withTimeoutOrNull(15_000) {
+                                    metaRepository.getMetaFromAllAddons(entry.type, entry.id, entry.addonBaseUrl)
+                                        .first { it !is com.nuvio.tv.core.network.NetworkResult.Loading }
+                                }
+                            }.getOrNull()
+                            val m = (meta as? com.nuvio.tv.core.network.NetworkResult.Success)?.data ?: return@launch
+                            val changed = m.name != entry.name || (m.poster != null && m.poster != entry.poster) ||
+                                (m.background != null && m.background != entry.background) ||
+                                (m.description != null && m.description != entry.description)
+                            if (changed) {
+                                fresh[entry.key] = entry.copy(
+                                    name = m.name,
+                                    poster = m.poster,
+                                    background = m.background,
+                                    logo = m.logo,
+                                    description = m.description
+                                )
+                            }
+                        } finally {
+                            gate.release()
+                        }
+                    }
+                }
+            }
+            runCatching { repository.refreshDetails(bin.id, fresh) }
+        }
     }
 
     private fun showReadOnly(bin: Bin) {

@@ -57,6 +57,8 @@ interface BinsRepository {
 
     suspend fun markBinViewed(binId: String)
     suspend fun markEntryViewed(binId: String, key: String)
+    /** Noble fork: fresh details for some of a bin's titles (see [BinsReducer.refreshDetails]). */
+    suspend fun refreshDetails(binId: String, fresh: Map<String, BinEntry>) {}
 
     suspend fun add(binId: String, item: LibraryEntryInput)
     suspend fun remove(binId: String, itemId: String, itemType: String)
@@ -155,6 +157,10 @@ class BinsRepositoryImpl @Inject constructor(
 
     override suspend fun markEntryViewed(binId: String, key: String) =
         edit { BinsReducer.markEntryViewed(it, binId, key, now()) }
+
+    override suspend fun refreshDetails(binId: String, fresh: Map<String, BinEntry>) {
+        if (fresh.isNotEmpty()) edit { BinsReducer.refreshDetails(it, binId, fresh) }
+    }
 
     override suspend fun add(binId: String, item: LibraryEntryInput) = lock.withLock {
         val profileId = profileManager.activeProfileId.value
