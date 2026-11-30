@@ -527,27 +527,18 @@ class NewLookPreviewTest {
         settle(300)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
         shot("60-live-opens-on-last-channel")
-        repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500) }
-        settle(800)
-        shot("61-live-football-top-5")
+        // Groups are the addon's own rows, in its order (no app-made categories for now).
         key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
-        shot("62-live-left-to-categories")
+        shot("61-live-left-to-groups")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
         settle(1500)
-        shot("63-live-sports-channels")
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        shot("62-live-premier-league")
+        repeat(6) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400) }
         settle(1500)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
-        shot("64-live-uk-category")
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 600)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
-        settle(1500)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
-        repeat(4) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400) }
-        settle(1200)
-        shot("64b-live-channel-with-no-guide")
+        shot("63-live-4k-sports")
         key(KeyEvent.KEYCODE_BACK, settleMs = 900)
-        shot("65-live-back-to-groups")
+        shot("64-live-back-to-groups")
     }
 
     @Test
