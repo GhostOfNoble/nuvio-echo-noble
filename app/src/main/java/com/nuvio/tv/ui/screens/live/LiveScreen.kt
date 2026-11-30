@@ -71,6 +71,7 @@ import com.nuvio.tv.core.live.Programme
 import kotlinx.coroutines.delay
 import com.nuvio.tv.ui.newlook.underSidebar
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private val PageColor = Color(0xFF0A0B10)
@@ -106,6 +107,11 @@ fun LiveScreen(
             nowSec = System.currentTimeMillis() / 1000
         }
     }
+    // Noble fork: the guide's time cursor. Null is now; otherwise the start of the programme picked further along
+    // with Right (up to 12 hours ahead). Up and Down keep the time, as on Sky.
+    var cursorSec by remember { mutableStateOf<Long?>(null) }
+    if (cursorSec != null && cursorSec!! <= nowSec) cursorSec = null
+    val reminderKeys = remember(guideVersion) { LiveGuide.reminders().map { it.channel.id to it.start }.toHashSet() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -164,6 +170,30 @@ fun LiveScreen(
         onWatch(channel)
     }
 
+    /** Right in the guide: on to the channel's next programme (or the next half hour where there's no guide). */
+    fun stepLater(channel: LiveChannel) {
+        val at = cursorSec ?: nowSec
+        val next = LiveGuide.upcoming(channel.id).firstOrNull { it.start > at }?.start
+            ?: (at - Math.floorMod(at, HalfHourSec) + HalfHourSec)
+        if (next <= nowSec + GuideAheadSec) cursorSec = next
+    }
+
+    /** Left in the guide: back a programme, to now; from now, out to the categories. */
+    fun stepEarlier(channel: LiveChannel): Boolean {
+        val at = cursorSec ?: return focusGroups()
+        val list = LiveGuide.upcoming(channel.id)
+        val currentStart = list.firstOrNull { it.isOnAt(at) }?.start ?: at
+        val target = list.lastOrNull { it.start < currentStart }?.start ?: (currentStart - HalfHourSec)
+        cursorSec = target.takeIf { it > nowSec }
+        return true
+    }
+
+    /** The programme picked later on [channelId] (null when the cursor is at now, or it's on already). */
+    fun pickedProgramme(channelId: String): Programme? {
+        val at = cursorSec ?: return null
+        return LiveGuide.upcoming(channelId).firstOrNull { it.isOnAt(at) }?.takeIf { it.start > nowSec }
+    }
+
     // Coming back from full screen: focus goes to the channel that was playing, and it plays here again.
     LaunchedEffect(Unit) {
         if (viewModel.returningFromFullScreen) {
@@ -194,6 +224,18 @@ fun LiveScreen(
 
     // Back steps out one level: channels to groups. From the groups, Back goes on to the menu as on other screens.
     BackHandler(enabled = inChannels) { focusGroups() }
+    // Looking later in the guide: Back comes back to now first (declared after, so it goes first).
+    BackHandler(enabled = inChannels && cursorSec != null) { cursorSec = null }
+
+    // Guides load for the rows on screen only, once the list rests (a few at a time; kept for 10 minutes).
+    LaunchedEffect(channelListState, state.channels) {
+        androidx.compose.runtime.snapshotFlow {
+            channelListState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }
+        }
+            .distinctUntilChanged()
+            .debounce(250)
+            .collect { viewModel.loadGuideFor(it) }
+    }
 
     val contentFocusRequester = LocalContentFocusRequester.current
     Box(
@@ -289,8 +331,12 @@ fun LiveScreen(
             Box(Modifier.width(1.dp).fillMaxHeight().padding(bottom = 24.dp).background(Divider))
 
             Column(modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 32.dp)) {
+                val picked = state.focused?.let { pickedProgramme(it.id) }
                 NowPanel(
                     channel = state.focused,
+                    picked = picked,
+                    pickedReminder = picked != null && state.focused != null &&
+                        (state.focused!!.id to picked.start) in reminderKeys,
                     preview = state.preview,
                     number = state.focused?.let { f -> state.channels.indexOfFirst { it.id == f.id }.takeIf { it >= 0 }?.plus(1) },
                     guideVersion = guideVersion,
@@ -314,11 +360,17 @@ fun LiveScreen(
                     // The guide: channels down the side, two hours across from the last half hour, and a yellow line at
                     // the time now.
                     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val windowStart = guideWindowStart(nowSec)
+                    // Looking later: the two hours move along in half hours, so the picked programme stays in view.
+                    val baseStart = guideWindowStart(nowSec)
+                    val shift = cursorSec?.let { c ->
+                        ((c + HalfHourSec - baseStart - GuideWindowSec + HalfHourSec - 1) / HalfHourSec).coerceAtLeast(0) * HalfHourSec
+                    } ?: 0L
+                    val windowStart = baseStart + shift
                     val gridWidth = maxWidth - ChannelLabelWidth - CellGap
                     val dpPerSec = gridWidth / GuideWindowSec.toFloat()
-                    TimeHeader(windowStart = windowStart, dpPerSec = dpPerSec)
+                    TimeHeader(windowStart = windowStart, dpPerSec = dpPerSec, nowSec = nowSec, later = cursorSec != null)
                     val nowX = ChannelLabelWidth + CellGap + dpPerSec * (nowSec - windowStart).toFloat()
+                    val nowInView = nowSec in windowStart until windowStart + GuideWindowSec
                     LazyColumn(
                         state = channelListState,
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -339,6 +391,9 @@ fun LiveScreen(
                                 guideVersion = guideVersion,
                                 windowStart = windowStart,
                                 dpPerSec = dpPerSec,
+                                cursorSec = cursorSec,
+                                nowSec = nowSec,
+                                reminderKeys = reminderKeys,
                                 modifier = Modifier
                                     .focusRequester(channelRequester(channel.id))
                                     .onFocusChanged {
@@ -370,13 +425,32 @@ fun LiveScreen(
                                                 true
                                             }
                                             isOk && native.action == AndroidKeyEvent.ACTION_UP -> {
-                                                if (!longPressed) watch(channel)
+                                                if (!longPressed) {
+                                                    // A programme later on: OK sets (or clears) a reminder. Now: watch.
+                                                    val later = pickedProgramme(channel.id)
+                                                    if (later != null) {
+                                                        val set = LiveGuide.toggleReminder(channel, later)
+                                                        Toast.makeText(
+                                                            context,
+                                                            context.getString(
+                                                                if (set) R.string.noble_reminder_set else R.string.noble_reminder_cleared,
+                                                                later.title
+                                                            ),
+                                                            Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } else {
+                                                        watch(channel)
+                                                    }
+                                                }
                                                 longPressed = false
                                                 true
                                             }
                                             native.action != AndroidKeyEvent.ACTION_DOWN -> false
-                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT -> focusGroups()
-                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT -> stepEarlier(channel)
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                stepLater(channel)
+                                                true
+                                            }
                                             native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.channels.lastIndex
                                             else -> false
                                         }
@@ -385,15 +459,15 @@ fun LiveScreen(
                         }
                         }
                     }
-                    // Now line, over the rows.
-                    Box(
+                    // Now line, over the rows (gone while looking later).
+                    if (nowInView) Box(
                         Modifier
                             .padding(start = nowX - 1.dp, top = TimeHeaderHeight - 6.dp)
                             .size(8.dp)
                             .clip(CircleShape)
                             .background(Yellow)
                     )
-                    Box(
+                    if (nowInView) Box(
                         Modifier
                             .padding(start = nowX + 2.dp, top = TimeHeaderHeight)
                             .width(2.dp)
@@ -424,23 +498,44 @@ private val ChannelLabelWidth = 150.dp
 private val CellGap = 8.dp
 private val TimeHeaderHeight = 26.dp
 private const val GuideWindowSec = 2 * 60 * 60L
+private const val HalfHourSec = 30 * 60L
+/** How far ahead Right goes in the guide. */
+private const val GuideAheadSec = 12 * 60 * 60L
 
 /** The guide starts at the last half hour. */
 private fun guideWindowStart(nowSec: Long): Long = nowSec - Math.floorMod(nowSec, 30 * 60L)
 
 @Composable
-private fun TimeHeader(windowStart: Long, dpPerSec: androidx.compose.ui.unit.Dp) {
+private fun TimeHeader(windowStart: Long, dpPerSec: androidx.compose.ui.unit.Dp, nowSec: Long, later: Boolean) {
     Box(Modifier.fillMaxWidth().height(TimeHeaderHeight)) {
         for (slot in 0 until 4) {
+            val at = windowStart + slot * HalfHourSec
             Text(
-                clockText(windowStart + slot * 30 * 60L),
+                // Past midnight the day shows too (Tue 01:00).
+                if (dayOf(at) != dayOf(nowSec)) "${dayText(at)} ${clockText(at)}" else clockText(at),
+                color = if (later) Soft else Muted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(start = ChannelLabelWidth + CellGap + dpPerSec * (slot * HalfHourSec.toFloat()))
+            )
+        }
+        if (later) {
+            // Where the guide is now, and the way back.
+            Text(
+                stringResource(R.string.noble_live_back_to_now),
                 color = Muted,
                 fontSize = 11.sp,
-                modifier = Modifier.padding(start = ChannelLabelWidth + CellGap + dpPerSec * (slot * 30 * 60f))
+                modifier = Modifier.padding(start = 4.dp)
             )
         }
     }
 }
+
+private fun dayOf(epochSec: Long) =
+    java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+
+private fun dayText(epochSec: Long): String =
+    java.time.Instant.ofEpochSecond(epochSec).atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEE"))
 
 @Composable
 private fun LiveClock(modifier: Modifier) {
@@ -498,6 +593,8 @@ private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
 @Composable
 private fun NowPanel(
     channel: LiveChannel?,
+    picked: Programme?,
+    pickedReminder: Boolean,
     preview: LivePreview,
     number: Int?,
     guideVersion: Int,
@@ -517,6 +614,10 @@ private fun NowPanel(
                 Text(name, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(4.dp))
+            if (picked != null) {
+                LaterDetails(picked, pickedReminder)
+                return@Column
+            }
             Text(
                 now?.title ?: name,
                 color = Color.White,
@@ -679,6 +780,9 @@ private fun ChannelRow(
     guideVersion: Int,
     windowStart: Long,
     dpPerSec: androidx.compose.ui.unit.Dp,
+    cursorSec: Long?,
+    nowSec: Long,
+    reminderKeys: Set<Pair<String, Long>>,
     modifier: Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -686,7 +790,7 @@ private fun ChannelRow(
     val programmes = remember(channel.id, guideVersion, windowStart) {
         LiveGuide.upcoming(channel.id).filter { it.end > windowStart && it.start < windowEnd }
     }
-    val nowSec = System.currentTimeMillis() / 1000
+    val at = cursorSec ?: nowSec
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -733,9 +837,10 @@ private fun ChannelRow(
                 GuideCell(
                     title = p.title,
                     subtitle = if (p.start >= windowStart) "${clockText(p.start)} to ${clockText(p.end)}" else "to ${clockText(p.end)}",
-                    highlighted = focused && isNow,
+                    highlighted = focused && p.isOnAt(at),
                     live = isNow && playing,
-                    dim = !isNow,
+                    dim = !isNow && !p.isOnAt(at),
+                    reminder = (channel.id to p.start) in reminderKeys,
                     modifier = Modifier
                         .padding(start = cellStart + dpPerSec * (from - windowStart).toFloat())
                         .width((dpPerSec * (to - from).toFloat() - CellGap).coerceAtLeast(4.dp))
@@ -752,7 +857,8 @@ private fun GuideCell(
     highlighted: Boolean,
     live: Boolean,
     modifier: Modifier,
-    dim: Boolean = false
+    dim: Boolean = false,
+    reminder: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -785,12 +891,55 @@ private fun GuideCell(
                 overflow = TextOverflow.Ellipsis
             )
         }
+        if (reminder) {
+            Spacer(Modifier.width(4.dp))
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.NotificationsActive,
+                contentDescription = null,
+                tint = if (highlighted) OnHighlight else Yellow,
+                modifier = Modifier.size(14.dp)
+            )
+        }
         if (live) {
             Spacer(Modifier.width(6.dp))
             Box(Modifier.size(6.dp).clip(CircleShape).background(if (highlighted) Color(0xFFB00020) else LiveRed))
             Spacer(Modifier.width(4.dp))
             Text("LIVE", color = if (highlighted) Color(0xFFB00020) else LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+/** The top panel while a later programme is picked: what it is, when, and the reminder. */
+@Composable
+private fun androidx.compose.foundation.layout.ColumnScope.LaterDetails(p: Programme, reminder: Boolean) {
+    Text(p.title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Spacer(Modifier.height(6.dp))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.noble_live_later), color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.width(8.dp))
+        val today = dayOf(System.currentTimeMillis() / 1000)
+        val day = if (dayOf(p.start) != today) "${dayText(p.start)} " else ""
+        Text("$day${clockText(p.start)} to ${clockText(p.end)}", color = Muted, fontSize = 12.sp)
+    }
+    if (p.description.isNotBlank()) {
+        Spacer(Modifier.height(6.dp))
+        Text(p.description, color = Soft, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    Spacer(Modifier.weight(1f))
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Icon(
+            if (reminder) androidx.compose.material.icons.Icons.Filled.NotificationsActive
+            else androidx.compose.material.icons.Icons.Outlined.NotificationsNone,
+            contentDescription = null,
+            tint = if (reminder) Yellow else Highlight,
+            modifier = Modifier.size(15.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            stringResource(if (reminder) R.string.noble_live_reminder_on else R.string.noble_live_ok_remind),
+            color = Highlight,
+            fontSize = 12.sp
+        )
     }
 }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -43,6 +44,8 @@ object LiveGuide {
 
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Programme>>>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
+    /** Noble fork: at most four guide requests at once, so a slow box (the Fire Stick) isn't swamped. */
+    private val gate = kotlinx.coroutines.sync.Semaphore(4)
     private val _updates = MutableStateFlow(0)
     /** Bumps when programmes or reminders change, so the overlays redraw. */
     val updates: StateFlow<Int> = _updates
@@ -82,7 +85,7 @@ object LiveGuide {
         if (cached != null && System.currentTimeMillis() - cached.first < CACHE_MS) return
         if (!inFlight.add(id)) return
         try {
-            val list = withContext(Dispatchers.IO) { fetch(channel) }
+            val list = gate.withPermit { withContext(Dispatchers.IO) { fetch(channel) } }
             if (list != null) {
                 cache[id] = System.currentTimeMillis() to list
                 _updates.value++
