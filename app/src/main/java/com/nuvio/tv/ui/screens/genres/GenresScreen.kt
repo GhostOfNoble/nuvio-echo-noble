@@ -75,16 +75,16 @@ import kotlinx.coroutines.launch
 /** Which column has focus; it decides what slides in and out, like WuPlay's genre browser. */
 private enum class GenresZone { GENRES, ENTRIES, GRID }
 
-private val ScreenStart = 48.dp
+private val ScreenStart = 64.dp
 /** How much nearer the edge the screen starts when there's no sidebar column (Home: 106 → 24 dp from the edge). */
 private val FULL_WIDTH_SHIFT = 24.dp
 private val GenreColumnWidth = 130.dp
 /** Wide enough for the Movies / Shows / Anime / All pills. */
 private val EntryColumnWidth = 236.dp
-private val ColumnGap = 8.dp
-private val GridGapFromList = 16.dp
-private val GridStartWide = 280.dp
-private val TopInset = 18.dp
+private val ColumnGap = 14.dp
+private val GridGapFromList = 24.dp
+private val GridStartWide = 300.dp
+private val TopInset = 28.dp
 /** The glass the genre and filter lists sit on, as Settings' sidebar does. */
 private val ListPanelShape = RoundedCornerShape(20.dp)
 
@@ -245,7 +245,7 @@ fun GenresScreen(
                 text = stringResource(R.string.browse_genres_title),
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(start = NuvioTheme.spacing.sm, top = TopInset - 4.dp, bottom = 10.dp)
+                modifier = Modifier.padding(start = NuvioTheme.spacing.sm, top = TopInset - 4.dp, bottom = 16.dp)
             )
             Column(
                 modifier = Modifier
@@ -253,10 +253,10 @@ fun GenresScreen(
                     .weight(1f)
                     .padding(bottom = NuvioTheme.spacing.lg)
                     .glassSurface(ListPanelShape, glints = false, shadow = false)
-                    .padding(6.dp)
+                    .padding(10.dp)
                     .scrollFade(genreScroll)
                     .verticalScroll(genreScroll),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 state.genres.forEachIndexed { index, genre ->
                     val selected = index == state.selectedGenreIndex
@@ -301,7 +301,7 @@ fun GenresScreen(
         ) {
             Row(
                 modifier = Modifier
-                    .padding(top = TopInset - 2.dp, bottom = 10.dp)
+                    .padding(top = TopInset - 2.dp, bottom = 16.dp)
                     .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = false)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -350,10 +350,10 @@ fun GenresScreen(
                     .weight(1f)
                     .padding(bottom = NuvioTheme.spacing.lg)
                     .glassSurface(ListPanelShape, glints = false, shadow = false)
-                    .padding(6.dp)
+                    .padding(10.dp)
                     .scrollFade(entryScroll)
                     .verticalScroll(entryScroll),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 state.entries.forEachIndexed { index, entry ->
                     val selected = index == state.selectedEntryIndex
@@ -404,7 +404,7 @@ fun GenresScreen(
         BrowseInfoPanel(
             details = viewModel.focusedDetails.details,
             modifier = Modifier
-                .offset { IntOffset(24.dp.roundToPx(), 0) }
+                .offset { IntOffset(44.dp.roundToPx(), 0) }
                 .graphicsLayer { alpha = panelAlpha.value }
                 .padding(top = 28.dp, bottom = 28.dp)
                 .fillMaxHeight()

@@ -107,7 +107,7 @@ internal fun browseCardWidthToFit(width: Dp): Dp =
     ((width - BrowseGridSpacing * (BrowseGridColumns - 1)) / BrowseGridColumns).coerceIn(1.dp, BrowseCardWidth)
 
 internal val BrowseListTextStyle
-    @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp)
+    @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 13.sp)
 
 /**
  * One row of the genre or sub-genre list. Focus puts the glass lens on it; the selection
