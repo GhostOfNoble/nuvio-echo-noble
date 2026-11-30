@@ -3,6 +3,10 @@
 package com.nuvio.tv.ui.screens.search
 
 import com.nuvio.tv.ui.newlook.LocalNewLookChrome
+import com.nuvio.tv.ui.newlook.glassSurface
+import com.nuvio.tv.ui.newlook.home.AmbientPageWash
+import com.nuvio.tv.ui.newlook.underSidebar
+import com.nuvio.tv.ui.screens.browse.scrollFade
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -92,15 +96,25 @@ import com.nuvio.tv.ui.screens.browse.BrowseSubColumnWidth
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.launch
 
-private val ScreenStart = 48.dp
+private val ScreenStart = 64.dp
 /** How much nearer the edge the screen starts when there's no sidebar column (Home: 106 → 24 dp from the edge). */
 private val FULL_WIDTH_SHIFT = 24.dp
-private val GridStart = 280.dp
-private val TopInset = 16.dp
-private val KeyHeight = 26.dp
+private val GridStart = 300.dp
+private val TopInset = 28.dp
+private val KeyHeight = 30.dp
 private val KeyGap = 4.dp
-private const val KEY_COLUMNS = 6
+/** Noble fork: a QWERTY keyboard, ten keys a row, in a pop-up this wide (inside its padding). */
+private const val KEY_COLUMNS = 10
+private val KeyboardWidth = 300.dp
+/** How far the posters slide right while the keyboard is up, so it doesn't cover them. */
+private val KeyboardGridShift = 96.dp
 private const val MAX_KEYWORD_ROWS = 12
+/** Noble fork: rows in the left list (Trending, recent searches, genres, or keyword suggestions). */
+private const val MAX_LIST_ROWS = 48
+private val ListPanelShape = RoundedCornerShape(20.dp)
+
+/** Noble fork: one line of the left list; a heading is a label that takes no focus. */
+private data class LeftRow(val label: String, val selected: Boolean = false, val heading: Boolean = false, val onPick: () -> Unit = {})
 
 private sealed interface KeyboardKey {
     data class Character(val char: Char) : KeyboardKey
@@ -108,21 +122,30 @@ private sealed interface KeyboardKey {
     data object Space : KeyboardKey
     data object Backspace : KeyboardKey
     data object Options : KeyboardKey
+    /** Noble fork: switches between letters and numbers/accents. */
+    data object SwitchPage : KeyboardKey
+    /** Noble fork: done typing: on to the results. */
+    data object Done : KeyboardKey
 }
 
-/** Six columns: letters, then digits, then voice, a wide space bar, delete and options. */
-private val keyboardRows: List<List<Pair<KeyboardKey, Int>>> = buildList {
-    val characters = "abcdefghijklmnopqrstuvwxyz1234567890".toList()
-    characters.chunked(KEY_COLUMNS).forEach { row -> add(row.map { KeyboardKey.Character(it) to 1 }) }
-    add(
-        listOf(
-            KeyboardKey.Voice to 1,
-            KeyboardKey.Space to 3,
-            KeyboardKey.Backspace to 1,
-            KeyboardKey.Options to 1
-        )
-    )
-}
+/**
+ * Noble fork: QWERTY, ten keys a row. Letters on the first page; numbers, punctuation and accented letters on the
+ * second, reached with the "123" key (the same key, "ABC" there, comes back). Spans add up to ten in every row.
+ */
+private fun chars(text: String) = text.map { KeyboardKey.Character(it) to 1 }
+private val letterRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
+    chars("qwertyuiop"),
+    chars("asdfghjkl'"),
+    listOf(KeyboardKey.SwitchPage to 2) + chars("zxcvbnm") + listOf(KeyboardKey.Backspace to 1),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+)
+private val symbolRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
+    chars("1234567890"),
+    chars("-&:.,!?()+"),
+    listOf(KeyboardKey.SwitchPage to 2) + chars("éèàçôüñ") + listOf(KeyboardKey.Backspace to 1),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+)
+private val maxKeys = maxOf(letterRows.sumOf { it.size }, symbolRows.sumOf { it.size })
 
 /**
  * WuPlay-style search: an on-screen keyboard with keyword suggestions on the left, recent searches
@@ -148,21 +171,23 @@ fun KeyboardSearchScreen(
     var lastKeyIndex by rememberSaveable { mutableIntStateOf(0) }
     /** Keyword row that last had focus, or -1 when it was a key; Left from the grid returns there. */
     var lastKeywordIndex by rememberSaveable { mutableIntStateOf(-1) }
-    val keywordRequesters = remember { List(MAX_KEYWORD_ROWS) { FocusRequester() } }
-    val keyRequesters = remember { List(keyboardRows.sumOf { it.size }) { FocusRequester() } }
+    val keywordRequesters = remember { List(MAX_LIST_ROWS) { FocusRequester() } }
+    // Noble fork: the keyboard is a pop-up, opened from the search box; until then the left side is a list like Genres.
+    // Never open on arrival (even coming back from a title): only OK on the search box opens it.
+    var keyboardOpen by remember { mutableStateOf(false) }
+    val searchBoxFocus = remember { FocusRequester() }
+    val keyRequesters = remember { List(maxKeys) { FocusRequester() } }
+    var symbolsPage by remember { mutableStateOf(false) }
+    val keyboardRows = if (symbolsPage) symbolRows else letterRows
     val gridFocus = remember { FocusRequester() }
     val firstItemFocus = remember { FocusRequester() }
     val restoreItemFocus = remember { FocusRequester() }
-    val firstRecentFocus = remember { FocusRequester() }
-    val firstGenreFocus = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
 
     val query = searchState.query
     val trimmedQuery = query.trim()
     val showingKeyword = state.selectedKeyword
     val showingResults = showingKeyword == null && trimmedQuery.length >= MIN_SEARCH_QUERY_LENGTH
-    // Noble fork: Genres lives inside Search now; its tiles show while nothing is being searched.
-    val showGenres = !showingResults && showingKeyword == null
 
     val rankedTitles = if (state.rankedForQuery == trimmedQuery) state.rankedTitles else emptyList()
     val results = remember(searchState.catalogRows, trimmedQuery, state.resultFilter, rankedTitles) {
@@ -192,7 +217,7 @@ fun KeyboardSearchScreen(
             is KeyboardKey.Character -> setQuery(current + key.char)
             KeyboardKey.Space -> if (current.isNotBlank() && !current.endsWith(' ')) setQuery("$current ")
             KeyboardKey.Backspace -> if (current.isNotEmpty()) setQuery(current.dropLast(1))
-            KeyboardKey.Voice, KeyboardKey.Options -> Unit
+            KeyboardKey.Voice, KeyboardKey.Options, KeyboardKey.SwitchPage, KeyboardKey.Done -> Unit
         }
     }
 
@@ -237,10 +262,28 @@ fun KeyboardSearchScreen(
     fun backToKeyboard() {
         gridHasFocus = false
         val keywordRequester = keywordRequesters.getOrNull(lastKeywordIndex)
-        if (keywordRequester != null) {
-            focusAfterLayout(keywordRequester, fallback = keyRequesters[lastKeyIndex])
+        when {
+            keyboardOpen -> focusAfterLayout(keyRequesters[lastKeyIndex], fallback = searchBoxFocus)
+            keywordRequester != null -> focusAfterLayout(keywordRequester, fallback = searchBoxFocus)
+            else -> focusAfterLayout(searchBoxFocus)
+        }
+    }
+
+    fun openKeyboard() {
+        keyboardOpen = true
+        lastKeywordIndex = -1
+        focusAfterLayout(keyRequesters[lastKeyIndex])
+    }
+
+    /** [firstRow]: the list row to focus (the first one that isn't a heading), or -1 for the search box. */
+    fun closeKeyboard(firstRow: Int = -1) {
+        keyboardOpen = false
+        if (firstRow >= 0) {
+            lastKeywordIndex = firstRow
+            focusAfterLayout(keywordRequesters[firstRow], fallback = searchBoxFocus)
         } else {
-            focusAfterLayout(keyRequesters[lastKeyIndex])
+            lastKeywordIndex = -1
+            focusAfterLayout(searchBoxFocus)
         }
     }
 
@@ -260,7 +303,7 @@ fun KeyboardSearchScreen(
         }
     }
 
-    BackHandler(enabled = gridHasFocus || query.isNotEmpty() || showingKeyword != null) {
+    BackHandler(enabled = gridHasFocus || keyboardOpen || query.isNotEmpty() || showingKeyword != null) {
         when {
             gridHasFocus -> {
                 if (gridState.firstVisibleItemIndex > 0) {
@@ -273,6 +316,7 @@ fun KeyboardSearchScreen(
                     backToKeyboard()
                 }
             }
+            keyboardOpen -> closeKeyboard()
             query.isNotEmpty() -> setQuery("")
             else -> viewModel.selectKeyword(null)
         }
@@ -284,7 +328,13 @@ fun KeyboardSearchScreen(
     // grid takes the width that frees up.
     val edgeShift = if (LocalNewLookChrome.current?.let { it.menuOnTop || it.hideMenu } == true) FULL_WIDTH_SHIFT else 0.dp
     val screenStart = ScreenStart - edgeShift
-    val gridStart = GridStart - edgeShift
+    val gridStartBase = GridStart - edgeShift
+    val gridShift = animateDpAsState(
+        targetValue = if (keyboardOpen && !gridHasFocus) KeyboardGridShift else 0.dp,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "gridShift"
+    )
+    val gridStart = gridStartBase
     val leftX = animateDpAsState(
         targetValue = if (gridHasFocus) screenStart - BrowseSubColumnWidth / 2 else screenStart,
         animationSpec = tween(240, easing = FastOutSlowInEasing),
@@ -325,7 +375,71 @@ fun KeyboardSearchScreen(
                 }
             }
     ) {
-        // Left: query line, keyboard and keyword suggestions.
+        // The page takes on the colours of what's showing, as Genres does.
+        AmbientPageWash(
+            url = if (gridHasFocus) gridItems.getOrNull(viewModel.lastFocusedItemIndex)?.backdropUrl
+            else gridItems.firstOrNull()?.backdropUrl,
+            modifier = Modifier.fillMaxSize().underSidebar()
+        )
+
+        // Left: the search box, then a list like Genres: Trending, recent searches and genres, or, once something is
+        // typed, keyword suggestions. The keyboard pops up over the list when the search box is picked.
+        val leftRows: List<LeftRow> = buildList {
+            val searching = showingResults || showingKeyword != null || trimmedQuery.isNotEmpty()
+            if (searching) {
+                val labels: List<Pair<String, () -> Unit>> = if (state.usesTmdb) {
+                    state.keywords.map { keyword -> keyword.label to { viewModel.selectKeyword(keyword) } }
+                } else {
+                    searchState.suggestions.map { title ->
+                        title to {
+                            setQuery(title)
+                            searchViewModel.onEvent(SearchEvent.SubmitSearch)
+                        }
+                    }
+                }
+                // Noble fork: what the old keyboard's settings key held: results for films, shows or both.
+                if (showingResults) {
+                    add(LeftRow(stringResource(R.string.search_kb_show_results_for), heading = true))
+                    listOf(
+                        BrowseMediaMode.ALL to R.string.browse_mode_all,
+                        BrowseMediaMode.MOVIES to R.string.browse_mode_movies,
+                        BrowseMediaMode.SHOWS to R.string.browse_mode_shows
+                    ).forEach { (mode, label) ->
+                        add(LeftRow(stringResource(label), selected = state.resultFilter == mode, onPick = { viewModel.setResultFilter(mode) }))
+                    }
+                }
+                if (labels.isNotEmpty()) {
+                    add(LeftRow(stringResource(if (state.usesTmdb) R.string.search_kb_suggested_keywords else R.string.search_kb_suggestions), heading = true))
+                    labels.take(MAX_KEYWORD_ROWS).forEachIndexed { index, (label, onPick) ->
+                        val keyword = state.keywords.getOrNull(index)
+                        add(LeftRow(label, selected = state.usesTmdb && keyword != null && keyword.key == showingKeyword?.key, onPick = onPick))
+                    }
+                }
+            } else {
+                add(
+                    LeftRow(
+                        stringResource(if (state.usesTmdb) R.string.search_kb_trending_today else R.string.search_kb_popular),
+                        selected = true,
+                        onPick = { enterGrid() }
+                    )
+                )
+                if (searchState.recentSearches.isNotEmpty()) {
+                    add(LeftRow(stringResource(R.string.search_kb_recent), heading = true))
+                    searchState.recentSearches.take(5).forEach { recent ->
+                        add(LeftRow(recent, onPick = {
+                            viewModel.selectKeyword(null)
+                            setQuery(recent)
+                            searchViewModel.onEvent(SearchEvent.SubmitSearch)
+                        }))
+                    }
+                }
+                add(LeftRow(stringResource(R.string.noble_browse_by_genre), heading = true))
+                com.nuvio.tv.core.browse.BrowseCatalog.genres.forEach { genre ->
+                    add(LeftRow(stringResource(genre.labelRes), onPick = { onOpenGenre(genre.id) }))
+                }
+            }
+        }
+        val listScroll = rememberScrollState()
         Column(
             modifier = Modifier
                 .offset { IntOffset(leftX.value.roundToPx(), 0) }
@@ -333,10 +447,90 @@ fun KeyboardSearchScreen(
                 .width(BrowseSubColumnWidth)
                 .fillMaxHeight()
         ) {
-            QueryLine(query = query, listening = voice.isListening)
-            Spacer(modifier = Modifier.height(10.dp))
-            var keyIndex = 0
-            Column(verticalArrangement = Arrangement.spacedBy(KeyGap)) {
+            SearchBox(
+                query = query,
+                listening = voice.isListening,
+                focusRequester = searchBoxFocus,
+                canFocus = !gridHasFocus && !keyboardOpen,
+                onFocused = {
+                    gridHasFocus = false
+                    lastKeywordIndex = -1
+                },
+                onOpen = { openKeyboard() },
+                onRight = { enterGrid() },
+                onDown = {
+                    val first = leftRows.indexOfFirst { !it.heading }
+                    first >= 0 && runCatching { keywordRequesters[first].requestFocus() }.isSuccess
+                }
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = NuvioTheme.spacing.lg)
+                    .glassSurface(ListPanelShape, glints = false, shadow = false)
+                    .padding(10.dp)
+                    .scrollFade(listScroll)
+                    .verticalScroll(listScroll),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                leftRows.take(MAX_LIST_ROWS).forEachIndexed { index, row ->
+                    if (row.heading) {
+                        Text(
+                            text = row.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = NuvioTheme.colors.TextTertiary,
+                            modifier = Modifier.padding(start = NuvioTheme.spacing.sm, top = if (index == 0) 2.dp else 10.dp, bottom = 2.dp)
+                        )
+                    } else {
+                        BrowseListRow(
+                            text = row.label,
+                            selected = row.selected,
+                            modifier = Modifier
+                                .focusRequester(keywordRequesters[index])
+                                .focusProperties { canFocus = !gridHasFocus && !keyboardOpen }
+                                .onPreviewKeyEvent { event ->
+                                    val native = event.nativeKeyEvent
+                                    if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                                    when (native.keyCode) {
+                                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                            enterGrid()
+                                            true
+                                        }
+                                        AndroidKeyEvent.KEYCODE_DPAD_UP -> if (leftRows.subList(0, index).none { !it.heading }) {
+                                            runCatching { searchBoxFocus.requestFocus() }
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                        else -> false
+                                    }
+                                },
+                            onFocused = {
+                                gridHasFocus = false
+                                lastKeywordIndex = index
+                            },
+                            onClick = row.onPick
+                        )
+                    }
+                }
+            }
+        }
+
+        // The keyboard pops up under the search box, over the list, while typing.
+        if (keyboardOpen) {
+            Column(
+                modifier = Modifier
+                    .offset { IntOffset((leftX.value - 10.dp).roundToPx(), (TopInset + 32.dp + 6.dp).roundToPx()) }
+                    .graphicsLayer { alpha = leftAlpha.value }
+                    .width(KeyboardWidth + 20.dp)
+                    .background(NuvioTheme.colors.Background, RoundedCornerShape(18.dp))
+                    .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = true)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(KeyGap)
+            ) {
+                var keyIndex = 0
                 keyboardRows.forEachIndexed { rowIndex, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
                         var column = 0
@@ -354,94 +548,29 @@ fun KeyboardSearchScreen(
                                     lastKeywordIndex = -1
                                     gridHasFocus = false
                                 },
-                                onRight = if (endsRow) {
-                                    { enterGrid() || runCatching { firstRecentFocus.requestFocus() }.isSuccess }
-                                } else {
-                                    null
-                                },
-                                onUp = if (rowIndex == 0) ({ true }) else null,
+                                onRight = if (endsRow) ({ enterGrid() }) else null,
+                                // Up from the top row closes the keyboard, back to the search box.
+                                onUp = if (rowIndex == 0) ({ closeKeyboard(); true }) else null,
+                                // Down from the bottom row closes it too, into the keyword suggestions.
+                                onDown = if (rowIndex == keyboardRows.lastIndex) ({
+                                    closeKeyboard(firstRow = leftRows.indexOfFirst { !it.heading })
+                                    true
+                                }) else null,
                                 onPress = {
                                     when (key) {
                                         KeyboardKey.Voice -> voice.start()
                                         KeyboardKey.Options -> showOptions = true
+                                        // Same key, same place on the other page: focus stays on it.
+                                        KeyboardKey.SwitchPage -> symbolsPage = !symbolsPage
+                                        // Done: the keyboard goes and focus moves onto the results.
+                                        KeyboardKey.Done -> if (!enterGrid()) closeKeyboard()
                                         else -> type(key)
                                     }
                                 },
-                                onLongPress = if (key == KeyboardKey.Backspace) ({ setQuery("") }) else null
+                                onLongPress = if (key == KeyboardKey.Backspace) ({ setQuery("") }) else null,
+                                symbolsPage = symbolsPage
                             )
                         }
-                    }
-                }
-            }
-            Spacer(modifier = Modifier.height(14.dp))
-
-            val keywordLabels: List<Pair<String, () -> Unit>> = if (state.usesTmdb) {
-                state.keywords.map { keyword ->
-                    keyword.label to {
-                        viewModel.selectKeyword(keyword)
-                    }
-                }
-            } else {
-                searchState.suggestions.map { title ->
-                    title to {
-                        setQuery(title)
-                        searchViewModel.onEvent(SearchEvent.SubmitSearch)
-                    }
-                }
-            }
-            if (keywordLabels.isNotEmpty()) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(start = NuvioTheme.spacing.sm, bottom = 6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.List,
-                        contentDescription = null,
-                        tint = NuvioTheme.colors.TextSecondary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            if (state.usesTmdb) R.string.search_kb_suggested_keywords else R.string.search_kb_suggestions
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = NuvioTheme.colors.TextSecondary
-                    )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(bottom = NuvioTheme.spacing.lg),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    keywordLabels.take(MAX_KEYWORD_ROWS).forEachIndexed { index, (label, onPick) ->
-                        val keyword = state.keywords.getOrNull(index)
-                        BrowseListRow(
-                            text = label,
-                            selected = state.usesTmdb && keyword != null && keyword.key == showingKeyword?.key,
-                            modifier = Modifier
-                                .focusRequester(keywordRequesters[index])
-                                .focusProperties { canFocus = !gridHasFocus }
-                                .onPreviewKeyEvent { event ->
-                                    val native = event.nativeKeyEvent
-                                    if (native.action == AndroidKeyEvent.ACTION_DOWN &&
-                                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                                    ) {
-                                        enterGrid()
-                                        true
-                                    } else {
-                                        false
-                                    }
-                                },
-                            onFocused = {
-                                gridHasFocus = false
-                                lastKeywordIndex = index
-                            },
-                            onClick = onPick
-                        )
                     }
                 }
             }
@@ -462,36 +591,10 @@ fun KeyboardSearchScreen(
         val cardWidth = browseCardWidthToFit(maxWidth - gridStart - 8.dp)
         Column(
             modifier = Modifier
-                .offset { IntOffset(gridStart.roundToPx(), 0) }
+                .offset { IntOffset((gridStart + gridShift.value).roundToPx(), 0) }
                 .width(browseGridWidth(cardWidth) + 8.dp)
                 .fillMaxHeight()
         ) {
-            RecentSearchesRow(
-                recent = searchState.recentSearches,
-                firstFocusRequester = firstRecentFocus,
-                onFocused = { gridHasFocus = false },
-                onLeftFromFirst = { backToKeyboard() },
-                onDown = {
-                    (showGenres && runCatching { firstGenreFocus.requestFocus() }.isSuccess) || enterGrid()
-                },
-                onPick = { recent ->
-                    viewModel.selectKeyword(null)
-                    setQuery(recent)
-                    searchViewModel.onEvent(SearchEvent.SubmitSearch)
-                }
-            )
-            if (showGenres) {
-                GenreTilesRow(
-                    firstFocusRequester = firstGenreFocus,
-                    onFocused = { gridHasFocus = false },
-                    onLeftFromFirst = { backToKeyboard() },
-                    onUp = {
-                        searchState.recentSearches.isNotEmpty() && runCatching { firstRecentFocus.requestFocus() }.isSuccess
-                    },
-                    onDown = { enterGrid() },
-                    onPick = onOpenGenre
-                )
-            }
             val header = when {
                 showingKeyword != null -> showingKeyword.label
                 showingResults -> "“$trimmedQuery”"
@@ -501,7 +604,7 @@ fun KeyboardSearchScreen(
             BrowseHeader(
                 title = null,
                 subtitle = header,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 4.dp)
+                modifier = Modifier.padding(start = 4.dp, top = TopInset - 4.dp, bottom = 8.dp)
             )
             val browseFailed = !showingResults && state.browseError && state.browseItems.isEmpty()
             if (browseFailed) {
@@ -556,24 +659,12 @@ fun KeyboardSearchScreen(
                     modifier = Modifier
                         .fillMaxHeight()
                         .onPreviewKeyEvent { event ->
-                            // Up from the first row goes to the recent searches.
+                            // Up from the first row stays in the grid (nothing sits above it now).
                             val native = event.nativeKeyEvent
-                            if (native.action == AndroidKeyEvent.ACTION_DOWN &&
+                            native.action == AndroidKeyEvent.ACTION_DOWN &&
                                 native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP &&
                                 gridHasFocus &&
-                                viewModel.lastFocusedItemIndex < BrowseGridColumns &&
-                                (showGenres || searchState.recentSearches.isNotEmpty())
-                            ) {
-                                gridHasFocus = false
-                                if (showGenres) {
-                                    runCatching { firstGenreFocus.requestFocus() }
-                                } else {
-                                    runCatching { firstRecentFocus.requestFocus() }
-                                }
-                                true
-                            } else {
-                                false
-                            }
+                                viewModel.lastFocusedItemIndex < BrowseGridColumns
                         }
                 )
             }
@@ -591,25 +682,64 @@ fun KeyboardSearchScreen(
     }
 }
 
+/** Noble fork: the search box. OK opens the pop-up keyboard; it shows what's typed, or "Search". */
 @Composable
-private fun QueryLine(query: String, listening: Boolean) {
+private fun SearchBox(
+    query: String,
+    listening: Boolean,
+    focusRequester: FocusRequester,
+    canFocus: Boolean,
+    onFocused: () -> Unit,
+    onOpen: () -> Unit,
+    onRight: () -> Boolean,
+    onDown: () -> Boolean
+) {
+    var focused by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
     Row(
         modifier = Modifier
             .padding(top = TopInset)
             .fillMaxWidth()
-            .height(32.dp)
-            .glassKey(RoundedCornerShape(NuvioTheme.radii.md), focused = false)
-            .padding(horizontal = NuvioTheme.spacing.sm),
+            .height(36.dp)
+            .glassKey(RoundedCornerShape(18.dp), focused)
+            .focusRequester(focusRequester)
+            .focusProperties { this.canFocus = canFocus }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                val isSelect = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                    native.keyCode == AndroidKeyEvent.KEYCODE_ENTER ||
+                    native.keyCode == AndroidKeyEvent.KEYCODE_NUMPAD_ENTER
+                when {
+                    isSelect && native.action == AndroidKeyEvent.ACTION_UP -> {
+                        onOpen()
+                        true
+                    }
+                    isSelect -> true
+                    native.action != AndroidKeyEvent.ACTION_DOWN -> false
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        onRight()
+                        true
+                    }
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> onDown()
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP -> true
+                    else -> false
+                }
+            }
+            .focusable()
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = if (listening) Icons.Default.Mic else Icons.Default.Search,
             contentDescription = null,
-            tint = if (listening) Color.White else colors.TextSecondary,
+            tint = if (focused || listening) Color.White else colors.TextSecondary,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         val text = when {
             listening -> stringResource(R.string.search_kb_listening)
             query.isEmpty() -> stringResource(R.string.search_kb_placeholder)
@@ -618,21 +748,14 @@ private fun QueryLine(query: String, listening: Boolean) {
         Text(
             text = text,
             style = MaterialTheme.typography.titleSmall,
-            color = if (query.isEmpty() || listening) colors.TextTertiary else colors.TextPrimary,
+            color = when {
+                focused -> Color.White
+                query.isEmpty() || listening -> colors.TextTertiary
+                else -> colors.TextPrimary
+            },
             maxLines = 1,
-            overflow = TextOverflow.StartEllipsis,
-            modifier = Modifier.weight(1f, fill = false)
+            overflow = TextOverflow.StartEllipsis
         )
-        if (query.isNotEmpty() && !listening) {
-            // The caret sits right against the last letter, where the next one will appear.
-            Box(
-                modifier = Modifier
-                    .padding(start = 1.dp)
-                    .width(2.dp)
-                    .height(16.dp)
-                    .background(Color.White.copy(alpha = 0.85f))
-            )
-        }
     }
 }
 
@@ -645,13 +768,15 @@ private fun KeyboardKeyView(
     onFocused: () -> Unit,
     onRight: (() -> Boolean)?,
     onUp: (() -> Boolean)?,
+    onDown: (() -> Boolean)? = null,
     onPress: () -> Unit,
-    onLongPress: (() -> Unit)?
+    onLongPress: (() -> Unit)?,
+    symbolsPage: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     var longPressFired by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
-    val unitWidth = (BrowseSubColumnWidth - KeyGap * (KEY_COLUMNS - 1)) / KEY_COLUMNS
+    val unitWidth = (KeyboardWidth - KeyGap * (KEY_COLUMNS - 1)) / KEY_COLUMNS
     val width: Dp = unitWidth * span + KeyGap * (span - 1)
     val content = if (focused) Color.White else colors.TextPrimary
     Box(
@@ -687,6 +812,8 @@ private fun KeyboardKeyView(
                         onRight?.invoke() ?: false
                     native.action == AndroidKeyEvent.ACTION_DOWN && native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP ->
                         onUp?.invoke() ?: false
+                    native.action == AndroidKeyEvent.ACTION_DOWN && native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN ->
+                        onDown?.invoke() ?: false
                     else -> false
                 }
             }
@@ -707,6 +834,16 @@ private fun KeyboardKeyView(
             KeyboardKey.Voice -> KeyIcon(Icons.Default.Mic, R.string.search_kb_voice, content)
             KeyboardKey.Backspace -> KeyIcon(Icons.AutoMirrored.Filled.Backspace, R.string.search_kb_delete, content)
             KeyboardKey.Options -> KeyIcon(Icons.Default.Settings, R.string.search_kb_options, content)
+            KeyboardKey.SwitchPage -> Text(
+                text = if (symbolsPage) "ABC" else "123 é",
+                style = MaterialTheme.typography.labelLarge,
+                color = content
+            )
+            KeyboardKey.Done -> Text(
+                text = stringResource(R.string.noble_search_done),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = content
+            )
         }
     }
 }
@@ -719,67 +856,6 @@ private fun KeyIcon(icon: ImageVector, descriptionRes: Int, tint: Color) {
         tint = tint,
         modifier = Modifier.size(15.dp)
     )
-}
-
-@Composable
-private fun RecentSearchesRow(
-    recent: List<String>,
-    firstFocusRequester: FocusRequester,
-    onFocused: () -> Unit,
-    onLeftFromFirst: () -> Unit,
-    onDown: () -> Boolean,
-    onPick: (String) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .padding(top = TopInset, start = 4.dp)
-            .height(32.dp)
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        if (recent.isEmpty()) return@Row
-        Icon(
-            imageVector = Icons.Default.History,
-            contentDescription = null,
-            tint = NuvioTheme.colors.TextSecondary,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = stringResource(R.string.search_kb_recent),
-            style = MaterialTheme.typography.titleSmall,
-            color = NuvioTheme.colors.TextSecondary,
-            modifier = Modifier.padding(end = 4.dp)
-        )
-        recent.forEachIndexed { index, item ->
-            BrowsePill(
-                text = item,
-                selected = false,
-                modifier = Modifier
-                    .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
-                    .onPreviewKeyEvent { event ->
-                        val native = event.nativeKeyEvent
-                        if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-                        when (native.keyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (index == 0) {
-                                onLeftFromFirst()
-                                true
-                            } else {
-                                false
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                                onDown()
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> true
-                            else -> false
-                        }
-                    },
-                onFocused = onFocused,
-                onClick = { onPick(item) }
-            )
-        }
-    }
 }
 
 @Composable
@@ -852,64 +928,5 @@ private fun Modifier.glassKey(shape: Shape, focused: Boolean): Modifier = drawWi
     onDrawBehind {
         drawOutline(outline, body)
         drawOutline(outline, rim, style = stroke)
-    }
-}
-
-/** Noble fork: "Browse by genre" tiles; one opens the full Genres screen at that genre. */
-@Composable
-private fun GenreTilesRow(
-    firstFocusRequester: FocusRequester,
-    onFocused: () -> Unit,
-    onLeftFromFirst: () -> Unit,
-    onUp: () -> Boolean,
-    onDown: () -> Boolean,
-    onPick: (String) -> Unit
-) {
-    val genres = remember { com.nuvio.tv.core.browse.BrowseCatalog.genres }
-    Row(
-        modifier = Modifier
-            .padding(top = 8.dp, start = 4.dp)
-            .height(32.dp)
-            .horizontalScroll(rememberScrollState()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.noble_browse_by_genre),
-            style = MaterialTheme.typography.titleSmall,
-            color = NuvioTheme.colors.TextSecondary,
-            modifier = Modifier.padding(end = 4.dp)
-        )
-        genres.forEachIndexed { index, genre ->
-            BrowsePill(
-                text = stringResource(genre.labelRes),
-                selected = false,
-                modifier = Modifier
-                    .then(if (index == 0) Modifier.focusRequester(firstFocusRequester) else Modifier)
-                    .onPreviewKeyEvent { event ->
-                        val native = event.nativeKeyEvent
-                        if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-                        when (native.keyCode) {
-                            AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (index == 0) {
-                                onLeftFromFirst()
-                                true
-                            } else {
-                                false
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                                onDown()
-                                true
-                            }
-                            AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                                onUp()
-                                true
-                            }
-                            else -> false
-                        }
-                    },
-                onFocused = onFocused,
-                onClick = { onPick(genre.id) }
-            )
-        }
     }
 }

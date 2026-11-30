@@ -401,19 +401,32 @@ class NewLookPreviewTest {
         }
         settle(2500)
         shot("51-search-opens")
-        // "dune" on the on-screen keyboard (six keys a row: d is row 1 column 4, u row 4 column 3, n row 3 column 2).
-        repeat(3) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
+        // Noble fork: the search box opens the pop-up keyboard.
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 800)
+        shot("51b-search-keyboard-open")
+        // The "123 é" key: numbers, punctuation and accents on the same keys; again to come back.
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        shot("51c-search-numbers-page")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300) }
+        // "dune" on the QWERTY keyboard: d (row 2), u (row 1), n (row 3), e (row 1).
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300)
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
-        repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 300); key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
-        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300); key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 300)
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300)
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300)
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300) }
-        repeat(3) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
+        repeat(5) { key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1500)
         shot("52-search-typed-dune")
         assertEquals("dune", searchState.value.query)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300); key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        repeat(7) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
         shot("53-search-results-grid")
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500); shot("54-search-next-result")
         key(KeyEvent.KEYCODE_BACK, settleMs = 1200); shot("55-search-back-to-keyboard")
