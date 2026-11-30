@@ -55,6 +55,12 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 ## Next build: from noble.12 test (30 Nov 01:35, not built yet)
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
 - Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).
+- Mum mode: bring back the profile icon so profiles can be switched. S, must-have.
+- Hero: Left on the hero flips the carousel, so the menu can only be reached via the row below. Fix: Left from Watch Now goes to the menu; slides change with Right past More Info and on their own. S, must-have.
+- Settings: moving down the left list should show each section straight away (no click); Right goes into it; clicking shouldn't push focus into the section. S-M, must-have.
+- Left menu feels sticky: Down sometimes needs two presses (the open-on-focus hold pulls focus back to the section that's loading). Fix: drop the focus hold, so a press is always one step. S, must-have.
+- Home order: built-in rows (Trending, For you, Because you watched) and Smart Highlights (e.g. "Coming of age") should sit below the IPTV rows by default. S-M.
+- **New: "Live" in the left menu** (live TV icon): a proper live TV screen (categories, channel list, preview, guide), modelled on NuvioPlusIPTV (GPL, credit kept). Separates on-demand from live. L, likely its own build.
 
 ## noble.11: fixes from noble.10 test (29 Nov 22:31)
 - Mum's Home showed only Continue Watching: her IPTV rows live inside collections (the addon sets showInHome false for her rows), and simple mode dropped collections. Fix: keep collections and IPTV rows. S, must-have.
