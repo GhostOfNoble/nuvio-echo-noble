@@ -396,7 +396,7 @@ private fun SectionHeading(title: String) {
     ) {
         Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(Yellow))
         Spacer(Modifier.width(8.dp))
-        Text(title, color = Soft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
+        Text(title, color = Soft, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
     }
 }
 
@@ -415,7 +415,7 @@ private fun TimeHeader(windowStart: Long, dpPerSec: androidx.compose.ui.unit.Dp)
             Text(
                 clockText(windowStart + slot * 30 * 60L),
                 color = Muted,
-                fontSize = 13.sp,
+                fontSize = 11.sp,
                 modifier = Modifier.padding(start = ChannelLabelWidth + CellGap + dpPerSec * (slot * 30 * 60f))
             )
         }
@@ -467,7 +467,7 @@ private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
                 selected -> Color.White
                 else -> Soft
             },
-            fontSize = 15.sp,
+            fontSize = 13.sp,
             fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -491,16 +491,16 @@ private fun NowPanel(
             val name = liveName(channel.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (number != null) {
-                    Text("$number", color = Yellow, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("$number", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(8.dp))
                 }
-                Text(name, color = Muted, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(name, color = Muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(4.dp))
             Text(
                 now?.title ?: name,
                 color = Color.White,
-                fontSize = 25.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -508,30 +508,30 @@ private fun NowPanel(
             Spacer(Modifier.height(6.dp))
             if (now != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.noble_live_now), color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.noble_live_now), color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.width(8.dp))
-                    Text("${clockText(now.start)} to ${clockText(now.end)}", color = Muted, fontSize = 14.sp)
+                    Text("${clockText(now.start)} to ${clockText(now.end)}", color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.width(10.dp))
                     ProgressBar(now, Modifier.width(100.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.noble_live_left, minutesLeft(now)), color = Muted, fontSize = 14.sp)
+                    Text(stringResource(R.string.noble_live_left, minutesLeft(now)), color = Muted, fontSize = 12.sp)
                 }
                 if (now.description.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(now.description, color = Soft, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(now.description, color = Soft, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                Text(stringResource(R.string.noble_live_no_guide), color = Muted, fontSize = 14.sp)
+                Text(stringResource(R.string.noble_live_no_guide), color = Muted, fontSize = 12.sp)
             }
             Spacer(Modifier.weight(1f))
             if (next != null) {
                 Row {
-                    Text(stringResource(R.string.noble_live_next), color = Muted, fontSize = 14.sp)
+                    Text(stringResource(R.string.noble_live_next), color = Muted, fontSize = 12.sp)
                     Spacer(Modifier.width(10.dp))
-                    Text("${clockText(next.start)}  ${next.title}", color = Highlight, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${clockText(next.start)}  ${next.title}", color = Highlight, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                Text(stringResource(R.string.noble_live_ok_to_watch), color = Muted, fontSize = 14.sp)
+                Text(stringResource(R.string.noble_live_ok_to_watch), color = Muted, fontSize = 12.sp)
             }
         }
     }
@@ -682,14 +682,14 @@ private fun ChannelRow(
             Text(
                 "$number",
                 color = if (focused || playing) Yellow else Muted,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal
             )
             Spacer(Modifier.width(8.dp))
             Text(
                 liveName(channel.name),
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -752,7 +752,7 @@ private fun GuideCell(
             Text(
                 title,
                 color = if (highlighted) OnHighlight else Color.White,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -760,7 +760,7 @@ private fun GuideCell(
             Text(
                 subtitle,
                 color = if (highlighted) OnHighlightMuted else Muted,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
