@@ -423,6 +423,38 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `genres screen`() {
+        // Noble fork: the Genres screen (opened from a Search genre tile) over its real view model and a stand-in source.
+        val titles = names("gen", "Weapons", "The Pitt", "Alien: Earth", "Superman", "Wednesday", "F1", "Peacemaker",
+            "The Long Walk", "Task", "The Paper", "Sinners", "Materialists", "Nobody 2", "Eddington", "Slow Horses")
+        val repository = io.mockk.mockk<com.nuvio.tv.core.browse.BrowseRepository>(relaxed = true)
+        io.mockk.every { repository.hasTmdb } returns true
+        io.mockk.every { repository.availableGenres(any()) } returns com.nuvio.tv.core.browse.BrowseCatalog.genres
+        io.mockk.every { repository.cachedPage(any(), any()) } returns
+            com.nuvio.tv.core.browse.BrowsePage(titles, com.nuvio.tv.core.browse.BrowseCursor(null, null))
+        val details = io.mockk.mockk<com.nuvio.tv.core.browse.BrowseDetailsLoader>(relaxed = true)
+        io.mockk.every { details.cached(any()) } returns null
+        io.mockk.every { details.preview(any()) } answers { firstArg<MetaPreview>().let { detailsOf(it, complete = false) } }
+        io.mockk.coEvery { details.load(any()) } answers { detailsOf(firstArg(), complete = true) }
+        val viewModel = com.nuvio.tv.ui.screens.genres.GenresViewModel(repository, details)
+
+        val pill = show(menuOnTop = false, hideMenu = false, route = Screen.Search.route) {
+            com.nuvio.tv.ui.screens.genres.GenresScreen(viewModel = viewModel, onNavigateToDetail = { _, _, _ -> }, onBack = {})
+        }
+        settle(2500)
+        rule.runOnUiThread { pill.requestFocus() }
+        settle(300)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("58-genres-list")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        shot("58b-genres-next-genre")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("58c-genres-sorts")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("58d-genres-grid")
+    }
+
+    @Test
     fun `live tv - groups on the left, channels, now and next`() {
         // Noble fork: the Live screen over its real view model, with an IPTV addon, its rows and a guide faked.
         val context = rule.activity.applicationContext
