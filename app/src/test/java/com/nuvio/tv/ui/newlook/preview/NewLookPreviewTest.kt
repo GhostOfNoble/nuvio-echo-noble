@@ -640,6 +640,38 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `calendar page title`() {
+        // Noble fork: the page template on Calendar (title top left, List / Month on the right).
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.calendar.CalendarViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns MutableStateFlow(
+            com.nuvio.tv.ui.screens.calendar.CalendarUiState(loaded = true, refreshing = false)
+        )
+        show(menuOnTop = false, hideMenu = false, route = Screen.Calendar.route) {
+            com.nuvio.tv.ui.screens.calendar.CalendarScreen(viewModel = vm, onOpenShow = { _, _, _, _ -> })
+        }
+        settle(2000)
+        shot("70-calendar-page")
+    }
+
+    @Test
+    fun `settings page title`() {
+        // Noble fork: the page template on Settings (a "Settings" title over the sections).
+        val profiles = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ProfileSettingsViewModel>(relaxed = true)
+        io.mockk.every { profiles.isPrimaryProfileActive } returns MutableStateFlow(true)
+        val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
+        io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
+            com.nuvio.tv.ui.screens.settings.SettingsScreen(
+                showBuiltInHeader = false,
+                profileViewModel = profiles,
+                experienceModeViewModel = experience
+            )
+        }
+        settle(2500)
+        shot("71-settings-page")
+    }
+
+    @Test
     fun `library bins`() {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->
