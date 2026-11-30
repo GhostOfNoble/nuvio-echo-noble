@@ -298,13 +298,19 @@ internal fun NewLookScaffold(
         }
     }
 
+    // Noble fork: OK on a menu item never moves into the page (only Right does). If the page isn't open yet it opens,
+    // and focus stays on the item, as when resting on it.
     fun click(route: String) {
         focusNavJob?.cancel()
-        menuHoldUntilMs = 0L
+        if (route == latestRoute.value) return
+        menuHoldRoute = route
+        menuHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MENU_HOLD_FOCUS_MS
         onNavigate(route)
         navigateToRoute(route)
-        overlayBarShown = false
-        if (route == currentRoute) closeMenu()
+        scope.launch {
+            repeat(2) { withFrameNanos { } }
+            runCatching { itemFocus.getValue(route).requestFocus() }
+        }
     }
 
     LaunchedEffect(showMenu) {
