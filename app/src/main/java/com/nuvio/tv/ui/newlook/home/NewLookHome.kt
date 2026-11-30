@@ -850,7 +850,12 @@ internal fun NewLookHomeContent(
             title = preview.title.ifBlank { item.title },
             backdrop = backdrop ?: item.imageUrl,
             logo = preview.logo,
-            typeLabel = preview.contentTypeText ?: if (preview.isSeries) showLabel else movieLabel,
+            // Next up is always a show; in progress says which it is.
+            typeLabel = when (cw) {
+                is ContinueWatchingItem.NextUp -> showLabel
+                is ContinueWatchingItem.InProgress ->
+                    if (cw.progress.contentType.equals("movie", true)) movieLabel else showLabel
+            },
             genre = preview.genres.firstOrNull(),
             year = yearOf(preview.yearText),
             rating = preview.imdbText,
