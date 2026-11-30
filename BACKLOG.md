@@ -71,6 +71,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 - (09:10) Next fix: the category list sits under the left menu, and the guide has no breathing room or clear separation. Change: more space after the menu, between the columns and between the rows. Code on branch live-noble14-fixes.
 - (09:10) Next fix: moving between channels makes the TV switch picture mode (panel flicker, the grid's lines coming and going), because the preview video asked the TV for its frame rate/HDR. Change: the preview never changes the TV's mode (TextureView, frame-rate switching off). Only full screen may. Code on branch live-noble14-fixes.
 - (09:02) Too many groups: one per league (Serie A, Bundesliga, Ligue 1, La Liga, ...). Group them (e.g. "Top 5 leagues" with the Premier League). He wants categories that open into groups, like his mum's UK setup (UK Entertainment, UK Sports, ...), with room for more channel categories later.
+  - (09:29) On hold. He didn't like the app-made categories (Football > Top 5 leagues, etc.); taken out on the branch, so groups are the addon's own rows again. He will research how other IPTV apps organise channels and come back. Focus now: UI and functional fixes only.
 
 ## Live part 1 (go given 30 Nov 03:20, with the noble.13 fixes)
 - Menu: Home, Search, Live, Calendar, Library, Settings. Genres left the menu; Search shows "Browse by genre" tiles under Recent, and a tile opens the full Genres screen at that genre (film/show/anime and sub-genres kept). Back from Genres returns to Search.
