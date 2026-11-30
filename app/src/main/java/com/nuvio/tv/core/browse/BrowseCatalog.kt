@@ -61,13 +61,15 @@ data class BrowseRequest(
     val genre: BrowseGenre? = null,
     val sort: BrowseSort = BrowseSort.POPULAR,
     val keyword: BrowseKeyword? = null,
-    val trending: Boolean = false
+    val trending: Boolean = false,
+    /** Noble fork: trending this week rather than today. */
+    val trendingWeek: Boolean = false
 ) {
     val key: String
         get() = buildString {
             append(mode.name)
             append('|')
-            append(if (trending) "trending" else genre?.id.orEmpty())
+            append(if (trending) (if (trendingWeek) "trending-week" else "trending") else genre?.id.orEmpty())
             append('|')
             append(sort.name)
             append('|')

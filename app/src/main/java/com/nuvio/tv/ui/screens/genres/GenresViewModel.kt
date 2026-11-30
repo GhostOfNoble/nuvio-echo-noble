@@ -38,7 +38,24 @@ sealed interface GenreEntry {
     data class Keyword(val keyword: BrowseKeyword) : GenreEntry {
         override val key: String get() = "kw:${keyword.key}"
     }
+
+    /** Noble fork: Trending's two lists, today and this week. */
+    data class Window(val week: Boolean) : GenreEntry {
+        override val key: String get() = if (week) "trend:week" else "trend:day"
+    }
 }
+
+/** Noble fork: Trending heads the genre list (Search opens on it); it isn't a genre of its own. */
+internal val TrendingGenre = BrowseGenre(
+    id = "noble_trending",
+    labelRes = com.nuvio.tv.R.string.noble_trending,
+    movie = null,
+    tv = null,
+    cinemetaGenre = null,
+    keywords = emptyList()
+)
+
+internal val BrowseGenre.isTrending: Boolean get() = id == TrendingGenre.id
 
 @Immutable
 data class GenresUiState(
@@ -88,7 +105,7 @@ class GenresViewModel @Inject constructor(
     private var prefetchAxis = PrefetchAxis.GENRES
 
     init {
-        val genres = repository.availableGenres()
+        val genres = listOf(TrendingGenre) + repository.availableGenres()
         // Noble fork: opened from a Search genre tile, start at that genre.
         val launchIndex = com.nuvio.tv.core.browse.GenreLaunch.take()
             ?.let { id -> genres.indexOfFirst { it.id == id } }
@@ -129,7 +146,7 @@ class GenresViewModel @Inject constructor(
         val state = _uiState.value
         if (mode == state.mode) return
         // Anime hides genres that have no anime; keep the selected genre if it's still listed.
-        val genres = repository.availableGenres(mode)
+        val genres = listOf(TrendingGenre) + repository.availableGenres(mode)
         val genreIndex = genres.indexOfFirst { it.id == state.selectedGenre?.id }
         if (genreIndex >= 0) {
             _uiState.update { it.copy(mode = mode, genres = genres, selectedGenreIndex = genreIndex) }
@@ -192,21 +209,31 @@ class GenresViewModel @Inject constructor(
     }
 
     private fun entriesFor(genre: BrowseGenre?): List<GenreEntry> = buildList {
+        if (genre?.isTrending == true) {
+            add(GenreEntry.Window(week = false))
+            if (repository.hasTmdb) add(GenreEntry.Window(week = true))
+            return@buildList
+        }
         repository.supportedSorts().forEach { add(GenreEntry.Sort(it)) }
         if (genre != null && repository.supportsKeywords()) {
             genre.keywords.forEach { add(GenreEntry.Keyword(it)) }
         }
     }
 
-    private fun currentRequest(state: GenresUiState): BrowseRequest {
-        val entry = state.selectedEntry
-        return BrowseRequest(
-            mode = state.mode,
-            genre = state.selectedGenre,
-            sort = (entry as? GenreEntry.Sort)?.sort ?: BrowseSort.POPULAR,
-            keyword = (entry as? GenreEntry.Keyword)?.keyword
-        )
-    }
+    private fun currentRequest(state: GenresUiState): BrowseRequest =
+        requestFor(state.mode, state.selectedGenre, state.selectedEntry)
+
+    private fun requestFor(mode: BrowseMediaMode, genre: BrowseGenre?, entry: GenreEntry?): BrowseRequest =
+        if (genre?.isTrending == true) {
+            BrowseRequest(mode = mode, trending = true, trendingWeek = (entry as? GenreEntry.Window)?.week == true)
+        } else {
+            BrowseRequest(
+                mode = mode,
+                genre = genre,
+                sort = (entry as? GenreEntry.Sort)?.sort ?: BrowseSort.POPULAR,
+                keyword = (entry as? GenreEntry.Keyword)?.keyword
+            )
+        }
 
     private fun reload(debounceMs: Long) {
         loadJob?.cancel()
@@ -262,17 +289,10 @@ class GenresViewModel @Inject constructor(
         val requests = when (prefetchAxis) {
             PrefetchAxis.GENRES -> listOf(state.selectedGenreIndex + 1, state.selectedGenreIndex - 1)
                 .mapNotNull { state.genres.getOrNull(it) }
-                .map { genre -> BrowseRequest(mode = state.mode, genre = genre, sort = keptSort) }
+                .map { genre -> requestFor(state.mode, genre, if (genre.isTrending) null else GenreEntry.Sort(keptSort)) }
             PrefetchAxis.ENTRIES -> listOf(state.selectedEntryIndex + 1, state.selectedEntryIndex - 1)
                 .mapNotNull { state.entries.getOrNull(it) }
-                .map { entry ->
-                    BrowseRequest(
-                        mode = state.mode,
-                        genre = state.selectedGenre,
-                        sort = (entry as? GenreEntry.Sort)?.sort ?: BrowseSort.POPULAR,
-                        keyword = (entry as? GenreEntry.Keyword)?.keyword
-                    )
-                }
+                .map { entry -> requestFor(state.mode, state.selectedGenre, entry) }
         }.filter { repository.cachedPage(it, null) == null }
         if (requests.isEmpty()) return
         prefetchJob = viewModelScope.launch {

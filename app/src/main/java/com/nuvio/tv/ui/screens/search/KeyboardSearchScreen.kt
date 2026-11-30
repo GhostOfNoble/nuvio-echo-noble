@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -96,10 +97,10 @@ import com.nuvio.tv.ui.screens.browse.BrowseSubColumnWidth
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.launch
 
-private val ScreenStart = 64.dp
+private val ScreenStart = com.nuvio.tv.ui.newlook.NoblePage.Start
 /** How much nearer the edge the screen starts when there's no sidebar column (Home: 106 → 24 dp from the edge). */
 private val FULL_WIDTH_SHIFT = 24.dp
-private val GridStart = 300.dp
+private val GridStart = com.nuvio.tv.ui.newlook.NoblePage.Start + com.nuvio.tv.ui.newlook.NoblePage.ListWidth + 24.dp
 private val TopInset = 28.dp
 private val KeyHeight = 30.dp
 private val KeyGap = 4.dp
@@ -107,7 +108,7 @@ private val KeyGap = 4.dp
 private const val KEY_COLUMNS = 10
 private val KeyboardWidth = 300.dp
 /** How far the posters slide right while the keyboard is up, so it doesn't cover them. */
-private val KeyboardGridShift = 96.dp
+private val KeyboardGridShift = KeyboardWidth + 20.dp - com.nuvio.tv.ui.newlook.NoblePage.ListWidth
 private const val MAX_KEYWORD_ROWS = 12
 /** Noble fork: rows in the left list (Trending, recent searches, genres, or keyword suggestions). */
 private const val MAX_LIST_ROWS = 48
@@ -156,6 +157,8 @@ private val maxKeys = maxOf(letterRows.sumOf { it.size }, symbolRows.sumOf { it.
 fun KeyboardSearchScreen(
     searchViewModel: SearchViewModel,
     viewModel: KeyboardSearchViewModel = hiltViewModel(),
+    /** Noble fork: the browse page Search opens on (Trending, then genres). */
+    genresViewModel: com.nuvio.tv.ui.screens.genres.GenresViewModel = hiltViewModel(),
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
     /** Noble fork: a "Browse by genre" tile opens the Genres screen at that genre. */
     onOpenGenre: (genreId: String) -> Unit = {}
@@ -287,6 +290,22 @@ fun KeyboardSearchScreen(
         }
     }
 
+    // Noble fork: until something is typed (or the keyboard is up), Search is the browse page: Trending first, then
+    // the genres, with the search box in the title row. OK on that box opens the keyboard here.
+    val searchMode = keyboardOpen || query.isNotEmpty() || showingKeyword != null
+    var cameBackFromSearch by remember { mutableStateOf(false) }
+    if (!searchMode) {
+        com.nuvio.tv.ui.screens.genres.GenresScreen(
+            viewModel = genresViewModel,
+            onNavigateToDetail = onNavigateToDetail,
+            onOpenSearch = { openKeyboard() },
+            focusSearchBoxOnStart = cameBackFromSearch
+        )
+        LaunchedEffect(Unit) { cameBackFromSearch = false }
+        return
+    }
+    SideEffect { cameBackFromSearch = true }
+
     var seenGridVersion by rememberSaveable { mutableStateOf(gridVersion) }
     LaunchedEffect(gridVersion) {
         if (gridVersion != seenGridVersion) {
@@ -416,13 +435,6 @@ fun KeyboardSearchScreen(
                     }
                 }
             } else {
-                add(
-                    LeftRow(
-                        stringResource(if (state.usesTmdb) R.string.search_kb_trending_today else R.string.search_kb_popular),
-                        selected = true,
-                        onPick = { enterGrid() }
-                    )
-                )
                 if (searchState.recentSearches.isNotEmpty()) {
                     add(LeftRow(stringResource(R.string.search_kb_recent), heading = true))
                     searchState.recentSearches.take(5).forEach { recent ->
@@ -433,21 +445,19 @@ fun KeyboardSearchScreen(
                         }))
                     }
                 }
-                add(LeftRow(stringResource(R.string.noble_browse_by_genre), heading = true))
-                com.nuvio.tv.core.browse.BrowseCatalog.genres.forEach { genre ->
-                    add(LeftRow(stringResource(genre.labelRes), onPick = { onOpenGenre(genre.id) }))
-                }
             }
         }
         val listScroll = rememberScrollState()
-        Column(
+        // Title row, as on every page: the title, then the search box.
+        Row(
             modifier = Modifier
-                .offset { IntOffset(leftX.value.roundToPx(), 0) }
-                .graphicsLayer { alpha = leftAlpha.value }
-                .width(BrowseSubColumnWidth)
-                .fillMaxHeight()
+                .padding(start = screenStart, top = com.nuvio.tv.ui.newlook.NoblePage.TitleTop)
+                .height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SearchBox(
+            com.nuvio.tv.ui.newlook.NoblePageTitle(stringResource(R.string.noble_search_title))
+            Spacer(Modifier.width(22.dp))
+            NobleSearchBox(
                 query = query,
                 listening = voice.isListening,
                 focusRequester = searchBoxFocus,
@@ -461,14 +471,23 @@ fun KeyboardSearchScreen(
                 onDown = {
                     val first = leftRows.indexOfFirst { !it.heading }
                     first >= 0 && runCatching { keywordRequesters[first].requestFocus() }.isSuccess
-                }
+                },
+                modifier = Modifier.width(com.nuvio.tv.ui.newlook.NoblePage.ListWidth + 40.dp)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+        }
+        Column(
+            modifier = Modifier
+                .offset { IntOffset(leftX.value.roundToPx(), com.nuvio.tv.ui.newlook.NoblePage.ContentTop.roundToPx()) }
+                .graphicsLayer { alpha = leftAlpha.value }
+                .width(com.nuvio.tv.ui.newlook.NoblePage.ListWidth)
+                .fillMaxHeight()
+                .padding(bottom = com.nuvio.tv.ui.newlook.NoblePage.ContentTop)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(bottom = NuvioTheme.spacing.lg)
+                    .padding(bottom = com.nuvio.tv.ui.newlook.NoblePage.Bottom)
                     .glassSurface(ListPanelShape, glints = false, shadow = false)
                     .padding(10.dp)
                     .scrollFade(listScroll)
@@ -522,7 +541,7 @@ fun KeyboardSearchScreen(
         if (keyboardOpen) {
             Column(
                 modifier = Modifier
-                    .offset { IntOffset((leftX.value - 10.dp).roundToPx(), (TopInset + 32.dp + 6.dp).roundToPx()) }
+                    .offset { IntOffset((leftX.value - 10.dp).roundToPx(), (com.nuvio.tv.ui.newlook.NoblePage.ContentTop - 4.dp).roundToPx()) }
                     .graphicsLayer { alpha = leftAlpha.value }
                     .width(KeyboardWidth + 20.dp)
                     .background(NuvioTheme.colors.Background, RoundedCornerShape(18.dp))
@@ -580,9 +599,9 @@ fun KeyboardSearchScreen(
         BrowseInfoPanel(
             details = viewModel.focusedDetails.details,
             modifier = Modifier
-                .offset { IntOffset(24.dp.roundToPx(), 0) }
+                .offset { IntOffset(screenStart.roundToPx(), 0) }
                 .graphicsLayer { alpha = panelAlpha.value }
-                .padding(top = 28.dp, bottom = 28.dp)
+                .padding(top = com.nuvio.tv.ui.newlook.NoblePage.ContentTop, bottom = com.nuvio.tv.ui.newlook.NoblePage.Bottom)
                 .fillMaxHeight()
         )
 
@@ -592,19 +611,20 @@ fun KeyboardSearchScreen(
         Column(
             modifier = Modifier
                 .offset { IntOffset((gridStart + gridShift.value).roundToPx(), 0) }
+                .padding(top = com.nuvio.tv.ui.newlook.NoblePage.ContentTop - 4.dp)
                 .width(browseGridWidth(cardWidth) + 8.dp)
                 .fillMaxHeight()
         ) {
             val header = when {
                 showingKeyword != null -> showingKeyword.label
                 showingResults -> "“$trimmedQuery”"
-                state.usesTmdb -> stringResource(R.string.search_kb_trending_today)
+                state.usesTmdb -> stringResource(R.string.noble_trending)
                 else -> stringResource(R.string.search_kb_popular)
             }
             BrowseHeader(
                 title = null,
                 subtitle = header,
-                modifier = Modifier.padding(start = 4.dp, top = TopInset - 4.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
             val browseFailed = !showingResults && state.browseError && state.browseItems.isEmpty()
             if (browseFailed) {
@@ -684,7 +704,7 @@ fun KeyboardSearchScreen(
 
 /** Noble fork: the search box. OK opens the pop-up keyboard; it shows what's typed, or "Search". */
 @Composable
-private fun SearchBox(
+internal fun NobleSearchBox(
     query: String,
     listening: Boolean,
     focusRequester: FocusRequester,
@@ -692,15 +712,15 @@ private fun SearchBox(
     onFocused: () -> Unit,
     onOpen: () -> Unit,
     onRight: () -> Boolean,
-    onDown: () -> Boolean
+    onDown: () -> Boolean,
+    modifier: Modifier = Modifier,
+    onUp: () -> Boolean = { true }
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
     Row(
-        modifier = Modifier
-            .padding(top = TopInset)
-            .fillMaxWidth()
-            .height(36.dp)
+        modifier = modifier
+            .height(32.dp)
             .glassKey(RoundedCornerShape(18.dp), focused)
             .focusRequester(focusRequester)
             .focusProperties { this.canFocus = canFocus }
@@ -725,7 +745,7 @@ private fun SearchBox(
                         true
                     }
                     native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> onDown()
-                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP -> true
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP -> onUp()
                     else -> false
                 }
             }
@@ -742,7 +762,7 @@ private fun SearchBox(
         Spacer(modifier = Modifier.width(8.dp))
         val text = when {
             listening -> stringResource(R.string.search_kb_listening)
-            query.isEmpty() -> stringResource(R.string.search_kb_placeholder)
+            query.isEmpty() -> stringResource(R.string.noble_search_hint)
             else -> query
         }
         Text(
@@ -912,7 +932,7 @@ private fun SearchOptionsDialog(
  * The keyboard's keys are clear liquid glass whatever colour theme is picked: a faint body with a lit top rim, and on
  * focus a brighter body and rim. No blur, so it costs the same on every TV.
  */
-private fun Modifier.glassKey(shape: Shape, focused: Boolean): Modifier = drawWithCache {
+internal fun Modifier.glassKey(shape: Shape, focused: Boolean): Modifier = drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val body = if (focused) {
         Brush.verticalGradient(0f to Color.White.copy(alpha = 0.34f), 1f to Color.White.copy(alpha = 0.22f))
