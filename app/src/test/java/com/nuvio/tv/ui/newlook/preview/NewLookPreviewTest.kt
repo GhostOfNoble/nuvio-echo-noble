@@ -401,6 +401,9 @@ class NewLookPreviewTest {
         }
         settle(2500)
         shot("51-search-opens")
+        // Noble fork: the search box opens the pop-up keyboard.
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 800)
+        shot("51b-search-keyboard-open")
         // "dune" on the on-screen keyboard (six keys a row: d is row 1 column 4, u row 4 column 3, n row 3 column 2).
         repeat(3) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
