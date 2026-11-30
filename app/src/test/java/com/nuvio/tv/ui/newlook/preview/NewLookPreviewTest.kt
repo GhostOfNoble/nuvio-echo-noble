@@ -524,14 +524,22 @@ class NewLookPreviewTest {
         names.forEach { (group, list) ->
             list.forEachIndexed { i, _ ->
                 if (group.startsWith("fb_") || (group == "mu_ma" && i == 1)) return@forEachIndexed // matches and 2M: no guide
-                val start = now - 1800 - i * 300L
-                com.nuvio.tv.core.live.LiveGuide.seedForPreview(
-                    channelId(group, i),
-                    listOf(
-                        com.nuvio.tv.core.live.Programme(shows[(i + group.length) % shows.size], "Live coverage and the latest.", start, start + 5400),
-                        com.nuvio.tv.core.live.Programme(shows[(i + group.length + 1) % shows.size], "", start + 5400, start + 9000)
+                // A day's listings: programmes of an hour or so, on for the next 13 hours.
+                val lengths = listOf(5400L, 3600L, 2700L, 3600L, 1800L, 5400L)
+                var start = now - 1800 - i * 300L
+                var k = 0
+                val day = ArrayList<com.nuvio.tv.core.live.Programme>()
+                while (start < now + 13 * 3600) {
+                    val len = lengths[(k + i) % lengths.size]
+                    day += com.nuvio.tv.core.live.Programme(
+                        shows[(i + group.length + k) % shows.size],
+                        if (k % 2 == 0) "Live coverage and the latest." else "The best bits, with the stars and the stories behind them.",
+                        start, start + len
                     )
-                )
+                    start += len
+                    k++
+                }
+                com.nuvio.tv.core.live.LiveGuide.seedForPreview(channelId(group, i), day)
             }
         }
         val addons = io.mockk.mockk<com.nuvio.tv.domain.repository.AddonRepository>(relaxed = true)
@@ -588,6 +596,21 @@ class NewLookPreviewTest {
         settle(1500)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
         shot("63-live-4k-sports")
+        // Moving through time: Right goes on a programme at a time; the two hours move along with it.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 700)
+        shot("65a-live-guide-next-programme")
+        repeat(3) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 500) }
+        settle(800)
+        shot("65b-live-guide-later-tonight")
+        // OK on a later programme sets a reminder: a bell in the guide, and the panel says so.
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
+        shot("66a-live-reminder-set")
+        // Down keeps the time, as on Sky.
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("66b-live-down-keeps-time")
+        // Back comes back to now first; Back again goes out to the categories.
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        shot("67-live-back-to-now")
         key(KeyEvent.KEYCODE_BACK, settleMs = 900)
         shot("64-live-back-to-groups")
     }

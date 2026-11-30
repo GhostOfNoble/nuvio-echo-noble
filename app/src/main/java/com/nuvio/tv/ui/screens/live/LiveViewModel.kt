@@ -87,6 +87,7 @@ class LiveViewModel @Inject constructor(
     private var channelsJob: Job? = null
     private var previewJob: Job? = null
     private var guideJob: Job? = null
+    private var focusGuideJob: Job? = null
 
     /** Set when a channel goes full screen; coming back puts focus on the channel that was playing. */
     var returningFromFullScreen: Boolean = false
@@ -125,7 +126,7 @@ class LiveViewModel @Inject constructor(
         LiveChannels.lastChannel()?.let { last ->
             _uiState.update { it.copy(focused = last) }
             startPreview(last, delayMs = 0)
-            loadGuide(listOf(last))
+            focusGuideJob = viewModelScope.launch { runCatching { LiveGuide.load(last) } }
         }
     }
 
@@ -144,11 +145,15 @@ class LiveViewModel @Inject constructor(
             LiveGroup.Kind.FAVOURITES -> setChannels(LiveChannels.favourites(), loading = false)
             LiveGroup.Kind.RECENT -> setChannels(recentChannels(), loading = false)
             LiveGroup.Kind.CATALOG -> {
+                // Noble fork: the list kept from last time shows at once (Live opens without waiting on the addon),
+                // and the fresh one replaces it when it arrives.
                 val cached = channelCache[group.key]
-                setSections(cached.orEmpty(), loading = cached == null)
+                val saved = if (cached == null) readSavedSections(group.key) else null
+                setSections(cached ?: saved.orEmpty(), loading = cached == null && saved == null)
+                if (cached != null) return
                 channelsJob = viewModelScope.launch {
                     // Categories go past quickly while moving down the list: only load the one focus rests on.
-                    if (cached == null) delay(GROUP_SETTLE_MS)
+                    delay(GROUP_SETTLE_MS)
                     // Off the main thread, so the preview keeps playing smoothly while a group loads.
                     val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         group.sections.map { section ->
@@ -159,8 +164,16 @@ class LiveViewModel @Inject constructor(
                             }
                         }.map { it.await() }
                     }.filter { it.second.isNotEmpty() }
+                    if (loaded.isEmpty() && saved != null) {
+                        // The addon didn't answer: keep showing last time's list.
+                        _uiState.update { it.copy(channelsLoading = false) }
+                        return@launch
+                    }
                     channelCache[group.key] = loaded
-                    if (_uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key == group.key) {
+                    saveSections(group.key, loaded)
+                    val same = saved != null &&
+                        saved.map { it.first to it.second.map(LiveChannel::id) } == loaded.map { it.first to it.second.map(LiveChannel::id) }
+                    if (!same && _uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key == group.key) {
                         setSections(loaded, loading = false)
                     }
                 }
@@ -179,12 +192,10 @@ class LiveViewModel @Inject constructor(
             list.forEach { c -> if (seen.add(c.id)) channels += c }
         }
         _uiState.update { it.copy(channels = channels, headings = headings, channelsLoading = loading) }
-        if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
     }
 
     private fun setChannels(channels: List<LiveChannel>, loading: Boolean) {
         _uiState.update { it.copy(channels = channels, headings = emptyList(), channelsLoading = loading) }
-        if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
     }
 
     private fun recentChannels(): List<LiveChannel> =
@@ -195,6 +206,7 @@ class LiveViewModel @Inject constructor(
     private suspend fun fetchRow(addon: Addon, catalog: CatalogDescriptor): List<LiveChannel>? {
         val supportsSkip = catalog.supportsExtra("skip")
         val all = ArrayList<LiveChannel>()
+        val seen = HashSet<String>()
         var skip = 0
         for (page in 0 until MAX_PAGES) {
             val result = catalogRepository.getCatalog(
@@ -211,7 +223,7 @@ class LiveViewModel @Inject constructor(
             val row = (result as? NetworkResult.Success)?.data ?: return if (page == 0) null else all
             val before = all.size
             row.items.forEach { item ->
-                if (all.none { it.id == item.id }) {
+                if (seen.add(item.id)) {
                     all += LiveChannel(
                         id = item.id,
                         type = item.rawType,
@@ -231,13 +243,9 @@ class LiveViewModel @Inject constructor(
     /** Focus moved onto [channel]: its now/next shows at once; the preview follows once focus rests. */
     fun onChannelFocused(channel: LiveChannel) {
         _uiState.update { it.copy(focused = channel) }
-        val list = _uiState.value.channels
-        val index = list.indexOfFirst { it.id == channel.id }
-        if (index >= 0) {
-            loadGuide(list.subList((index - 3).coerceAtLeast(0), (index + GUIDE_AHEAD).coerceAtMost(list.size)))
-        } else {
-            loadGuide(listOf(channel))
-        }
+        // The rows on screen load through loadGuideFor; the channel in focus goes first, on its own.
+        focusGuideJob?.cancel()
+        focusGuideJob = viewModelScope.launch { runCatching { LiveGuide.load(channel) } }
         val current = _uiState.value.preview
         val sameChannel = when (current) {
             is LivePreview.Tuning -> current.channel.id == channel.id
@@ -310,6 +318,14 @@ class LiveViewModel @Inject constructor(
         return added
     }
 
+    /** The guide for the channels on screen now (by id); what scrolled away stops loading. */
+    fun loadGuideFor(ids: List<String>) {
+        if (ids.isEmpty()) return
+        val byId = _uiState.value.channels.associateBy { it.id }
+        val channels = ids.mapNotNull { byId[it] }
+        if (channels.isNotEmpty()) loadGuide(channels)
+    }
+
     private fun loadGuide(channels: List<LiveChannel>) {
         guideJob?.cancel()
         guideJob = viewModelScope.launch {
@@ -318,6 +334,31 @@ class LiveViewModel @Inject constructor(
                 channels.forEach { channel -> launch { runCatching { LiveGuide.load(channel) } } }
             }
         }
+    }
+
+    private fun savedKey(groupKey: String) =
+        "rows_p${com.nuvio.tv.core.mum.SimpleMode.activeProfileId}_${groupKey.hashCode()}"
+
+    /** A category's channels as last loaded, kept on the box so Live opens straight onto them. */
+    private fun readSavedSections(groupKey: String): List<Pair<String, List<LiveChannel>>>? = runCatching {
+        val raw = prefs.getString(savedKey(groupKey), null) ?: return null
+        val arr = org.json.JSONArray(raw)
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            val chans = o.getJSONArray("c")
+            o.getString("n") to (0 until chans.length()).mapNotNull { LiveChannel.fromJson(chans.getString(it)) }
+        }.filter { it.second.isNotEmpty() }.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun saveSections(groupKey: String, sections: List<Pair<String, List<LiveChannel>>>) {
+        if (sections.isEmpty()) return
+        val arr = org.json.JSONArray()
+        sections.forEach { (name, list) ->
+            val chans = org.json.JSONArray()
+            list.forEach { chans.put(it.toJson()) }
+            arr.put(org.json.JSONObject().put("n", name).put("c", chans))
+        }
+        prefs.edit().putString(savedKey(groupKey), arr.toString()).apply()
     }
 
     /** The channel's first playable link from its own addon. */
@@ -338,7 +379,5 @@ class LiveViewModel @Inject constructor(
         private const val GROUP_SETTLE_MS = 250L
         private const val PREVIEW_SETTLE_MS = 700L
         private const val MAX_PAGES = 6
-        private const val GUIDE_PRELOAD = 12
-        private const val GUIDE_AHEAD = 8
     }
 }

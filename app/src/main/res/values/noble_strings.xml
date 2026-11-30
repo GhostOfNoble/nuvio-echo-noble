@@ -43,6 +43,10 @@
     <string name="noble_live_no_guide">No programme guide for this channel</string>
     <string name="noble_live_no_guide_short">No guide</string>
     <string name="noble_live_ok_to_watch">OK to watch full screen</string>
+    <string name="noble_live_later">Later</string>
+    <string name="noble_live_ok_remind">OK: remind me when it starts</string>
+    <string name="noble_live_reminder_on">Reminder set. OK to cancel it</string>
+    <string name="noble_live_back_to_now">Back: now</string>
     <string name="noble_live_tuning">Tuning in…</string>
     <string name="noble_live_preview_failed">This channel didn\'t start. OK tries it full screen.</string>
     <string name="noble_live_no_channels">No channels in this group.</string>
