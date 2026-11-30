@@ -270,24 +270,19 @@ fun LiveScreen(
             modifier = Modifier.fillMaxSize().underSidebar()
         )
         // Header: the section title in Noble's white-bar style, and the clock.
-        Row(
-            modifier = Modifier.padding(start = 44.dp, top = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
-            Spacer(Modifier.width(9.dp))
-            Text(stringResource(R.string.noble_live_tv_label), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-        }
+        com.nuvio.tv.ui.newlook.NoblePageTitle(
+            stringResource(R.string.noble_live_tv_label),
+            modifier = Modifier
+                .padding(start = com.nuvio.tv.ui.newlook.NoblePage.Start, top = com.nuvio.tv.ui.newlook.NoblePage.TitleTop)
+                .height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight)
+        )
         LiveClock(Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 24.dp))
 
         Row(modifier = Modifier.fillMaxSize().padding(top = 70.dp)) {
             // Groups.
             Column(modifier = Modifier.width(196.dp).fillMaxHeight().padding(start = 34.dp, end = 12.dp)) {
-                Text(
+                com.nuvio.tv.ui.newlook.NobleSectionLabel(
                     stringResource(R.string.noble_live_groups),
-                    color = Muted,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.sp,
                     modifier = Modifier.padding(start = 10.dp, bottom = 6.dp)
                 )
                 LazyColumn(

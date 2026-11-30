@@ -421,14 +421,21 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize().underSidebar()
         )
         Box(modifier = Modifier.fillMaxSize().underSidebar().background(SettingsBackdropDim))
+        // Noble fork: the page title, as on every page.
+        com.nuvio.tv.ui.newlook.NoblePageTitle(
+            stringResource(R.string.noble_settings_page_title),
+            modifier = Modifier
+                .padding(start = com.nuvio.tv.ui.newlook.NoblePage.Start, top = com.nuvio.tv.ui.newlook.NoblePage.TitleTop)
+                .height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight)
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
-                    start = NuvioTheme.spacing.xxl,
+                    start = com.nuvio.tv.ui.newlook.NoblePage.Start,
                     end = NuvioTheme.spacing.xxl,
-                    top = if (showBuiltInHeader) NuvioTheme.spacing.xl else 68.dp,
-                    bottom = NuvioTheme.spacing.xl
+                    top = com.nuvio.tv.ui.newlook.NoblePage.ContentTop,
+                    bottom = com.nuvio.tv.ui.newlook.NoblePage.Bottom
                 )
         ) {
             SettingsWorkspaceSurface(
