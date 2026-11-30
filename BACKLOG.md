@@ -137,6 +137,25 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 
 - **Google TV integration** (29 Nov). Noble already has Echo's code to add Continue Watching items to Google TV's "Continue watching" row and a "Noble" channel, opening straight into Noble. First: Nabil checks whether Noble items appear on the Google TV home after watching something. If not, fix that. Google TV's personalised "For you" suggestions only take content from Google's partner apps, so a sideloaded app probably can't appear there (unconfirmed). S–M.
 
+### From the Nuvio One gap analysis (30 Nov 2026, backlog only, nothing built)
+Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by homelessbrian). Reuse needs credit; never copy their committed keystore file. Report: https://claude.ai/artifact/XnQcHakF3SbSYWEA6vjAus
+- Fits Live part 2: guide grid (already planned; their code is a model). L, must-have.
+- Fits Live part 2: baseline profile covering the new Live screen (Fire Stick speed). S, must-have.
+- Fits Live part 2: reconnect when a live stream freezes mid-play (check what failover covers now). S-M, must-have.
+- Fits Live part 2: zap by typing a channel number. S, nice-to-have.
+- Live polish: remember the audio track per channel. S, nice-to-have.
+- Live polish: clean channel names ("UK:", "HD", "24/7"), in app or addon. S, nice-to-have.
+- Live polish: favourite channels row on Nabil's Home. S, nice-to-have.
+- Live polish: live channels in Search. S-M, nice-to-have.
+- After roadmap: catch-up / restart programme (needs provider + addon). M-L.
+- After roadmap: sleep timer. S. Parental PIN on groups. M.
+- After roadmap: full sports hub (tables, highlights, channel matching). L.
+- After roadmap: recordings to USB/NAS. L.
+- After roadmap: merge upstream Nuvio 1.2.0-beta.3 (Noble is on 1.1.0-beta.6). L.
+- After roadmap: YouTube (OneTube), Music, Plex/Jellyfin/Emby. L each.
+- Not for us: VPN, Stalker portals, translations, TalkBack, Restore from Phone.
+- Free tip (no build): `adb shell cmd package compile -m speed -f com.noble.nuviotv` precompiles Noble on a device; re-run after each update.
+
 ## Batch 2
 - "Top 20 Today" movie and show rows with big rank numbers, built in. M.
 - Simple mode for Mum: bigger tiles, thick coloured focus border, no text, no side menu. M–L.
