@@ -61,6 +61,13 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.13 test (30 Nov 03:05) - code done, not built
+- Hero: works, but the slide never changed while sitting on it (with a trailer it waits for the trailer to end, up to 3 min). Change: Right on More Info shows the next title and stays on More Info; Left goes back to Watch Now, then the menu. S.
+- A watched IPTV football match showed in Continue Watching as a movie. Cause: match ids start "xtc:", which the app didn't know was live. Fix: "xtc:" counts as live (kept out of Continue Watching, opens as live). S, must-have.
+- Menu still feels less responsive. Likely cause: a screen opens 350 ms after resting on an item, and that work slows the next press. Change: wait 600 ms, so moving through the menu doesn't load screens. S. Re-test; if still slow, look at the blur and screen start cost.
+- Mum's profile icon: Up did nothing. Change: the icon is always focusable on her Home and is asked for focus straight away; Left from a row's first card also reaches it. S, must-have.
+- Update bar: Nabil will test when one shows.
+
 ## Build 1 of the Live plan: fixes from noble.12 test (go given 30 Nov 02:20)
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
 - Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).

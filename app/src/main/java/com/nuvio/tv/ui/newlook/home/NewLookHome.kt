@@ -944,8 +944,8 @@ internal fun NewLookHomeContent(
                 if (chrome?.topBarFocused == true || cwOptions != null) return@onPreviewKeyEvent false
                 if (heroHasFocus) {
                     when (event.key) {
-                        // Noble fork: the arrows never flip the carousel (it trapped focus between the two buttons).
-                        // Left from Watch Now goes out to the menu; Right stops at More Info. Slides move on by themselves.
+                        // Noble fork: Left never flips the carousel (it trapped focus between the two buttons): Left from
+                        // Watch Now goes out to the menu.
                         Key.DirectionLeft -> {
                             if (heroButton == 1) {
                                 tryFocus(watchFocus)
@@ -954,8 +954,10 @@ internal fun NewLookHomeContent(
                                 menuOnTop
                             }
                         }
+                        // Right on More Info shows the next title and stays on More Info (it used to jump back to Watch
+                        // Now, which made the loop); Left walks back to Watch Now, then the menu.
                         Key.DirectionRight -> {
-                            if (heroButton == 0) tryFocus(moreFocus)
+                            if (heroButton == 0) tryFocus(moreFocus) else nextSlide(1)
                             true
                         }
                         Key.DirectionDown -> {
@@ -1010,6 +1012,11 @@ internal fun NewLookHomeContent(
                         Key.DirectionLeft -> when {
                             row != null && col > 0 -> {
                                 if (!tryFocus(leftRequester(row.key))) focusRow(index, col - 1)
+                                true
+                            }
+                            // Noble fork: Mum mode has no menu; Left from a row's first card goes to her profile icon.
+                            simpleMode -> {
+                                chrome?.focusTopBar()
                                 true
                             }
                             else -> menuOnTop

@@ -234,6 +234,9 @@ internal fun NewLookScaffold(
         if (simpleMode) {
             if (onHome) {
                 focusState.avatarArmed = true
+                // Straight away, and again once the icon has laid out (noble.13 waited two frames only, and Up did
+                // nothing on the TV).
+                runCatching { avatarFocus.requestFocus() }
                 focusAfterLayout(avatarFocus)
             }
             return
@@ -568,7 +571,8 @@ internal fun NewLookScaffold(
                 colorHex = activeProfileColorHex,
                 avatarImageUrl = activeProfileAvatarImageUrl,
                 focusRequester = avatarFocus,
-                canFocus = (focusState.any && showMenu && onHome) || (simpleAvatar && focusState.avatarArmed),
+                // Mum mode: always focusable on her Home (Up or Left from her first card reaches it).
+                canFocus = (focusState.any && showMenu && onHome) || simpleAvatar,
                 onFocusChanged = {
                     focusState.avatar = it
                     if (!it) focusState.avatarArmed = false
@@ -956,6 +960,8 @@ internal fun ProfileBubble(
 }
 
 /** Noble fork: how long focus rests on a menu section before it opens. */
-private const val MENU_FOLLOW_FOCUS_DELAY_MS = 350L
+// Noble fork: 600 ms (was 350). Opening a screen while moving down the menu made each press feel slow; now a screen
+// opens only once you rest on its item.
+private const val MENU_FOLLOW_FOCUS_DELAY_MS = 600L
 /** Noble fork: how long after a section opens the menu keeps focus while the screen loads. */
 private const val MENU_HOLD_FOCUS_MS = 1_500L

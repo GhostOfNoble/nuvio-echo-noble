@@ -7,12 +7,12 @@ import com.nuvio.tv.domain.model.Addon
  *
  * Live = anything served by Nabil's IPTV addons (manifest ids starting "com.nabil.iptv", which covers the
  * "com.nabil.iptv.mum" profile too), recognised by the id prefixes those addons declare, plus the fixed
- * "xtl:" prefix and Stremio's "tv"/"channel" types (when the id is not a film or show id). No addon URL or token is stored in code: the prefixes
+ * "xtl:" and "xtc:" (a channel's streams, used for football matches) prefixes and Stremio's "tv"/"channel" types (when the id is not a film or show id). No addon URL or token is stored in code: the prefixes
  * and base URLs are read at runtime from the installed addons.
  */
 object LiveContent {
     private const val LIVE_ADDON_ID_PREFIX = "com.nabil.iptv"
-    private val FIXED_PREFIXES = setOf("xtl:")
+    private val FIXED_PREFIXES = setOf("xtl:", "xtc:")
 
     /** Prefixes shared with films and shows; never treated as live even if an IPTV addon lists them. */
     private val COMMON_PREFIXES = listOf("tt", "tmdb", "imdb", "tvdb", "kitsu", "mal", "anilist", "trakt", "anidb", "simkl")

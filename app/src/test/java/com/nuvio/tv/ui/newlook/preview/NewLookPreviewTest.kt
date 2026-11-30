@@ -141,8 +141,8 @@ class NewLookPreviewTest {
         assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.bottom < 896 && it.left < 300 })
         key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-more-info")
         val moreInfo = focusedBounds()
-        // Noble fork: Right on More Info no longer flips the carousel; focus stays put.
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-right-stays-on-more-info")
+        // Noble fork: Right on More Info shows the next title and focus stays on More Info (no bounce to Watch Now).
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-next-title-stays-on-more-info")
         assertEquals("Right on More Info keeps focus there", moreInfo, focusedBounds())
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200); shot("04-continue-watching")
         key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("05-continue-watching-next-card")
@@ -231,6 +231,10 @@ class NewLookPreviewTest {
             assertInSafeArea("back up to row $row")
         }
         shot("m08-mum-home-back-at-top")
+        // Noble fork: Up from her first row asks the scaffold for the profile icon (this test's stand-in focuses the
+        // menu's Home item instead).
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 800)
+        assertTrue("Up from Mum's first row leaves the rows ${focusedBounds()}", focusedBounds().right < 200)
     }
 
     @Test
