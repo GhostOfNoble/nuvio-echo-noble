@@ -65,6 +65,10 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 - Live TV looks fine; Nabil has some look tweaks to send.
 - 4K channels (Sky Sports Premier League 4K, Main Event 4K, TNT Sports Ultimate) keep buffering and restarting full screen, but play fine in the Live preview. Sky Sports F1 is fine. Difference: the preview reads the feed with a plain player; full screen goes through the buffer engine (parallel range requests and disk cache if turned on) and the live cushion (plays at 0.97 speed). Code done, not built: live TV skips parallel connections and the disk cache. Asked Nabil to try with Settings > Noble > Live TV cushion off to rule the cushion in or out.
 - Home banner showed a Premier League match (Brighton) labelled "Movie". To check.
+- (09:02) Live screen doesn't match the signed-off mock-up: it shows a list, not the guide grid with times across and the yellow "now" line, and it feels cramped and tight on the TV. Fix: bring the grid forward and size the screen like the mock-up; sign-off from app-rendered screenshots.
+- (09:02) Opening Live: the preview plays the last channel (Everton v Liverpool, ch 2 in "Today"), but the selected group was a different one and Right went to Favourites. Fix: open on the group the last channel came from, with that channel already highlighted, so OK watches it and Left/Back steps out.
+- (09:02) Live football now shows in the Home banner, so the separate live sports/football rows on Home aren't needed.
+- (09:02) Too many groups: one per league (Serie A, Bundesliga, Ligue 1, La Liga, ...). Group them (e.g. "Top 5 leagues" with the Premier League). He wants categories that open into groups, like his mum's UK setup (UK Entertainment, UK Sports, ...), with room for more channel categories later.
 
 ## Live part 1 (go given 30 Nov 03:20, with the noble.13 fixes)
 - Menu: Home, Search, Live, Calendar, Library, Settings. Genres left the menu; Search shows "Browse by genre" tiles under Recent, and a tile opens the full Genres screen at that genre (film/show/anime and sub-genres kept). Back from Genres returns to Search.
