@@ -64,6 +64,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 ## From noble.16 test (30 Nov 19:57)
 - Nabil: everything works well enough to move on, except bins: titles still show in Turkish after opening the bin (the refresh didn't take). For the later cosmetic/bug-fix round. Suspects: the meta lookup goes to the addon the title was saved from (possibly a Turkish source) or to a cached copy; check which addon answers.
 - Decision: move on to the next phase now; a cosmetic/bug-fix round comes later (Turkish bins, Library "My List", themes in Settings, TNT 4K if still buffering).
+- (20:01) Nabil OK'd the Library "My List" direction from the review doc (https://claude.ai/artifact/2BY4M1ADmJ3TpENQawabQQ): Genres-style layout; All saved, Films, Shows, Your lists (bins renamed), Trakt lists, + New list, Cloud files last; hold-OK menu. Build in the cosmetic round, with app-drawn screenshots first. Not a "make the change".
 
 ## From noble.15 test (30 Nov 11:21)
 - Tested and fine: Live opens on the last channel in its group; more spacing and smaller text ("a lot cleaner"); the preview no longer makes the TV flicker or change picture mode.
