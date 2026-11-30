@@ -341,14 +341,11 @@ private fun FolderRows(
                             .height(FolderHeroHeight)
                             // Focus leaving the pills: the hero turns again.
                             .onFocusChanged { if (!it.hasFocus) heroButton = null }
-                            // Left from Watch Now and Right from More Info turn the carousel, as on Home.
+                            // Right from More Info turns the carousel, as on Home. Noble fork: Left from Watch Now no
+                            // longer turns it back (that trapped focus on the hero, as it did on Home).
                             .onPreviewKeyEvent { event ->
                                 if (event.type != KeyEventType.KeyDown || slides.size < 2) return@onPreviewKeyEvent false
                                 when {
-                                    event.key == Key.DirectionLeft && heroButton == 0 -> {
-                                        slide = (slide - 1 + slides.size) % slides.size
-                                        true
-                                    }
                                     event.key == Key.DirectionRight && heroButton == 1 -> {
                                         slide = (slide + 1) % slides.size
                                         true
@@ -368,6 +365,27 @@ private fun FolderRows(
                         val start = if (focusState.rowKey == rowKey) focusState.itemIndex else focusState.rowStarts[rowKey] ?: 0
                         LazyListState(firstVisibleItemIndex = start)
                     }
+                    // Noble fork: Up/Down go to the card at the start of the next row (where the row keeps its focused
+                    // card). Left to the focus search, the wide opened card made Down land on the second card.
+                    Box(modifier = Modifier.onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val step = when (event.key) {
+                            Key.DirectionDown -> 1
+                            Key.DirectionUp -> -1
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        val targetIndex = rowIndex + step
+                        if (targetIndex < 0) {
+                            return@onPreviewKeyEvent slides.isNotEmpty() &&
+                                runCatching { watchFocus.requestFocus() }.getOrDefault(false)
+                        }
+                        val target = rows.getOrNull(targetIndex) ?: return@onPreviewKeyEvent false
+                        val targetKey = target.catalogRow?.key() ?: "row_${targetIndex}_${target.label}"
+                        val start = rowStates[targetKey]?.firstVisibleItemIndex ?: 0
+                        val requester = itemRequesters["$targetKey#$start"] ?: itemRequesters["$targetKey#0"]
+                            ?: return@onPreviewKeyEvent false
+                        runCatching { requester.requestFocus() }.getOrDefault(false)
+                    }) {
                     FolderRow(
                         title = rowTitle(tab, uiState.catalogTypeSuffixEnabled, context),
                         tab = tab,
@@ -398,6 +416,7 @@ private fun FolderRows(
                         onClick = { item -> onOpen(item, catalogRow?.addonBaseUrl.orEmpty()) },
                         onLongClick = { item -> viewModel.posterOptions.show(item, catalogRow?.addonBaseUrl.orEmpty()) }
                     )
+                    }
                 }
             }
         }

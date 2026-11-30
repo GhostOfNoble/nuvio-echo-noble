@@ -67,6 +67,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 - Menu still feels less responsive. Likely cause: a screen opens 350 ms after resting on an item, and that work slows the next press. Change: wait 600 ms, so moving through the menu doesn't load screens. S. Re-test; if still slow, look at the blur and screen start cost.
 - Mum's profile icon: Up did nothing. Change: the icon is always focusable on her Home and is asked for focus straight away; Left from a row's first card also reaches it. S, must-have.
 - Update bar: Nabil will test when one shows.
+- Collections (e.g. Disney): moving Down landed on the second card of each row instead of the first. Cause: the focused card opens wide, so the TV's own focus search picked the second card. Fix: Up/Down now go straight to the first card in view of the next row (30 Nov 03:09 report). Code done, not built.
 
 ## Build 1 of the Live plan: fixes from noble.12 test (go given 30 Nov 02:20)
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
