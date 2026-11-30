@@ -160,7 +160,8 @@ fun KeyboardSearchScreen(
     var lastKeywordIndex by rememberSaveable { mutableIntStateOf(-1) }
     val keywordRequesters = remember { List(MAX_LIST_ROWS) { FocusRequester() } }
     // Noble fork: the keyboard is a pop-up, opened from the search box; until then the left side is a list like Genres.
-    var keyboardOpen by rememberSaveable { mutableStateOf(false) }
+    // Never open on arrival (even coming back from a title): only OK on the search box opens it.
+    var keyboardOpen by remember { mutableStateOf(false) }
     val searchBoxFocus = remember { FocusRequester() }
     val keyRequesters = remember { List(keyboardRows.sumOf { it.size }) { FocusRequester() } }
     val gridFocus = remember { FocusRequester() }
