@@ -66,6 +66,8 @@ import coil3.compose.AsyncImage
 import com.nuvio.tv.LocalContentFocusRequester
 import com.nuvio.tv.R
 import com.nuvio.tv.core.live.LiveChannel
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsNone
 import com.nuvio.tv.core.live.LiveGuide
 import com.nuvio.tv.core.live.Programme
 import kotlinx.coroutines.delay
