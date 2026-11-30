@@ -24,6 +24,16 @@ internal fun PlayerRuntimeController.startLiveCushion() {
             delay(1_000)
             val player = _exoPlayer ?: continue
             if (_uiState.value.playbackSpeed != 1f || !player.isPlaying) continue
+            // Noble fork (noble.15 test): 4K channels buffered and reset full screen but played fine in the Live
+            // preview, which never changes speed. Slowing a 4K picture and its audio is heavy work for the TV box,
+            // so 4K plays at normal speed, as in the preview.
+            if ((player.videoFormat?.height ?: 0) >= 2000) {
+                if (building) {
+                    building = false
+                    player.setPlaybackSpeed(1f)
+                }
+                continue
+            }
             val ahead = player.bufferedPosition - player.currentPosition
             val shouldBuild = when {
                 ahead < LIVE_CUSHION_LOW_MS -> true
