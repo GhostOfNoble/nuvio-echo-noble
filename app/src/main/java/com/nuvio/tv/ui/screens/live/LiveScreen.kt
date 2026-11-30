@@ -69,6 +69,7 @@ import com.nuvio.tv.core.live.LiveChannel
 import com.nuvio.tv.core.live.LiveGuide
 import com.nuvio.tv.core.live.Programme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
 private val PageColor = Color(0xFF0A0B10)
@@ -92,7 +93,11 @@ fun LiveScreen(
     onWatch: (LiveChannel) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
-    val guideVersion by LiveGuide.updates.collectAsState()
+    // Noble fork: guides arrive one channel at a time; redraw the grid at most every 300 ms, not for each one (each
+    // redraw of the whole grid made the preview stutter while a group loaded).
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    val guideUpdates = remember { LiveGuide.updates.debounce(300) }
+    val guideVersion by guideUpdates.collectAsState(initial = LiveGuide.updates.value)
     var nowSec by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(Unit) {
         while (true) {

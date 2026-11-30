@@ -149,7 +149,8 @@ class LiveViewModel @Inject constructor(
                 channelsJob = viewModelScope.launch {
                     // Categories go past quickly while moving down the list: only load the one focus rests on.
                     if (cached == null) delay(GROUP_SETTLE_MS)
-                    val loaded = kotlinx.coroutines.coroutineScope {
+                    // Off the main thread, so the preview keeps playing smoothly while a group loads.
+                    val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                         group.sections.map { section ->
                             async {
                                 val lists = section.sources.map { (addon, catalog) -> async { fetchRow(addon, catalog) } }
@@ -170,10 +171,12 @@ class LiveViewModel @Inject constructor(
     private fun setSections(sections: List<Pair<String, List<LiveChannel>>>, loading: Boolean) {
         val headings = ArrayList<Pair<Int, String>>()
         val channels = ArrayList<LiveChannel>()
+        // Noble fork: a set, not a scan of the list for each channel (big rows made changing group stutter).
+        val seen = HashSet<String>()
         sections.forEach { (name, list) ->
             // A category of one part needs no heading.
             if (sections.size > 1) headings += channels.size to name
-            list.forEach { c -> if (channels.none { it.id == c.id }) channels += c }
+            list.forEach { c -> if (seen.add(c.id)) channels += c }
         }
         _uiState.update { it.copy(channels = channels, headings = headings, channelsLoading = loading) }
         if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
@@ -310,7 +313,10 @@ class LiveViewModel @Inject constructor(
     private fun loadGuide(channels: List<LiveChannel>) {
         guideJob?.cancel()
         guideJob = viewModelScope.launch {
-            channels.forEach { runCatching { LiveGuide.load(it) } }
+            // In parallel; the screen redraws once they've settled rather than once per channel.
+            kotlinx.coroutines.coroutineScope {
+                channels.forEach { channel -> launch { runCatching { LiveGuide.load(channel) } } }
+            }
         }
     }
 
