@@ -619,7 +619,7 @@ internal suspend fun HomeViewModel.updateCatalogRowsPipeline() {
                 // Noble fork: live TV (the IPTV addons) never appears in the hero.
                 if (com.nuvio.tv.core.live.LiveContent.isLiveAddonId(row.addonId)) return@forEachIndexed
                 val byId = row.items
-                    .filter { !com.nuvio.tv.core.live.LiveContent.isLive(it.id, it.rawType) }
+                    .filter { !com.nuvio.tv.core.live.LiveContent.isLive(it.id, it.rawType, it.sourceAddonBaseUrl ?: row.addonBaseUrl) }
                     .filter(filter).associateBy { it.id }
                 val ordered = existing.mapNotNull { byId[it] }
                 val new = stableHeroCandidates(

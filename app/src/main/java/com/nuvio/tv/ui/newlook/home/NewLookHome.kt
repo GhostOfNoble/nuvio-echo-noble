@@ -494,7 +494,11 @@ internal fun NewLookHomeContent(
                 rows.filter { it.kind == RowKind.POSTER && !it.isPlaceholder }
                     .flatMap { row -> row.items.take(FEATURED_FROM_ROW).mapNotNull { it.metaPreview } }
         }
-        base.filter { !it.backdropUrl.isNullOrBlank() }.distinctBy { it.id }
+        // Noble fork: the hero shows films and episodes only, never live TV or live matches (the IPTV rows on Home
+        // fed live matches into this pool).
+        base.filter { !it.backdropUrl.isNullOrBlank() }
+            .filter { !com.nuvio.tv.core.live.LiveContent.isLive(it.id, it.apiType, it.sourceAddonBaseUrl) }
+            .distinctBy { it.id }
     }
     val featured = remember(featuredSource, featuredRound) {
         val byId = featuredSource.associateBy { it.id }
