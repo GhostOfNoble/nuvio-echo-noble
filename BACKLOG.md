@@ -61,6 +61,14 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.15 test (30 Nov 11:21)
+- Tested and fine: Live opens on the last channel in its group; more spacing and smaller text ("a lot cleaner"); the preview no longer makes the TV flicker or change picture mode.
+- 4K buffering: TNT Sports Ultimate still buffers and resets full screen (fine in the preview). Sky Sports PL 4K buffered a little, then settled. Next fix: find what full screen does differently from the preview for live (player setup, buffer sizes, cushion speed, quality fallback) and make full-screen live play like the preview.
+- Next fix: changing group on the Live screen makes the preview freeze or lag while the channel list and guide load. Keep that loading off the main thread so the preview keeps playing smoothly.
+- Next fix (rule): the Home hero and Continue Watching never show live content. That means no live TV, no live matches and nothing from earlier live watching, only films and episodes. (noble.15 labelled a live match "Live" in the hero; that match shouldn't be there at all.)
+- Genres screen (from a Search genre tile): he likes it ("crisp, clean, spacious, colourful").
+- Search landing page (focus now): it doesn't match the Genres design, and the on-screen keyboard (letters and numbers) takes up a large part of the page. Ideas from Nabil: make the keyboard a pop-up or floating panel that opens when you select the search box; use the freed space; maybe land straight on a Genres-style view that defaults to Trending. Design to be researched (how other TV apps do search) and shown as app-rendered screenshots before any build.
+
 ## From noble.14 test (30 Nov 08:54)
 - Live TV looks fine; Nabil has some look tweaks to send.
 - 4K channels (Sky Sports Premier League 4K, Main Event 4K, TNT Sports Ultimate) keep buffering and restarting full screen, but play fine in the Live preview. Sky Sports F1 is fine. Difference: the preview reads the feed with a plain player; full screen goes through the buffer engine (parallel range requests and disk cache if turned on) and the live cushion (plays at 0.97 speed). Code done, not built: live TV skips parallel connections and the disk cache. Asked Nabil to try with Settings > Noble > Live TV cushion off to rule the cushion in or out.
