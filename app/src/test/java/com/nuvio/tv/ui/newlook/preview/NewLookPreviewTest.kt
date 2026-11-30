@@ -436,25 +436,45 @@ class NewLookPreviewTest {
         val addon = com.nuvio.tv.domain.model.Addon(
             id = "com.nabil.iptv", name = "My IPTV", version = "1.10.2", description = null, logo = null,
             baseUrl = base,
-            catalogs = listOf(catalog("uk", "UK"), catalog("sports", "Sports"), catalog("myteam", "My Team"),
-                catalog("arabic", "Arabic"), catalog("turkish", "Turkish"), catalog("kids", "Kids")),
+            catalogs = listOf(
+                catalog("fb_my", "Manchester United"), catalog("fb_today", "Today"),
+                catalog("fb_pl", "Premier League"), catalog("fb_ll", "La Liga"), catalog("fb_ucl", "Champions League"),
+                catalog("fb_sa", "Serie A"), catalog("fb_bl", "Bundesliga"), catalog("fb_l1", "Ligue 1"),
+                catalog("ch_4k", "4K Sports"), catalog("ch_sky", "Sky & Premier Sports"), catalog("ch_tnt", "TNT Sports"),
+                catalog("mu_uk_gen", "UK General"), catalog("mu_uk_ent", "UK Entertainment"), catalog("mu_uk_spt", "UK Sports"),
+                catalog("mu_ar_mbc", "MBC"), catalog("mu_ma", "Morocco")
+            ),
             types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
         )
         com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
         val names = mapOf(
-            "uk" to listOf("BBC One", "ITV1", "Sky Sports Main Event", "Channel 4", "BBC News", "Sky News", "Dave", "E4"),
-            "sports" to listOf("Sky Sports Premier League", "TNT Sports 1", "beIN Sports 1", "Eurosport 1"),
-            "arabic" to listOf("MBC 1", "MBC Drama", "Al Jazeera", "Rotana Cinema", "Kurdistan 24"),
-            "turkish" to listOf("TRT 1", "ATV", "Show TV"),
-            "kids" to listOf("Spacetoon", "Baraem", "Cartoon Network"),
-            "myteam" to emptyList()
+            "fb_my" to listOf("Man Utd v Arsenal · 16:30"),
+            "fb_today" to listOf("LIVE · Everton v Liverpool", "Brighton v Fulham · 14:05", "Real Madrid v Sevilla · 20:00"),
+            "fb_pl" to listOf("Everton v Liverpool", "Brighton v Fulham", "Chelsea v Spurs"),
+            "fb_ll" to listOf("Real Madrid v Sevilla", "Barcelona v Girona"),
+            "fb_sa" to listOf("Inter v Napoli"),
+            "fb_bl" to listOf("Bayern v Dortmund"),
+            "fb_l1" to listOf("PSG v Lyon"),
+            "fb_ucl" to listOf("Man City v Inter"),
+            "ch_4k" to listOf("Sky Sports Premier League 4K", "Sky Sports Main Event 4K", "TNT Sports Ultimate"),
+            "ch_sky" to listOf("Sky Sports Main Event", "Sky Sports Premier League", "Sky Sports F1", "Premier Sports 1"),
+            "ch_tnt" to listOf("TNT Sports 1", "TNT Sports 2"),
+            "mu_uk_gen" to listOf("BBC One", "ITV1", "Channel 4", "Channel 5"),
+            "mu_uk_ent" to listOf("Dave", "E4", "Sky Max"),
+            "mu_uk_spt" to listOf("Sky Sports News"),
+            "mu_ar_mbc" to listOf("MBC 1", "MBC Drama", "MBC 4"),
+            "mu_ma" to listOf("Al Aoula", "2M Maroc")
         )
-        fun channelId(group: String, i: Int) = "xtl:$group:${1000 + i}"
+        // Matches in Today and the league rows are the same events (same ids), as the addon serves them.
+        fun channelId(group: String, i: Int): String {
+            val name = names[group]?.getOrNull(i).orEmpty().substringAfter("LIVE · ").substringBefore(" · ")
+            return if (group.startsWith("fb_")) "xtl:fb:${name.hashCode()}" else "xtl:$group:${1000 + i}"
+        }
         val now = System.currentTimeMillis() / 1000
         val shows = listOf("Monday Night Football", "Gladiators", "BBC News at Ten", "I'm a Celebrity", "Arabs Got Talent", "Kurulus Osman")
         names.forEach { (group, list) ->
             list.forEachIndexed { i, _ ->
-                if (group == "arabic" && i == 4) return@forEachIndexed // Kurdistan 24 has no guide
+                if (group.startsWith("fb_") || (group == "mu_ma" && i == 1)) return@forEachIndexed // matches and 2M: no guide
                 val start = now - 1800 - i * 300L
                 com.nuvio.tv.core.live.LiveGuide.seedForPreview(
                     channelId(group, i),
@@ -491,9 +511,10 @@ class NewLookPreviewTest {
         io.mockk.coEvery { streams.getStreamsFromAddon(any(), any(), any()) } returns
             com.nuvio.tv.core.network.NetworkResult.Error("not in the preview")
         com.nuvio.tv.core.live.LiveChannels.onChannelStarted(
-            com.nuvio.tv.core.live.LiveChannel(channelId("uk", 2), "tv", "Sky Sports Main Event", null, null, base)
+            com.nuvio.tv.core.live.LiveChannel(channelId("fb_today", 0), "tv", "LIVE · Everton v Liverpool", null, null, base)
         )
         context.getSharedPreferences("noble_live_screen", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        com.nuvio.tv.core.live.LiveChannels.setLastGroup("$base|fb_today")
         val viewModel = com.nuvio.tv.ui.screens.live.LiveViewModel(context, addons, catalogs, streams)
 
         val pill = show(menuOnTop = false, hideMenu = false, route = Screen.Live.route) {
@@ -506,17 +527,25 @@ class NewLookPreviewTest {
         settle(300)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
         shot("60-live-opens-on-last-channel")
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
-        shot("61-live-next-channel")
+        repeat(3) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500) }
+        settle(800)
+        shot("61-live-football-top-5")
         key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
-        shot("62-live-left-to-groups")
-        repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600) }
-        settle(1200)
-        shot("63-live-arabic-group")
+        shot("62-live-left-to-categories")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        settle(1500)
+        shot("63-live-sports-channels")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        settle(1500)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
+        shot("64-live-uk-category")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 600)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        settle(1500)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
         repeat(4) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400) }
         settle(1200)
-        shot("64-live-channel-with-no-guide")
+        shot("64b-live-channel-with-no-guide")
         key(KeyEvent.KEYCODE_BACK, settleMs = 900)
         shot("65-live-back-to-groups")
     }

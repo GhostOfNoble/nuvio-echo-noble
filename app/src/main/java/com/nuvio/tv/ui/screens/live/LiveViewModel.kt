@@ -20,6 +20,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,15 +29,20 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Noble fork: one entry in the Live screen's group list. */
+/** Noble fork: one titled part of a category (a heading in the guide), filled from one or more addon rows. */
+data class LiveSection(val name: String, val sources: List<Pair<Addon, CatalogDescriptor>>)
+
+/** Noble fork: one entry in the Live screen's category list (left). */
 data class LiveGroup(
     val key: String,
     val name: String,
     val kind: Kind,
-    val addon: Addon? = null,
-    val catalog: CatalogDescriptor? = null
+    val sections: List<LiveSection> = emptyList()
 ) {
     enum class Kind { FAVOURITES, RECENT, CATALOG }
+
+    /** The addon rows (base URL | catalog id) this category shows. */
+    val sourceKeys: Set<String> get() = sections.flatMap { s -> s.sources.map { (a, c) -> "${a.baseUrl}|${c.id}" } }.toSet()
 }
 
 /** What the preview window is doing. */
@@ -52,6 +58,8 @@ data class LiveUiState(
     val groups: List<LiveGroup> = emptyList(),
     val selectedGroup: Int = 0,
     val channels: List<LiveChannel> = emptyList(),
+    /** Headings in the guide: the index in [channels] each one comes before, and its name. */
+    val headings: List<Pair<Int, String>> = emptyList(),
     val channelsLoading: Boolean = false,
     /** The channel in focus (its now/next shows at the top). */
     val focused: LiveChannel? = null,
@@ -75,7 +83,7 @@ class LiveViewModel @Inject constructor(
     val uiState: StateFlow<LiveUiState> = _uiState.asStateFlow()
 
     private val prefs = context.getSharedPreferences("noble_live_screen", Context.MODE_PRIVATE)
-    private val channelCache = HashMap<String, List<LiveChannel>>()
+    private val channelCache = HashMap<String, List<Pair<String, List<LiveChannel>>>>()
     private var channelsJob: Job? = null
     private var previewJob: Job? = null
     private var guideJob: Job? = null
@@ -92,19 +100,12 @@ class LiveViewModel @Inject constructor(
     private suspend fun loadGroups() {
         val addons = runCatching { addonRepository.getInstalledAddons().first() }.getOrDefault(emptyList())
         val live = addons.filter { it.isActive && LiveContent.isLiveAddonId(it.id) }
-        val catalogGroups = live.flatMap { addon ->
+        val rows = live.flatMap { addon ->
             addon.catalogs
                 .filter { it.apiType == "tv" && it.extraRequired.none { name -> name != "skip" } }
-                .map { catalog ->
-                    LiveGroup(
-                        key = "${addon.baseUrl}|${catalog.id}",
-                        name = catalog.name,
-                        kind = LiveGroup.Kind.CATALOG,
-                        addon = addon,
-                        catalog = catalog
-                    )
-                }
+                .map { addon to it }
         }
+        val catalogGroups = LiveCategories.build(rows)
         val groups = buildList {
             add(LiveGroup("favourites", context.getString(com.nuvio.tv.R.string.noble_live_group_favourites), LiveGroup.Kind.FAVOURITES))
             add(LiveGroup("recent", context.getString(com.nuvio.tv.R.string.noble_live_group_recent), LiveGroup.Kind.RECENT))
@@ -113,7 +114,8 @@ class LiveViewModel @Inject constructor(
         // Opens on the group the last channel was watched from, so that channel is right there in the list.
         val lastGroup = LiveChannels.lastGroup()
         val saved = prefs.getString(groupPrefKey(), null)
-        val start = groups.indexOfFirst { it.key == lastGroup }.takeIf { it >= 0 }
+        val start = groups.indexOfFirst { it.key == lastGroup || (lastGroup != null && lastGroup in it.sourceKeys) }
+            .takeIf { it >= 0 }
             ?: groups.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
             ?: groups.indexOfFirst { it.kind == LiveGroup.Kind.CATALOG }.takeIf { it >= 0 }
             ?: 0
@@ -143,22 +145,42 @@ class LiveViewModel @Inject constructor(
             LiveGroup.Kind.RECENT -> setChannels(recentChannels(), loading = false)
             LiveGroup.Kind.CATALOG -> {
                 val cached = channelCache[group.key]
-                setChannels(cached.orEmpty(), loading = cached == null)
+                setSections(cached.orEmpty(), loading = cached == null)
                 channelsJob = viewModelScope.launch {
-                    // Groups go past quickly while moving down the list: only load the one focus rests on.
+                    // Categories go past quickly while moving down the list: only load the one focus rests on.
                     if (cached == null) delay(GROUP_SETTLE_MS)
-                    val loaded = fetchGroup(group)
-                    if (loaded != null) channelCache[group.key] = loaded
+                    val loaded = kotlinx.coroutines.coroutineScope {
+                        group.sections.map { section ->
+                            async {
+                                val lists = section.sources.map { (addon, catalog) -> async { fetchRow(addon, catalog) } }
+                                    .map { it.await() }
+                                section.name to lists.filterNotNull().flatten().distinctBy { it.id }
+                            }
+                        }.map { it.await() }
+                    }.filter { it.second.isNotEmpty() }
+                    channelCache[group.key] = loaded
                     if (_uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key == group.key) {
-                        setChannels(loaded ?: cached.orEmpty(), loading = false)
+                        setSections(loaded, loading = false)
                     }
                 }
             }
         }
     }
 
+    private fun setSections(sections: List<Pair<String, List<LiveChannel>>>, loading: Boolean) {
+        val headings = ArrayList<Pair<Int, String>>()
+        val channels = ArrayList<LiveChannel>()
+        sections.forEach { (name, list) ->
+            // A category of one part needs no heading.
+            if (sections.size > 1) headings += channels.size to name
+            list.forEach { c -> if (channels.none { it.id == c.id }) channels += c }
+        }
+        _uiState.update { it.copy(channels = channels, headings = headings, channelsLoading = loading) }
+        if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
+    }
+
     private fun setChannels(channels: List<LiveChannel>, loading: Boolean) {
-        _uiState.update { it.copy(channels = channels, channelsLoading = loading) }
+        _uiState.update { it.copy(channels = channels, headings = emptyList(), channelsLoading = loading) }
         if (channels.isNotEmpty()) loadGuide(channels.take(GUIDE_PRELOAD))
     }
 
@@ -166,10 +188,8 @@ class LiveViewModel @Inject constructor(
         (listOfNotNull(LiveChannels.lastChannel(), LiveChannels.previousChannel()) + LiveChannels.mostWatched(20))
             .distinctBy { it.id }
 
-    /** All of a group's channels (a few pages at most); null if the first page failed. */
-    private suspend fun fetchGroup(group: LiveGroup): List<LiveChannel>? {
-        val addon = group.addon ?: return null
-        val catalog = group.catalog ?: return null
+    /** All of one addon row's channels (a few pages at most); null if the first page failed. */
+    private suspend fun fetchRow(addon: Addon, catalog: CatalogDescriptor): List<LiveChannel>? {
         val supportsSkip = catalog.supportsExtra("skip")
         val all = ArrayList<LiveChannel>()
         var skip = 0

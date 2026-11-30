@@ -34,7 +34,7 @@
     <string name="noble_reminder_starting">Starting now: %1$s on %2$s</string>
     <string name="noble_browse_by_genre">Browse by genre</string>
     <string name="noble_nav_live">Live</string>
-    <string name="noble_live_groups">GROUPS</string>
+    <string name="noble_live_groups">CATEGORIES</string>
     <string name="noble_live_group_favourites">Favourites</string>
     <string name="noble_live_group_recent">Recent</string>
     <string name="noble_live_now">Now</string>
@@ -54,4 +54,5 @@
     <string name="noble_reminder_switch_now">Switch now</string>
     <string name="noble_reminder_stay">Stay here</string>
     <string name="noble_reminder_countdown">Switching by itself in %1$d s</string>
+    <string name="noble_type_live">Live</string>
 </resources>

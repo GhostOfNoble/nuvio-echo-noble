@@ -517,8 +517,9 @@ internal fun NewLookHomeContent(
     }
     val movieLabel = stringResource(R.string.home_type_movie)
     val showLabel = stringResource(R.string.home_type_show)
+    val liveLabel = stringResource(R.string.noble_type_live)
     // Derived, so the slides are rebuilt only when the titles or their details change, not on every focus move.
-    val slides by remember(featured, movieLabel, showLabel) {
+    val slides by remember(featured, movieLabel, showLabel, liveLabel) {
         derivedStateOf {
             featured.map { item ->
                 val d = details[item.id]
@@ -529,7 +530,12 @@ internal fun NewLookHomeContent(
                     // Noble fork: TMDB's landscape backdrop (w1280) first; an addon's "background" can be a portrait poster.
                     backdrop = d?.backdrop ?: item.backdropUrl,
                     logo = item.logo ?: d?.logo,
-                    typeLabel = if (isSeries) showLabel else movieLabel,
+                    // Noble fork: a live match or channel says Live, not Movie.
+                    typeLabel = when {
+                        com.nuvio.tv.core.live.LiveContent.isLive(item.id, item.apiType, item.sourceAddonBaseUrl) -> liveLabel
+                        isSeries -> showLabel
+                        else -> movieLabel
+                    },
                     genre = item.genres.firstOrNull() ?: d?.genres?.firstOrNull(),
                     year = yearOf(item.releaseInfo) ?: yearOf(item.released) ?: yearOf(d?.year),
                     rating = item.imdbRating?.let { String.format(java.util.Locale.US, "%.1f", it) },

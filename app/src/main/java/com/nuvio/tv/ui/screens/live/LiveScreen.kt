@@ -129,10 +129,12 @@ fun LiveScreen(
         val wanted = viewModel.uiState.value.focused?.id
         val index = list.indexOfFirst { it.id == wanted }.takeIf { it >= 0 } ?: 0
         val target = channelRequester(list[index].id)
-        focusedNow = index in channelListState.layoutInfo.visibleItemsInfo.map { it.index } && tryFocus(target)
+        // Headings sit in the list too, so a channel's place there is after the headings above it.
+        val lazyIndex = index + viewModel.uiState.value.headings.count { it.first <= index }
+        focusedNow = lazyIndex in channelListState.layoutInfo.visibleItemsInfo.map { it.index } && tryFocus(target)
         if (!focusedNow) {
             scope.launch {
-                channelListState.scrollToItem((index - 2).coerceAtLeast(0))
+                channelListState.scrollToItem((lazyIndex - 2).coerceAtLeast(0))
                 repeat(2) { withFrameNanos { } }
                 tryFocus(target)
             }
@@ -306,7 +308,12 @@ fun LiveScreen(
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 60.dp),
                         modifier = Modifier.fillMaxSize().padding(top = TimeHeaderHeight)
                     ) {
-                        itemsIndexed(state.channels, key = { _, c -> c.id }) { index, channel ->
+                        val headingAt = state.headings.toMap()
+                        state.channels.forEachIndexed { index, channel ->
+                        headingAt[index]?.let { title ->
+                            item(key = "heading:$index:$title") { SectionHeading(title) }
+                        }
+                        item(key = channel.id) {
                             var longPressed by remember { mutableStateOf(false) }
                             ChannelRow(
                                 number = index + 1,
@@ -359,6 +366,7 @@ fun LiveScreen(
                                     }
                             )
                         }
+                        }
                     }
                     // Now line, over the rows.
                     Box(
@@ -379,6 +387,19 @@ fun LiveScreen(
                 }
             }
         }
+    }
+}
+
+/** A part's heading in the guide (Top 5 leagues, UK Entertainment, ...). */
+@Composable
+private fun SectionHeading(title: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp, bottom = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(Yellow))
+        Spacer(Modifier.width(8.dp))
+        Text(title, color = Soft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp)
     }
 }
 
