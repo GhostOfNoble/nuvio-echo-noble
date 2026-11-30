@@ -552,6 +552,8 @@ class NewLookPreviewTest {
         context.getSharedPreferences("noble_live_screen", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         com.nuvio.tv.core.live.LiveChannels.setLastGroup("$base|fb_today")
         val viewModel = com.nuvio.tv.ui.screens.live.LiveViewModel(context, addons, catalogs, streams)
+        // The colour the app last wore (on the TV: Home's artwork); Live's background takes it on.
+        com.nuvio.tv.ui.newlook.AmbientWashState.lastUrl = names("trend", "Weapons").first().backdropUrl
 
         val pill = show(menuOnTop = false, hideMenu = false, route = Screen.Live.route) {
             com.nuvio.tv.ui.screens.live.LiveScreen(viewModel = viewModel, onWatch = {})

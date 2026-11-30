@@ -69,6 +69,7 @@ import com.nuvio.tv.core.live.LiveChannel
 import com.nuvio.tv.core.live.LiveGuide
 import com.nuvio.tv.core.live.Programme
 import kotlinx.coroutines.delay
+import com.nuvio.tv.ui.newlook.underSidebar
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
@@ -218,6 +219,12 @@ fun LiveScreen(
             }
             .focusGroup()
     ) {
+        // Noble fork: the same colour wash as Genres and Home behind the page, instead of plain black. It wears the
+        // artwork the app's colour last came from (channel logos are too plain to colour a page).
+        com.nuvio.tv.ui.newlook.home.AmbientPageWash(
+            url = com.nuvio.tv.ui.newlook.home.rememberLastAmbientUrl(),
+            modifier = Modifier.fillMaxSize().underSidebar()
+        )
         // Header: the section title in Noble's white-bar style, and the clock.
         Row(
             modifier = Modifier.padding(start = 44.dp, top = 20.dp),
