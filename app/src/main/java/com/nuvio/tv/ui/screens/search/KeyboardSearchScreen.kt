@@ -259,11 +259,12 @@ fun KeyboardSearchScreen(
         focusAfterLayout(keyRequesters[lastKeyIndex])
     }
 
-    fun closeKeyboard(focusFirstRow: Boolean = false) {
+    /** [firstRow]: the list row to focus (the first one that isn't a heading), or -1 for the search box. */
+    fun closeKeyboard(firstRow: Int = -1) {
         keyboardOpen = false
-        if (focusFirstRow) {
-            lastKeywordIndex = 0
-            focusAfterLayout(keywordRequesters[0], fallback = searchBoxFocus)
+        if (firstRow >= 0) {
+            lastKeywordIndex = firstRow
+            focusAfterLayout(keywordRequesters[firstRow], fallback = searchBoxFocus)
         } else {
             lastKeywordIndex = -1
             focusAfterLayout(searchBoxFocus)
@@ -491,7 +492,7 @@ fun KeyboardSearchScreen(
                     .offset { IntOffset((leftX.value - 10.dp).roundToPx(), (TopInset + 32.dp + 6.dp).roundToPx()) }
                     .graphicsLayer { alpha = leftAlpha.value }
                     .width(BrowseSubColumnWidth + 20.dp)
-                    .background(NuvioTheme.colors.Background.copy(alpha = 0.92f), RoundedCornerShape(18.dp))
+                    .background(NuvioTheme.colors.Background, RoundedCornerShape(18.dp))
                     .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = true)
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(KeyGap)
@@ -519,7 +520,7 @@ fun KeyboardSearchScreen(
                                 onUp = if (rowIndex == 0) ({ closeKeyboard(); true }) else null,
                                 // Down from the bottom row closes it too, into the keyword suggestions.
                                 onDown = if (rowIndex == keyboardRows.lastIndex) ({
-                                    closeKeyboard(focusFirstRow = leftRows.firstOrNull()?.heading == true && leftRows.size > 1)
+                                    closeKeyboard(firstRow = leftRows.indexOfFirst { !it.heading })
                                     true
                                 }) else null,
                                 onPress = {
