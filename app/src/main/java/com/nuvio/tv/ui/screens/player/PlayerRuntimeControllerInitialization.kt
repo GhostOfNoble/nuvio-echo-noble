@@ -633,6 +633,13 @@ internal fun PlayerRuntimeController.initializePlayer(
                 // Reset each playback so the factory doesn't keep last stream's state.
                 mediaSourceFactory.useParallelConnections = false
             }
+            // Noble fork: live TV is one never-ending feed, read straight through as the preview does. Split range
+            // requests and the disk cache are for films; on a live channel they make the provider restart the feed
+            // (and IPTV accounts usually allow one connection), which showed as 4K channels buffering and restarting.
+            if (isLivePlayback) {
+                mediaSourceFactory.useParallelConnections = false
+                mediaSourceFactory.vodCacheEnabled = false
+            }
 
             // Log the effective state (post-gating), not the raw settings.
             val engineNative = androidx.media3.common.NuvioEngineConfig.get().isNativeAllocationEnabled()
