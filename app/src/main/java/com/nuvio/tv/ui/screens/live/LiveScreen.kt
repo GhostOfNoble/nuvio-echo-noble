@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -95,6 +96,13 @@ fun LiveScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val guideVersion by LiveGuide.updates.collectAsState()
+    var nowSec by remember { mutableStateOf(System.currentTimeMillis() / 1000) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowSec = System.currentTimeMillis() / 1000
+        }
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -106,8 +114,13 @@ fun LiveScreen(
     val channelListState = rememberLazyListState()
     var inChannels by remember { mutableStateOf(false) }
     var inGroups by remember { mutableStateOf(false) }
+    /** Right from the menu before the channels had loaded: go into them as soon as they arrive. */
+    var enterChannelsWhenLoaded by remember { mutableStateOf(false) }
 
     fun tryFocus(requester: FocusRequester): Boolean = runCatching { requester.requestFocus() }.getOrDefault(false)
+
+    /** Focus moved at once (true), or after scrolling to it on the next frames (false). */
+    var focusedNow = false
 
     /** Into the channel list: the channel in focus last (or playing), else the first. */
     fun focusChannels(): Boolean {
@@ -115,24 +128,28 @@ fun LiveScreen(
         if (list.isEmpty()) return false
         val wanted = viewModel.uiState.value.focused?.id
         val index = list.indexOfFirst { it.id == wanted }.takeIf { it >= 0 } ?: 0
-        scope.launch {
-            if (index !in channelListState.layoutInfo.visibleItemsInfo.map { it.index }) {
+        val target = channelRequester(list[index].id)
+        focusedNow = index in channelListState.layoutInfo.visibleItemsInfo.map { it.index } && tryFocus(target)
+        if (!focusedNow) {
+            scope.launch {
                 channelListState.scrollToItem((index - 2).coerceAtLeast(0))
                 repeat(2) { withFrameNanos { } }
+                tryFocus(target)
             }
-            tryFocus(channelRequester(list[index].id))
         }
         return true
     }
 
     fun focusGroups(): Boolean {
         val index = viewModel.uiState.value.selectedGroup
-        scope.launch {
-            if (index !in groupListState.layoutInfo.visibleItemsInfo.map { it.index }) {
+        val target = groupRequester(index)
+        focusedNow = index in groupListState.layoutInfo.visibleItemsInfo.map { it.index } && tryFocus(target)
+        if (!focusedNow) {
+            scope.launch {
                 groupListState.scrollToItem(index)
                 repeat(2) { withFrameNanos { } }
+                tryFocus(target)
             }
-            tryFocus(groupRequester(index))
         }
         return true
     }
@@ -154,6 +171,13 @@ fun LiveScreen(
         }
     }
     DisposableEffect(Unit) { onDispose { viewModel.stopPreview() } }
+    LaunchedEffect(state.channels, enterChannelsWhenLoaded) {
+        if (enterChannelsWhenLoaded && state.channels.isNotEmpty()) {
+            enterChannelsWhenLoaded = false
+            repeat(2) { withFrameNanos { } }
+            focusChannels()
+        }
+    }
 
     // Back steps out one level: channels to groups. From the groups, Back goes on to the menu as on other screens.
     BackHandler(enabled = inChannels) { focusGroups() }
@@ -166,11 +190,18 @@ fun LiveScreen(
             .focusRequester(contentFocusRequester)
             .focusProperties {
                 onEnter = {
-                    val ok = when {
+                    when {
                         inGroups -> focusGroups()
-                        else -> focusChannels() || focusGroups()
+                        focusChannels() -> Unit
+                        else -> {
+                            // Still loading: wait on the group, and move into its channels once they're in.
+                            enterChannelsWhenLoaded = true
+                            focusGroups()
+                        }
                     }
-                    if (!ok) focusGroups()
+                    // Focus goes on once the list has scrolled to it; meanwhile it must not fall on the first group
+                    // (that used to open Favourites instead of the channel that was playing).
+                    if (!focusedNow) cancelFocusChange()
                 }
             }
             .focusGroup()
@@ -261,11 +292,19 @@ fun LiveScreen(
                 if (emptyText != null) {
                     Text(emptyText, color = Muted, fontSize = 15.sp, modifier = Modifier.padding(start = 8.dp, top = 12.dp))
                 } else {
+                    // The guide: channels down the side, two hours across from the last half hour, and a yellow line at
+                    // the time now.
+                    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val windowStart = guideWindowStart(nowSec)
+                    val gridWidth = maxWidth - ChannelLabelWidth - CellGap
+                    val dpPerSec = gridWidth / GuideWindowSec.toFloat()
+                    TimeHeader(windowStart = windowStart, dpPerSec = dpPerSec)
+                    val nowX = ChannelLabelWidth + CellGap + dpPerSec * (nowSec - windowStart).toFloat()
                     LazyColumn(
                         state = channelListState,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 60.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().padding(top = TimeHeaderHeight)
                     ) {
                         itemsIndexed(state.channels, key = { _, c -> c.id }) { index, channel ->
                             var longPressed by remember { mutableStateOf(false) }
@@ -274,6 +313,8 @@ fun LiveScreen(
                                 channel = channel,
                                 playing = (state.preview as? LivePreview.Playing)?.channel?.id == channel.id,
                                 guideVersion = guideVersion,
+                                windowStart = windowStart,
+                                dpPerSec = dpPerSec,
                                 modifier = Modifier
                                     .focusRequester(channelRequester(channel.id))
                                     .onFocusChanged {
@@ -319,8 +360,46 @@ fun LiveScreen(
                             )
                         }
                     }
+                    // Now line, over the rows.
+                    Box(
+                        Modifier
+                            .padding(start = nowX - 1.dp, top = TimeHeaderHeight - 6.dp)
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(Yellow)
+                    )
+                    Box(
+                        Modifier
+                            .padding(start = nowX + 2.dp, top = TimeHeaderHeight)
+                            .width(2.dp)
+                            .fillMaxHeight()
+                            .background(Yellow)
+                    )
+                    }
                 }
             }
+        }
+    }
+}
+
+private val ChannelLabelWidth = 150.dp
+private val CellGap = 8.dp
+private val TimeHeaderHeight = 26.dp
+private const val GuideWindowSec = 2 * 60 * 60L
+
+/** The guide starts at the last half hour. */
+private fun guideWindowStart(nowSec: Long): Long = nowSec - Math.floorMod(nowSec, 30 * 60L)
+
+@Composable
+private fun TimeHeader(windowStart: Long, dpPerSec: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.fillMaxWidth().height(TimeHeaderHeight)) {
+        for (slot in 0 until 4) {
+            Text(
+                clockText(windowStart + slot * 30 * 60L),
+                color = Muted,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(start = ChannelLabelWidth + CellGap + dpPerSec * (slot * 30 * 60f))
+            )
         }
     }
 }
@@ -557,76 +636,119 @@ private fun ChannelRow(
     channel: LiveChannel,
     playing: Boolean,
     guideVersion: Int,
+    windowStart: Long,
+    dpPerSec: androidx.compose.ui.unit.Dp,
     modifier: Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
-    val (now, next) = remember(channel.id, guideVersion) { LiveGuide.nowAndNext(channel.id) }
-    val shape = RoundedCornerShape(10.dp)
-    Row(
+    val windowEnd = windowStart + GuideWindowSec
+    val programmes = remember(channel.id, guideVersion, windowStart) {
+        LiveGuide.upcoming(channel.id).filter { it.end > windowStart && it.start < windowEnd }
+    }
+    val nowSec = System.currentTimeMillis() / 1000
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(46.dp)
             .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
-            .background(if (focused) Highlight else Color.White.copy(alpha = 0.05f))
             .focusable()
-            .padding(horizontal = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            "$number",
-            color = if (focused) OnHighlight else if (playing) Yellow else Muted,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.width(34.dp)
-        )
-        if (!channel.logo.isNullOrBlank() || !channel.poster.isNullOrBlank()) {
-            AsyncImage(
-                model = channel.logo ?: channel.poster,
-                contentDescription = null,
-                modifier = Modifier.size(width = 44.dp, height = 28.dp).clip(RoundedCornerShape(5.dp))
+        // Channel: number and name.
+        Row(
+            modifier = Modifier.width(ChannelLabelWidth).fillMaxHeight().padding(start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "$number",
+                color = if (focused || playing) Yellow else Muted,
+                fontSize = 15.sp,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                liveName(channel.name),
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
-        Text(
-            liveName(channel.name),
-            color = if (focused) OnHighlight else Color.White,
-            fontSize = 15.sp,
-            fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(190.dp)
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            if (now != null) {
-                Text(
-                    now.title,
-                    color = if (focused) OnHighlight else Color.White,
-                    fontSize = 14.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "${clockText(now.start)} to ${clockText(now.end)}" + (next?.let { "  ·  ${clockText(it.start)} ${it.title}" } ?: ""),
-                    color = if (focused) OnHighlightMuted else Muted,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            } else {
-                Text(
-                    stringResource(R.string.noble_live_no_guide_short),
-                    color = if (focused) OnHighlightMuted else Muted,
-                    fontSize = 13.sp
+        val cellStart = ChannelLabelWidth + CellGap
+        if (programmes.isEmpty()) {
+            // No guide: one plain block across; it plays like any other channel.
+            GuideCell(
+                title = liveName(channel.name),
+                subtitle = stringResource(R.string.noble_live_no_guide_short) + if (focused) " · OK" else "",
+                highlighted = focused,
+                live = playing,
+                modifier = Modifier.padding(start = cellStart).fillMaxWidth()
+            )
+        } else {
+            programmes.forEach { p ->
+                val from = maxOf(p.start, windowStart)
+                val to = minOf(p.end, windowEnd)
+                val isNow = p.isOnAt(nowSec)
+                GuideCell(
+                    title = p.title,
+                    subtitle = if (p.start >= windowStart) "${clockText(p.start)} to ${clockText(p.end)}" else "to ${clockText(p.end)}",
+                    highlighted = focused && isNow,
+                    live = isNow && playing,
+                    dim = !isNow,
+                    modifier = Modifier
+                        .padding(start = cellStart + dpPerSec * (from - windowStart).toFloat())
+                        .width((dpPerSec * (to - from).toFloat() - CellGap).coerceAtLeast(4.dp))
                 )
             }
         }
-        if (playing) {
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(6.dp).clip(CircleShape).background(if (focused) Color(0xFFB00020) else LiveRed))
+    }
+}
+
+@Composable
+private fun GuideCell(
+    title: String,
+    subtitle: String,
+    highlighted: Boolean,
+    live: Boolean,
+    modifier: Modifier,
+    dim: Boolean = false
+) {
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                when {
+                    highlighted -> Highlight
+                    dim -> Color.White.copy(alpha = 0.05f)
+                    else -> Color.White.copy(alpha = 0.10f)
+                }
+            )
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = if (highlighted) OnHighlight else Color.White,
+                fontSize = 14.sp,
+                fontWeight = if (highlighted) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                subtitle,
+                color = if (highlighted) OnHighlightMuted else Muted,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (live) {
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.size(6.dp).clip(CircleShape).background(if (highlighted) Color(0xFFB00020) else LiveRed))
             Spacer(Modifier.width(4.dp))
-            Text("LIVE", color = if (focused) Color(0xFFB00020) else LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("LIVE", color = if (highlighted) Color(0xFFB00020) else LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

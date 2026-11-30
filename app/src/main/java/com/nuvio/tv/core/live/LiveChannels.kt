@@ -44,6 +44,7 @@ object LiveChannels {
     private const val PREFS = "noble_live_channels"
     private const val KEY_LAST = "last"
     private const val KEY_PREVIOUS = "previous"
+    private const val KEY_LAST_GROUP = "last_group"
     private const val KEY_START_IN_LAST = "start_in_last"
     private const val KEY_ADAPTIVE_BUFFER = "adaptive_buffer"
     private const val KEY_FAVOURITES = "favourites"
@@ -127,12 +128,26 @@ object LiveChannels {
 
     fun onChannelStarted(channel: LiveChannel) {
         val p = prefs ?: return
+        groupOf(channel.id)?.let { setLastGroup(it) }
         val last = LiveChannel.fromJson(p.getString(key(KEY_LAST), null))
         if (last?.id == channel.id) return
         p.edit()
             .putString(key(KEY_PREVIOUS), last?.toJson())
             .putString(key(KEY_LAST), channel.toJson())
             .apply()
+    }
+
+    /** The group (addon base URL | catalog id) the last channel was played from, for the Live screen to open on. */
+    fun lastGroup(): String? = prefs?.getString(key(KEY_LAST_GROUP), null)
+
+    fun setLastGroup(groupKey: String) {
+        prefs?.edit()?.putString(key(KEY_LAST_GROUP), groupKey)?.apply()
+    }
+
+    /** The group (addon base URL | catalog id) of the list most recently loaded that holds [id]. */
+    fun groupOf(id: String): String? = synchronized(lock) {
+        rows.entries.reversed().firstOrNull { (_, list) -> list.any { it.id == id } }
+            ?.key?.split("|")?.takeIf { it.size >= 2 }?.let { "${it[0]}|${it[1]}" }
     }
 
     fun lastChannel(): LiveChannel? = LiveChannel.fromJson(prefs?.getString(key(KEY_LAST), null))

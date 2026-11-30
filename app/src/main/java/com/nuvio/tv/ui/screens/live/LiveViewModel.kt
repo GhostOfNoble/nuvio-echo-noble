@@ -110,8 +110,11 @@ class LiveViewModel @Inject constructor(
             add(LiveGroup("recent", context.getString(com.nuvio.tv.R.string.noble_live_group_recent), LiveGroup.Kind.RECENT))
             addAll(catalogGroups)
         }
+        // Opens on the group the last channel was watched from, so that channel is right there in the list.
+        val lastGroup = LiveChannels.lastGroup()
         val saved = prefs.getString(groupPrefKey(), null)
-        val start = groups.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
+        val start = groups.indexOfFirst { it.key == lastGroup }.takeIf { it >= 0 }
+            ?: groups.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
             ?: groups.indexOfFirst { it.kind == LiveGroup.Kind.CATALOG }.takeIf { it >= 0 }
             ?: 0
         _uiState.update { it.copy(groupsLoaded = true, groups = groups, selectedGroup = start) }
@@ -247,6 +250,9 @@ class LiveViewModel @Inject constructor(
     /** Going full screen: the preview lets go of the picture so the player has the decoder to itself. */
     fun onWatch(channel: LiveChannel) {
         previewJob?.cancel()
+        _uiState.value.groups.getOrNull(_uiState.value.selectedGroup)
+            ?.takeIf { it.kind == LiveGroup.Kind.CATALOG }
+            ?.let { LiveChannels.setLastGroup(it.key) }
         returningFromFullScreen = true
         _uiState.update { it.copy(preview = LivePreview.Idle, focused = channel) }
     }
