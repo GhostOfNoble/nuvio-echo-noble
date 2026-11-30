@@ -61,6 +61,24 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.17 test (30 Nov 21:43)
+Live TV
+- Browsing the guide must not change what's playing. Scenario: watching Premier Sports 1 full screen, Back to the guide, browse other channels/categories to set reminders, while the preview keeps playing Premier Sports 1. Proposal (TiviMate-style): preview stays on what you're watching; OK on another channel plays it in the preview; OK again (or OK on the preview) goes full screen. Asked Nabil to choose.
+- Up from the guide should reach the preview; OK on it goes full screen to what's playing (no hunting back to the channel).
+- Full screen should be instant since the preview is already playing. Today full screen looks the stream up again and starts a new player. Fix: hand the link (and ideally the playing player) to full screen.
+- Sky Sports PL still lags sometimes full screen (inconsistent). Investigate with the TNT 4K issue.
+- Otherwise part 2 "seems fine".
+Home
+- Back anywhere in the rows goes Left to the menu, not to the top. App-wide rule: Back steps left a level at a time to the menu; Back on the menu exits.
+- Hero follows focus only on Continue Watching (and Next Up if that's the second "those two"): the card in focus takes over the hero, shown whole (not cropped). Other rows leave the hero as it is.
+Search / Genres
+- Focus on a genre (e.g. Action) shows it without pressing OK.
+- Bug: in a genre, the Search menu icon does nothing; Home then Search returns to the genre page instead of Search's start. The menu's Search must always land on Search's start.
+- One template: the genre list panel and the sub-genre panel change width/height and don't line up between Trending and a genre. Same sizes and alignment everywhere.
+- No separate Trending Today layout: Search opens straight on the Genres layout, with "Trending" as the first entry (Films/Shows/Anime filters as genres have). I propose where the search bar goes.
+App-wide consistency (he asked when this happens)
+- Page titles differ: Home none; Search titled "Genres"; Live "Live TV" with a bar; "CATEGORIES" grey and hard to read; Calendar title middle-right; Library own font and spacing; Settings says "Noble" twice (no "Settings"). One page template: title style/position/size, section labels, fonts, colours, applied to every screen.
+
 ## From noble.16 test (30 Nov 19:57)
 - Nabil: everything works well enough to move on, except bins: titles still show in Turkish after opening the bin (the refresh didn't take). For the later cosmetic/bug-fix round. Suspects: the meta lookup goes to the addon the title was saved from (possibly a Turkish source) or to a cached copy; check which addon answers.
 - Decision: move on to the next phase now; a cosmetic/bug-fix round comes later (Turkish bins, Library "My List", themes in Settings, TNT 4K if still buffering).
