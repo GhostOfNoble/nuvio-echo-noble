@@ -201,6 +201,101 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("34-after-grand-row")
     }
 
+    // ---- Noble fork: Mum mode and live TV (layout spec checks, docs/LAYOUT_SPEC.md) ----
+
+    /** The TV's safe area at 2 px per dp: 48 dp at the sides, 27 dp at the top and bottom. */
+    private fun assertInSafeArea(what: String) {
+        val b = focusedBounds()
+        assertTrue("$what: focused card $b is outside the screen's safe area", b.top >= 54f && b.bottom <= 1080f - 54f)
+    }
+
+    @Test
+    fun `mum mode - every row fits on screen`() {
+        show(menuOnTop = false, hideMenu = false, simpleMode = true, rows = mumRows())
+        settle(2500)
+        shot("m01-mum-home-landing")
+        assertInSafeArea("landing (Continue Watching)")
+        var row = 1
+        repeat(3) {
+            key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+            row++
+            shot("m0$row-mum-home-row-$row")
+            assertInSafeArea("row $row")
+        }
+        repeat(3) {
+            key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1500)
+            row--
+            assertInSafeArea("back up to row $row")
+        }
+        shot("m08-mum-home-back-at-top")
+    }
+
+    @Test
+    fun `live tv - banner, channel list and guide`() {
+        val channels = listOf("MBC 1", "MBC Drama", "Rotana Cinema", "OSN Yahala", "Al Jazeera", "Sky Sports Premier League", "BBC One")
+            .mapIndexed { i, name ->
+                com.nuvio.tv.core.live.LiveChannel(
+                    id = "xtl:mu:${100 + i}", type = "tv", name = if (i == 5) "⚽ On now · $name · 4K" else name,
+                    poster = art("folder", "ch$i", name), logo = art("logo", "ch$i", name), addonBaseUrl = null
+                )
+            }
+        val now = System.currentTimeMillis() / 1000
+        channels.forEach { ch ->
+            com.nuvio.tv.core.live.LiveGuide.seedForPreview(ch.id, (0 until 8).map { k ->
+                com.nuvio.tv.core.live.Programme(
+                    title = "${ch.name.substringAfterLast("· ").take(12)} programme ${k + 1}", description = SYNOPSIS,
+                    start = now - 1200 + k * 1800L, end = now + 600 + k * 1800L
+                )
+            })
+        }
+        val entries = channels.mapIndexed { i, ch -> com.nuvio.tv.ui.screens.player.LiveMenuEntry(ch, if (i == 0) "Channels" else null) }
+        var listOpen by mutableStateOf(false)
+        var guide by mutableStateOf(false)
+        show(menuOnTop = false, hideMenu = false, screen = {
+            Box(Modifier.fillMaxSize().background(Color(0xFF203040))) {
+                com.nuvio.tv.ui.screens.player.LiveChannelOverlays(
+                    listOpen = listOpen, entries = entries, selectedIndex = 5, currentId = channels[5].id,
+                    bannerVisible = true, bannerName = channels[5].name, bannerLogo = channels[5].logo,
+                    guideFocused = guide, guideIndex = 1
+                )
+            }
+        })
+        settle(1500); shot("l01-live-banner")
+        listOpen = true; settle(1200); shot("l02-live-channel-list")
+        guide = true; settle(800); shot("l03-live-guide")
+    }
+
+    private fun mumRows(): List<HeroCarouselRow> {
+        fun folders(key: String, title: String, shape: PosterShape, vararg names: String) = HeroCarouselRow(
+            key = key, title = title, globalRowIndex = 0,
+            items = names.mapIndexed { i, name ->
+                ModernCarouselItem(
+                    key = "$key$i", title = name, subtitle = null, imageUrl = art("folder", "$key$i", name),
+                    heroPreview = HeroPreview(
+                        title = name, logo = null, description = null, contentTypeText = null, yearText = null, imdbText = null,
+                        genres = emptyList<String>().asStable(), poster = null, backdrop = null, imageUrl = null
+                    ),
+                    payload = ModernPayload.CollectionFolder(
+                        focusKey = "$key$i", collectionId = key, collectionTitle = title, folderId = "$key$i",
+                        posterShape = shape, focusGlowEnabled = false, focusGifEnabled = false,
+                        focusGifUrl = null, heroBackdropUrl = null, heroVideoUrl = null, titleLogoUrl = null
+                    )
+                )
+            }.asStable()
+        )
+        return listOf(
+            HeroCarouselRow(
+                key = MODERN_CONTINUE_WATCHING_ROW_KEY, title = "Continue Watching", globalRowIndex = 0,
+                items = listOf(cwItem("xtl:cw:1", "Roses and Sins", "S1 E1", 0.1f)).asStable()
+            ),
+            folders("countries", "Countries", PosterShape.POSTER, "Tunisia", "Egypt", "Libya", "Mauritania", "Sudan"),
+            folders("channels", "Channels", PosterShape.SQUARE, "MBC", "Rotana", "OSN", "Al Nahar", "SBC"),
+            folders("turkish", "Turkish Series", PosterShape.POSTER, "Turkish Series"),
+            // Not hers: must not show in Mum mode.
+            catalogRow("cinemeta", "movie", "top", "Popular - Movie", "Weapons", "Sinners", "F1")
+        )
+    }
+
     @Test
     fun `menu round trip keeps the row`() {
         show(menuOnTop = false, hideMenu = false)
@@ -577,6 +672,9 @@ class NewLookPreviewTest {
         route: String = Screen.Home.route,
         smart: List<com.nuvio.tv.core.home.smart.SmartHighlightRow> = emptyList(),
         grandRows: Set<String> = emptySet(),
+        /** Noble fork: Mum mode (simple mode) and her rows. */
+        simpleMode: Boolean = false,
+        rows: List<HeroCarouselRow> = presentationRows(),
         screen: (@Composable () -> Unit)? = null
     ): FocusRequester {
         val context = rule.activity.applicationContext
@@ -667,7 +765,8 @@ class NewLookPreviewTest {
                         Box(modifier = Modifier.focusable(enabled = !windowReady))
                         if (windowReady) CompositionLocalProvider(
                             LocalNewLookChrome provides chrome,
-                            LocalContentFocusRequester provides contentFocus
+                            LocalContentFocusRequester provides contentFocus,
+                            com.nuvio.tv.core.mum.LocalSimpleMode provides simpleMode
                         ) {
                             if (screen != null) screen() else NewLookHomeContent(
                                 source = source,
@@ -675,7 +774,7 @@ class NewLookPreviewTest {
                                     menuOnTop = menuOnTop, hideMenuUntilSelected = hideMenu, grandRows = grandRows
                                 ),
                                 uiState = HomeUiState(heroItems = featured, heroSectionEnabled = true),
-                                presentation = ModernHomePresentationState(rows = presentationRows().asStable()),
+                                presentation = ModernHomePresentationState(rows = rows.asStable()),
                                 onNavigateToDetail = { _, _, _ -> },
                                 onWatchNow = { _, _, _ -> },
                                 onContinueWatchingClick = {},

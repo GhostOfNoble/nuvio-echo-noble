@@ -69,6 +69,12 @@ object LiveGuide {
         return cur to next
     }
 
+    /** For the layout previews (tests): programmes for a channel, as if just loaded. */
+    fun seedForPreview(channelId: String, programmes: List<Programme>) {
+        cache[channelId] = System.currentTimeMillis() to programmes
+        _updates.value++
+    }
+
     /** Loads [channel]'s programmes unless fresh ones are already in memory. */
     suspend fun load(channel: LiveChannel) {
         val id = channel.id
