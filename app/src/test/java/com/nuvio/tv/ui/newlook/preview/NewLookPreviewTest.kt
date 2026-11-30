@@ -369,6 +369,12 @@ class NewLookPreviewTest {
         io.mockk.every { details.preview(any()) } answers { firstArg<MetaPreview>().let { detailsOf(it, complete = false) } }
         io.mockk.coEvery { details.load(any()) } answers { detailsOf(firstArg(), complete = true) }
         val keyboardViewModel = com.nuvio.tv.ui.screens.search.KeyboardSearchViewModel(repository, details)
+        io.mockk.every { repository.availableGenres(any()) } returns com.nuvio.tv.core.browse.BrowseCatalog.genres
+        io.mockk.every { repository.supportedSorts() } returns com.nuvio.tv.core.browse.BrowseSort.entries
+        io.mockk.coEvery { repository.load(any(), any()) } answers {
+            com.nuvio.tv.core.browse.BrowsePage(trending, com.nuvio.tv.core.browse.BrowseCursor(null, null))
+        }
+        val genresViewModel = com.nuvio.tv.ui.screens.genres.GenresViewModel(repository, details)
 
         val searchState = MutableStateFlow(com.nuvio.tv.ui.screens.search.SearchUiState(recentSearches = listOf("severance", "the bear")))
         val searchViewModel = io.mockk.mockk<com.nuvio.tv.ui.screens.search.SearchViewModel>(relaxed = true)
@@ -396,12 +402,22 @@ class NewLookPreviewTest {
             com.nuvio.tv.ui.screens.search.KeyboardSearchScreen(
                 searchViewModel = searchViewModel,
                 viewModel = keyboardViewModel,
+                genresViewModel = genresViewModel,
                 onNavigateToDetail = { _, _, _ -> }
             )
         }
         settle(2500)
+        // Noble fork: Search opens on the browse page, Trending first; resting on a genre shows it.
         shot("51-search-opens")
-        // Noble fork: the search box opens the pop-up keyboard.
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        shot("51a-search-genre-shows-on-focus")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
+        shot("51a2-search-genre-sorts")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 600)
+        // Up to the search box in the title row; OK opens the pop-up keyboard.
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
+        settle(400)
+        shot("51a3-search-box-focused")
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 800)
         shot("51b-search-keyboard-open")
         // The "123 é" key: numbers, punctuation and accents on the same keys; again to come back.
@@ -433,6 +449,9 @@ class NewLookPreviewTest {
         repeat(7) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
         settle(600); shot("56-search-keyword-focused")
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1500); shot("57-search-keyword-picked")
+        // Back steps out: the keyword, then the query, then the browse page again, on the search box.
+        repeat(3) { key(KeyEvent.KEYCODE_BACK, settleMs = 900) }
+        settle(600); shot("57b-search-back-to-start")
     }
 
     @Test
@@ -613,6 +632,43 @@ class NewLookPreviewTest {
         shot("67-live-back-to-now")
         key(KeyEvent.KEYCODE_BACK, settleMs = 900)
         shot("64-live-back-to-groups")
+        // Up from the top of the guide reaches the preview; OK there goes full screen.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
+        settle(600)
+        shot("68-live-preview-focused")
+    }
+
+    @Test
+    fun `calendar page title`() {
+        // Noble fork: the page template on Calendar (title top left, List / Month on the right).
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.calendar.CalendarViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns MutableStateFlow(
+            com.nuvio.tv.ui.screens.calendar.CalendarUiState(loaded = true, refreshing = false)
+        )
+        show(menuOnTop = false, hideMenu = false, route = Screen.Calendar.route) {
+            com.nuvio.tv.ui.screens.calendar.CalendarScreen(viewModel = vm, onOpenShow = { _, _, _, _ -> })
+        }
+        settle(2000)
+        shot("70-calendar-page")
+    }
+
+    @Test
+    fun `settings page title`() {
+        // Noble fork: the page template on Settings (a "Settings" title over the sections).
+        val profiles = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ProfileSettingsViewModel>(relaxed = true)
+        io.mockk.every { profiles.isPrimaryProfileActive } returns MutableStateFlow(true)
+        val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
+        io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
+            com.nuvio.tv.ui.screens.settings.SettingsScreen(
+                showBuiltInHeader = false,
+                profileViewModel = profiles,
+                experienceModeViewModel = experience
+            )
+        }
+        settle(2500)
+        shot("71-settings-page")
     }
 
     @Test

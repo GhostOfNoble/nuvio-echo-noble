@@ -3,6 +3,9 @@
 package com.nuvio.tv.ui.screens.genres
 
 import com.nuvio.tv.ui.newlook.underSidebar
+import com.nuvio.tv.ui.newlook.NoblePage
+import com.nuvio.tv.ui.newlook.NoblePageTitle
+import androidx.compose.ui.Alignment
 import com.nuvio.tv.ui.newlook.LocalNewLookChrome
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -72,19 +75,17 @@ import com.nuvio.tv.ui.newlook.home.AmbientPageWash
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.launch
 
-/** Which column has focus; it decides what slides in and out, like WuPlay's genre browser. */
-private enum class GenresZone { GENRES, ENTRIES, GRID }
+/** Which part has focus; it decides what slides in and out. */
+private enum class GenresZone { HEADER, GENRES, ENTRIES, GRID }
 
-private val ScreenStart = 64.dp
 /** How much nearer the edge the screen starts when there's no sidebar column (Home: 106 → 24 dp from the edge). */
 private val FULL_WIDTH_SHIFT = 24.dp
-private val GenreColumnWidth = 130.dp
-/** Wide enough for the Movies / Shows / Anime / All pills. */
-private val EntryColumnWidth = 236.dp
-private val ColumnGap = 14.dp
+/** Noble fork: both lists the same width and height, side by side, under the page title (one template). */
+private val ListWidth = NoblePage.ListWidth
+private val ColumnGap = NoblePage.ColumnGap
 private val GridGapFromList = 24.dp
+/** Where the grid sits while browsing it, beside the details panel. */
 private val GridStartWide = 300.dp
-private val TopInset = 28.dp
 /** The glass the genre and filter lists sit on, as Settings' sidebar does. */
 private val ListPanelShape = RoundedCornerShape(20.dp)
 
@@ -92,8 +93,12 @@ private val ListPanelShape = RoundedCornerShape(20.dp)
 fun GenresScreen(
     viewModel: GenresViewModel = hiltViewModel(),
     onNavigateToDetail: (itemId: String, itemType: String, addonBaseUrl: String?) -> Unit,
-    /** Noble fork: Back from the genre list steps out to Search, which opened this screen. */
-    onBack: (() -> Unit)? = null
+    /** Back from the genre list; null lets Back go on to the menu, as on other pages. */
+    onBack: (() -> Unit)? = null,
+    /** Noble fork: Search's start page. The search box in the title row opens the keyboard. */
+    onOpenSearch: (() -> Unit)? = null,
+    /** Coming back from typing: focus starts on the search box. */
+    focusSearchBoxOnStart: Boolean = false
 ) {
     val state by viewModel.uiState.collectAsState()
     var zone by rememberSaveable { mutableStateOf(GenresZone.GENRES) }
@@ -103,6 +108,8 @@ fun GenresScreen(
     // The art of the poster in focus, for the page's colours while browsing the grid.
     var focusedArt by remember { mutableStateOf<String?>(null) }
 
+    val searchBoxFocus = remember { FocusRequester() }
+    val firstPillFocus = remember { FocusRequester() }
     val genreFocus = remember { FocusRequester() }
     val entryFocus = remember { FocusRequester() }
     val gridFocus = remember { FocusRequester() }
@@ -139,6 +146,22 @@ fun GenresScreen(
         }
     }
 
+    fun toGenres() {
+        zone = GenresZone.GENRES
+        focusAfterLayout(genreFocus)
+    }
+
+    fun toEntries() {
+        zone = GenresZone.ENTRIES
+        focusAfterLayout(entryFocus)
+    }
+
+    fun toHeader(): Boolean {
+        zone = GenresZone.HEADER
+        val target = if (onOpenSearch != null) searchBoxFocus else firstPillFocus
+        return runCatching { target.requestFocus() }.isSuccess
+    }
+
     // Scroll the grid back to the top whenever its contents are replaced, but not when the screen
     // is merely recomposed after coming back from a details page.
     var seenContentVersion by rememberSaveable { mutableIntStateOf(state.contentVersion) }
@@ -150,40 +173,25 @@ fun GenresScreen(
     }
 
     LaunchedEffect(Unit) {
-        when (zone) {
-            GenresZone.GENRES -> focusAfterLayout(genreFocus)
-            GenresZone.ENTRIES -> focusAfterLayout(entryFocus)
-            GenresZone.GRID -> focusAfterLayout(restoreItemFocus, fallback = gridFocus)
+        when {
+            focusSearchBoxOnStart && onOpenSearch != null -> {
+                zone = GenresZone.HEADER
+                focusAfterLayout(searchBoxFocus, fallback = genreFocus)
+            }
+            zone == GenresZone.GRID -> focusAfterLayout(restoreItemFocus, fallback = gridFocus)
+            zone == GenresZone.ENTRIES -> focusAfterLayout(entryFocus)
+            zone == GenresZone.HEADER && onOpenSearch != null -> focusAfterLayout(searchBoxFocus, fallback = genreFocus)
+            else -> focusAfterLayout(genreFocus)
         }
     }
 
+    // Noble fork: Back steps left one level at a time (grid, then the lists), then on to the menu.
     BackHandler(enabled = zone == GenresZone.GENRES && onBack != null) { onBack?.invoke() }
-
-    BackHandler(enabled = zone != GenresZone.GENRES) {
+    BackHandler(enabled = zone == GenresZone.GRID || zone == GenresZone.ENTRIES) {
         when (zone) {
-            GenresZone.GRID -> {
-                if (gridState.firstVisibleItemIndex > 0 || viewModel.lastFocusedItemIndex > 0) {
-                    scope.launch {
-                        gridState.scrollToItem(0)
-                        repeat(2) { withFrameNanos { } }
-                        runCatching { firstItemFocus.requestFocus() }
-                    }
-                } else {
-                    zone = GenresZone.ENTRIES
-                    focusAfterLayout(entryFocus)
-                }
-            }
-            GenresZone.ENTRIES -> {
-                if (state.selectedEntryIndex != 0) {
-                    viewModel.selectEntry(0)
-                    scope.launch { entryScroll.animateScrollTo(0) }
-                    focusAfterLayout(entryFocus)
-                } else {
-                    zone = GenresZone.GENRES
-                    focusAfterLayout(genreFocus)
-                }
-            }
-            GenresZone.GENRES -> Unit
+            GenresZone.GRID -> toEntries()
+            GenresZone.ENTRIES -> toGenres()
+            else -> Unit
         }
     }
 
@@ -193,29 +201,18 @@ fun GenresScreen(
     // Without a sidebar column (the menu hidden, or on top) the screen starts nearer the edge, as Home does, and the
     // grid takes the width that frees up.
     val edgeShift = if (LocalNewLookChrome.current?.let { it.menuOnTop || it.hideMenu } == true) FULL_WIDTH_SHIFT else 0.dp
-    val screenStart = ScreenStart - edgeShift
+    val screenStart = NoblePage.Start - edgeShift
     val gridStartWide = GridStartWide - edgeShift
-    val genresX = animateDpAsState(
-        targetValue = if (zone == GenresZone.GENRES) screenStart else screenStart - GenreColumnWidth,
-        animationSpec = slide, label = "genresX"
+    val inGrid = zone == GenresZone.GRID
+    // The two lists stay put, at the same size, until the grid is browsed; then they make way for the details.
+    val listsX = animateDpAsState(
+        targetValue = if (inGrid) screenStart - ListWidth else screenStart,
+        animationSpec = slide, label = "listsX"
     )
-    val genresAlpha = animateFloatAsState(if (zone == GenresZone.GENRES) 1f else 0f, fade, label = "genresAlpha")
-    val entriesX = animateDpAsState(
-        targetValue = when (zone) {
-            GenresZone.GENRES -> screenStart + GenreColumnWidth + ColumnGap
-            GenresZone.ENTRIES -> screenStart
-            GenresZone.GRID -> screenStart - EntryColumnWidth / 2
-        },
-        animationSpec = slide, label = "entriesX"
-    )
-    val entriesAlpha = animateFloatAsState(if (zone == GenresZone.GRID) 0f else 1f, fade, label = "entriesAlpha")
-    val panelAlpha = animateFloatAsState(if (zone == GenresZone.GRID) 1f else 0f, fade, label = "panelAlpha")
+    val listsAlpha = animateFloatAsState(if (inGrid) 0f else 1f, fade, label = "listsAlpha")
+    val panelAlpha = animateFloatAsState(if (inGrid) 1f else 0f, fade, label = "panelAlpha")
     val gridX = animateDpAsState(
-        targetValue = if (zone == GenresZone.GENRES) {
-            screenStart + GenreColumnWidth + ColumnGap + EntryColumnWidth + GridGapFromList
-        } else {
-            gridStartWide
-        },
+        targetValue = if (inGrid) gridStartWide else screenStart + ListWidth * 2 + ColumnGap + GridGapFromList,
         animationSpec = slide, label = "gridX"
     )
 
@@ -230,78 +227,40 @@ fun GenresScreen(
     ) {
         // The page takes on the colours of what's showing, as Home does: the poster in focus, else the first result.
         AmbientPageWash(
-            url = if (zone == GenresZone.GRID) focusedArt else state.items.firstOrNull()?.backdropUrl,
+            url = if (inGrid) focusedArt else state.items.firstOrNull()?.backdropUrl,
             modifier = Modifier.fillMaxSize().underSidebar()
         )
-        // Column 1: genres.
-        Column(
-            modifier = Modifier
-                .offset { IntOffset(genresX.value.roundToPx(), 0) }
-                .graphicsLayer { alpha = genresAlpha.value }
-                .width(GenreColumnWidth)
-                .fillMaxHeight()
-        ) {
-            Text(
-                text = stringResource(R.string.browse_genres_title),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = NuvioTheme.colors.TextPrimary,
-                modifier = Modifier.padding(start = NuvioTheme.spacing.sm, top = TopInset - 4.dp, bottom = 16.dp)
-            )
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = NuvioTheme.spacing.lg)
-                    .glassSurface(ListPanelShape, glints = false, shadow = false)
-                    .padding(10.dp)
-                    .scrollFade(genreScroll)
-                    .verticalScroll(genreScroll),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                state.genres.forEachIndexed { index, genre ->
-                    val selected = index == state.selectedGenreIndex
-                    BrowseListRow(
-                        text = stringResource(genre.labelRes),
-                        selected = selected,
-                        modifier = Modifier
-                            .then(if (selected) Modifier.focusRequester(genreFocus) else Modifier)
-                            .focusProperties { canFocus = zone == GenresZone.GENRES }
-                            .onPreviewKeyEvent { event ->
-                                val native = event.nativeKeyEvent
-                                if (native.action == AndroidKeyEvent.ACTION_DOWN &&
-                                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT
-                                ) {
-                                    runCatching { entryFocus.requestFocus() }
-                                    zone = GenresZone.ENTRIES
-                                    true
-                                } else {
-                                    false
-                                }
-                            },
-                        onFocused = {
-                            zone = GenresZone.GENRES
-                            viewModel.selectGenre(index)
-                        },
-                        onClick = {
-                            runCatching { entryFocus.requestFocus() }
-                            zone = GenresZone.ENTRIES
-                        }
-                    )
-                }
-            }
-        }
 
-        // Column 2: Movies / Shows / Anime / All, then sorts and keywords.
-        Column(
+        // Title row: the page title, the search box, then Movies / Shows / Anime / All.
+        Row(
             modifier = Modifier
-                .offset { IntOffset(entriesX.value.roundToPx(), 0) }
-                .graphicsLayer { alpha = entriesAlpha.value }
-                .width(EntryColumnWidth)
-                .fillMaxHeight()
+                .padding(start = screenStart, top = NoblePage.TitleTop)
+                .height(NoblePage.TitleHeight),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            NoblePageTitle(
+                stringResource(if (onOpenSearch != null) R.string.noble_search_title else R.string.browse_genres_title)
+            )
+            Spacer(Modifier.width(22.dp))
+            if (onOpenSearch != null) {
+                com.nuvio.tv.ui.screens.search.NobleSearchBox(
+                    query = "",
+                    listening = false,
+                    focusRequester = searchBoxFocus,
+                    canFocus = true,
+                    onFocused = { zone = GenresZone.HEADER },
+                    onOpen = onOpenSearch,
+                    onRight = { runCatching { firstPillFocus.requestFocus() }.isSuccess },
+                    onDown = {
+                        zone = GenresZone.GENRES
+                        runCatching { genreFocus.requestFocus() }.isSuccess
+                    },
+                    modifier = Modifier.width(ListWidth + 40.dp)
+                )
+                Spacer(Modifier.width(ColumnGap))
+            }
             Row(
                 modifier = Modifier
-                    .padding(top = TopInset - 2.dp, bottom = 16.dp)
                     .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = false)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
@@ -319,18 +278,19 @@ fun GenresScreen(
                         selected = state.mode == mode,
                         outlined = false,
                         modifier = Modifier
-                            .focusProperties { canFocus = zone != GenresZone.GRID }
+                            .then(if (index == 0) Modifier.focusRequester(firstPillFocus) else Modifier)
                             .onPreviewKeyEvent { event ->
                                 val native = event.nativeKeyEvent
                                 if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                 when (native.keyCode) {
                                     AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                                        runCatching { entryFocus.requestFocus() }
+                                        zone = GenresZone.GENRES
+                                        runCatching { genreFocus.requestFocus() }
                                         true
                                     }
-                                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (index == 0) {
-                                        zone = GenresZone.GENRES
-                                        focusAfterLayout(genreFocus)
+                                    AndroidKeyEvent.KEYCODE_DPAD_UP -> true
+                                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> if (index == 0 && onOpenSearch != null) {
+                                        runCatching { searchBoxFocus.requestFocus() }
                                         true
                                     } else {
                                         false
@@ -339,64 +299,101 @@ fun GenresScreen(
                                     else -> false
                                 }
                             },
-                        onFocused = { zone = GenresZone.ENTRIES },
+                        onFocused = { zone = GenresZone.HEADER },
                         onClick = { viewModel.selectMode(mode) }
                     )
                 }
             }
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .padding(bottom = NuvioTheme.spacing.lg)
-                    .glassSurface(ListPanelShape, glints = false, shadow = false)
-                    .padding(10.dp)
-                    .scrollFade(entryScroll)
-                    .verticalScroll(entryScroll),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                state.entries.forEachIndexed { index, entry ->
-                    val selected = index == state.selectedEntryIndex
-                    BrowseListRow(
-                        text = when (entry) {
-                            is GenreEntry.Sort -> browseSortLabel(entry.sort)
-                            is GenreEntry.Keyword -> entry.keyword.label
-                        },
-                        selected = selected,
-                        modifier = Modifier
-                            .then(if (selected) Modifier.focusRequester(entryFocus) else Modifier)
-                            .focusProperties { canFocus = zone != GenresZone.GRID }
-                            .onPreviewKeyEvent { event ->
-                                val native = event.nativeKeyEvent
-                                if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
-                                when (native.keyCode) {
-                                    AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
-                                        zone = GenresZone.GENRES
-                                        focusAfterLayout(genreFocus)
-                                        true
-                                    }
-                                    AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                                        enterGrid()
-                                        true
-                                    }
-                                    else -> false
+        }
+
+        // List 1: Trending, then the genres.
+        ListPanel(
+            scroll = genreScroll,
+            modifier = Modifier
+                .offset { IntOffset(listsX.value.roundToPx(), NoblePage.ContentTop.roundToPx()) }
+                .graphicsLayer { alpha = listsAlpha.value }
+        ) {
+            state.genres.forEachIndexed { index, genre ->
+                val selected = index == state.selectedGenreIndex
+                BrowseListRow(
+                    text = stringResource(genre.labelRes),
+                    selected = selected,
+                    modifier = Modifier
+                        .then(if (selected) Modifier.focusRequester(genreFocus) else Modifier)
+                        .focusProperties { canFocus = !inGrid }
+                        .onPreviewKeyEvent { event ->
+                            val native = event.nativeKeyEvent
+                            if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                            when (native.keyCode) {
+                                AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                    zone = GenresZone.ENTRIES
+                                    runCatching { entryFocus.requestFocus() }
+                                    true
                                 }
-                            },
-                        onFocused = {
-                            zone = GenresZone.ENTRIES
-                            viewModel.selectEntry(index)
+                                AndroidKeyEvent.KEYCODE_DPAD_UP -> if (index == 0) toHeader() || true else false
+                                AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.genres.lastIndex
+                                else -> false
+                            }
                         },
-                        onClick = { enterGrid() }
-                    )
-                }
-                if (!state.usesTmdb) {
-                    Text(
-                        text = stringResource(R.string.browse_tmdb_key_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = NuvioTheme.colors.TextTertiary,
-                        modifier = Modifier.padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.md)
-                    )
-                }
+                    // Resting on a genre shows it; no OK needed.
+                    onFocused = {
+                        zone = GenresZone.GENRES
+                        viewModel.selectGenre(index)
+                    },
+                    onClick = {
+                        zone = GenresZone.ENTRIES
+                        runCatching { entryFocus.requestFocus() }
+                    }
+                )
+            }
+        }
+
+        // List 2: what to show of it (sorts and keywords; for Trending, today or this week).
+        ListPanel(
+            scroll = entryScroll,
+            modifier = Modifier
+                .offset { IntOffset((listsX.value + ListWidth + ColumnGap).roundToPx(), NoblePage.ContentTop.roundToPx()) }
+                .graphicsLayer { alpha = listsAlpha.value }
+        ) {
+            state.entries.forEachIndexed { index, entry ->
+                val selected = index == state.selectedEntryIndex
+                BrowseListRow(
+                    text = entryLabel(entry),
+                    selected = selected,
+                    modifier = Modifier
+                        .then(if (selected) Modifier.focusRequester(entryFocus) else Modifier)
+                        .focusProperties { canFocus = !inGrid }
+                        .onPreviewKeyEvent { event ->
+                            val native = event.nativeKeyEvent
+                            if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+                            when (native.keyCode) {
+                                AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
+                                    toGenres()
+                                    true
+                                }
+                                AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                    enterGrid()
+                                    true
+                                }
+                                AndroidKeyEvent.KEYCODE_DPAD_UP -> if (index == 0) toHeader() || true else false
+                                AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.entries.lastIndex
+                                else -> false
+                            }
+                        },
+                    onFocused = {
+                        zone = GenresZone.ENTRIES
+                        viewModel.selectEntry(index)
+                    },
+                    onClick = { enterGrid() }
+                )
+            }
+            if (!state.usesTmdb) {
+                Text(
+                    text = stringResource(R.string.browse_tmdb_key_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NuvioTheme.colors.TextTertiary,
+                    modifier = Modifier.padding(horizontal = NuvioTheme.spacing.sm, vertical = NuvioTheme.spacing.md)
+                )
             }
         }
 
@@ -404,32 +401,27 @@ fun GenresScreen(
         BrowseInfoPanel(
             details = viewModel.focusedDetails.details,
             modifier = Modifier
-                .offset { IntOffset(44.dp.roundToPx(), 0) }
+                .offset { IntOffset(screenStart.roundToPx(), 0) }
                 .graphicsLayer { alpha = panelAlpha.value }
-                .padding(top = 28.dp, bottom = 28.dp)
+                .padding(top = NoblePage.ContentTop, bottom = NoblePage.Bottom)
                 .fillMaxHeight()
         )
 
-        // Grid: header and posters. Wider than what is left of the screen while all three
-        // columns show, so it slides rather than reflowing. Posters are as wide as fits at the grid's
-        // own place, like Search: 128 dp with the classic sidebar, a little narrower in the new look.
+        // Grid: header and posters. Wider than what is left of the screen while the lists show, so it slides rather
+        // than reflowing.
         val cardWidth = browseCardWidthToFit(maxWidth - gridStartWide - 8.dp)
         Column(
             modifier = Modifier
                 .offset { IntOffset(gridX.value.roundToPx(), 0) }
+                .padding(top = NoblePage.ContentTop - 4.dp)
                 .width(browseGridWidth(cardWidth) + 8.dp)
                 .fillMaxHeight()
         ) {
             val genreLabel = state.selectedGenre?.let { stringResource(it.labelRes) }
-            val entryLabel = when (val entry = state.selectedEntry) {
-                is GenreEntry.Sort -> browseSortLabel(entry.sort)
-                is GenreEntry.Keyword -> entry.keyword.label
-                null -> null
-            }
             BrowseHeader(
-                title = entryLabel,
-                subtitle = genreLabel,
-                modifier = Modifier.padding(start = 4.dp, top = TopInset - 4.dp, bottom = 4.dp)
+                title = genreLabel,
+                subtitle = state.selectedEntry?.let { entryLabel(it) },
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
             if (state.hasError && state.items.isEmpty()) {
                 Column(modifier = Modifier.padding(start = 4.dp, top = NuvioTheme.spacing.xl)) {
@@ -480,15 +472,49 @@ fun GenresScreen(
                         focusedArt = item.backdropUrl
                         viewModel.onItemFocused(index, item)
                     },
-                    onLeftFromFirstColumn = {
-                        zone = GenresZone.ENTRIES
-                        focusAfterLayout(entryFocus)
-                    },
+                    onLeftFromFirstColumn = { toEntries() },
                     emptyText = if (state.isLoading) null else stringResource(R.string.browse_empty),
                     cardWidth = cardWidth,
-                    modifier = Modifier.fillMaxHeight()
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .onPreviewKeyEvent { event ->
+                            // Up from the first row stays in the grid.
+                            val native = event.nativeKeyEvent
+                            native.action == AndroidKeyEvent.ACTION_DOWN &&
+                                native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP &&
+                                inGrid &&
+                                viewModel.lastFocusedItemIndex < com.nuvio.tv.ui.screens.browse.BrowseGridColumns
+                        }
                 )
             }
         }
     }
+}
+
+@Composable
+private fun entryLabel(entry: GenreEntry): String = when (entry) {
+    is GenreEntry.Sort -> browseSortLabel(entry.sort)
+    is GenreEntry.Keyword -> entry.keyword.label
+    is GenreEntry.Window -> stringResource(if (entry.week) R.string.noble_trending_week else R.string.noble_trending_today)
+}
+
+/** One of the page's list columns: glass, a fixed width, from under the title to the bottom. */
+@Composable
+private fun ListPanel(
+    scroll: androidx.compose.foundation.ScrollState,
+    modifier: Modifier,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .width(ListWidth)
+            .fillMaxHeight()
+            .padding(bottom = NoblePage.ContentTop + NoblePage.Bottom)
+            .glassSurface(ListPanelShape, glints = false, shadow = false)
+            .padding(10.dp)
+            .scrollFade(scroll)
+            .verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content
+    )
 }

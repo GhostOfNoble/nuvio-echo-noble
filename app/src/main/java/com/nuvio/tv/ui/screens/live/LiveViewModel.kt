@@ -246,13 +246,13 @@ class LiveViewModel @Inject constructor(
         // The rows on screen load through loadGuideFor; the channel in focus goes first, on its own.
         focusGuideJob?.cancel()
         focusGuideJob = viewModelScope.launch { runCatching { LiveGuide.load(channel) } }
-        val current = _uiState.value.preview
-        val sameChannel = when (current) {
-            is LivePreview.Tuning -> current.channel.id == channel.id
-            is LivePreview.Playing -> current.channel.id == channel.id
-            else -> false
-        }
-        if (!sameChannel) startPreview(channel, delayMs = PREVIEW_SETTLE_MS)
+        // Noble fork (TiviMate style): the preview stays on what's playing while you move about; OK previews.
+    }
+
+    /** OK on a channel that isn't in the preview: it plays there. */
+    fun previewChannel(channel: LiveChannel) {
+        _uiState.update { it.copy(focused = channel) }
+        startPreview(channel, delayMs = 0)
     }
 
     private fun startPreview(channel: LiveChannel, delayMs: Long) {
@@ -377,7 +377,6 @@ class LiveViewModel @Inject constructor(
 
     companion object {
         private const val GROUP_SETTLE_MS = 250L
-        private const val PREVIEW_SETTLE_MS = 700L
         private const val MAX_PAGES = 6
     }
 }

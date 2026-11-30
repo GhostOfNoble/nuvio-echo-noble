@@ -85,7 +85,9 @@ private class FocusKeys {
     operator fun get(key: String): FocusRequester = map.getOrPut(key) { FocusRequester() }
 }
 
-private val ScreenPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 28.dp, bottom = 48.dp)
+private val ScreenPadding = PaddingValues(
+    start = com.nuvio.tv.ui.newlook.NoblePage.Start, end = 48.dp, top = com.nuvio.tv.ui.newlook.NoblePage.TitleTop, bottom = 48.dp
+)
 private val GridGap = 24.dp
 
 /**
@@ -405,8 +407,12 @@ private fun LibraryHeader(
     onFocused: (String) -> Unit
 ) {
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Text(stringResource(R.string.library_title), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(14.dp))
+        // Noble fork: the page title, as on every page.
+        com.nuvio.tv.ui.newlook.NoblePageTitle(
+            stringResource(R.string.library_title),
+            modifier = Modifier.height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight)
+        )
+        Spacer(Modifier.height(com.nuvio.tv.ui.newlook.NoblePage.ContentTop - com.nuvio.tv.ui.newlook.NoblePage.TitleTop - com.nuvio.tv.ui.newlook.NoblePage.TitleHeight))
         // Right stops at the last pill instead of dropping into the grid below.
         val endOfRow = Modifier.focusProperties { right = FocusRequester.Cancel }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {

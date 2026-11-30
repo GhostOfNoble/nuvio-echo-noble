@@ -16,7 +16,8 @@
     <string name="noble_open_on_boot">Open Noble when the TV turns on</string>
     <string name="noble_open_on_boot_sub">Newer Fire TV sticks need the \"display over other apps\" permission for this; Noble asks for it when you turn this on.</string>
     <string name="noble_open_on_boot_no_permission_screen">This TV has no screen for that permission. It can be granted from a computer with adb.</string>
-    <string name="noble_settings_title">Noble</string>
+    <string name="noble_settings_title">Live &amp; Mum</string>
+    <string name="noble_settings_page_title">Settings</string>
     <string name="noble_settings_subtitle">Mum mode and Live TV</string>
     <string name="noble_home_rows_label">Home rows in Mum mode</string>
     <string name="noble_row_favourites">Favourites</string>
@@ -44,6 +45,13 @@
     <string name="noble_live_no_guide_short">No guide</string>
     <string name="noble_live_ok_to_watch">OK to watch full screen</string>
     <string name="noble_live_later">Later</string>
+    <string name="noble_live_ok_to_preview">OK to play it in the preview, OK again for full screen</string>
+    <string name="noble_live_preview_ok_full">OK: full screen</string>
+    <string name="noble_trending">Trending</string>
+    <string name="noble_trending_today">Today</string>
+    <string name="noble_trending_week">This week</string>
+    <string name="noble_search_title">Search</string>
+    <string name="noble_search_hint">Search films and shows</string>
     <string name="noble_live_ok_remind">OK: remind me when it starts</string>
     <string name="noble_live_reminder_on">Reminder set. OK to cancel it</string>
     <string name="noble_live_back_to_now">Back: now</string>

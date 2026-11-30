@@ -107,7 +107,7 @@ private val Plain = ThemeColors.White
 
 private enum class CalendarView { LIST, MONTH }
 
-private val ScreenStart = 48.dp
+private val ScreenStart = com.nuvio.tv.ui.newlook.NoblePage.Start
 private val ScreenEnd = 40.dp
 private val TopInset = 22.dp
 private val FeatureWidth = 360.dp
@@ -189,10 +189,26 @@ fun CalendarScreen(
         // Calmer than Home's: the page is mostly open background, so the show's colours sit under a dim veil and read
         // as a tint rather than a vivid fill.
         Box(modifier = Modifier.fillMaxSize().underSidebar().background(CalendarWashDim))
+        // Noble fork: the page title row, as on every page (title on the left, then the List / Month switch).
+        Header(
+            state = state,
+            view = view,
+            listPillFocus = listPillFocus,
+            monthPillFocus = monthPillFocus,
+            onSelect = { selected ->
+                if (view != selected) {
+                    view = selected
+                    focusContent()
+                }
+            },
+            modifier = Modifier
+                .padding(start = ScreenStart, end = ScreenEnd, top = com.nuvio.tv.ui.newlook.NoblePage.TitleTop)
+                .height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight)
+        )
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = ScreenStart, end = ScreenEnd, top = TopInset)
+                .padding(start = ScreenStart, end = ScreenEnd, top = com.nuvio.tv.ui.newlook.NoblePage.ContentTop)
         ) {
             Box(modifier = Modifier.width(FeatureWidth).fillMaxHeight()) {
                 when (view) {
@@ -207,19 +223,6 @@ fun CalendarScreen(
             }
             Spacer(modifier = Modifier.width(PanelGap))
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                Header(
-                    state = state,
-                    view = view,
-                    listPillFocus = listPillFocus,
-                    monthPillFocus = monthPillFocus,
-                    onSelect = { selected ->
-                        if (view != selected) {
-                            view = selected
-                            focusContent()
-                        }
-                    }
-                )
-                Spacer(modifier = Modifier.height(NuvioTheme.spacing.lg))
                 when (view) {
                     CalendarView.LIST -> CalendarList(
                         state = state,
@@ -298,18 +301,16 @@ private fun Header(
     view: CalendarView,
     listPillFocus: FocusRequester,
     monthPillFocus: FocusRequester,
-    onSelect: (CalendarView) -> Unit
+    onSelect: (CalendarView) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.calendar_title),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                color = NuvioTheme.colors.TextPrimary
-            )
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            com.nuvio.tv.ui.newlook.NoblePageTitle(stringResource(R.string.calendar_title))
+            Spacer(Modifier.width(16.dp))
             Text(
                 text = when {
                     state.followed == 0 && state.refreshing -> stringResource(R.string.calendar_loading)

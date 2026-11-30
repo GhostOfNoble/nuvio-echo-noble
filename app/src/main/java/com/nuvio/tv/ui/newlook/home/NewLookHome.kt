@@ -833,6 +833,38 @@ internal fun NewLookHomeContent(
         source.prefetchOnExpansion(target, dwellMs = 0L)
     }
     val heroItem = featured.getOrNull(slide)
+    // Noble fork: on Continue Watching, the card in focus takes over the hero (its picture, title and details), so
+    // you see what you're about to carry on with. Every other row leaves the hero's carousel as it is.
+    val cwHeroSlide: HeroSlide? = run {
+        if (area != HomeArea.ROWS) return@run null
+        val row = focusedRow ?: return@run null
+        val item = row.items.firstOrNull { it.key == focusedCard?.second } ?: return@run null
+        val cw = (item.payload as? ModernPayload.ContinueWatching)?.item ?: return@run null
+        val preview = item.heroPreview
+        val backdrop = when (cw) {
+            is ContinueWatchingItem.InProgress -> cw.progress.backdrop ?: preview.backdrop ?: cw.episodeThumbnail
+            is ContinueWatchingItem.NextUp -> cw.info.backdrop ?: preview.backdrop ?: cw.info.thumbnail
+        }
+        HeroSlide(
+            key = "cw:" + item.key,
+            title = preview.title.ifBlank { item.title },
+            backdrop = backdrop ?: item.imageUrl,
+            logo = preview.logo,
+            // Next up is always a show; in progress says which it is.
+            typeLabel = when (cw) {
+                is ContinueWatchingItem.NextUp -> showLabel
+                is ContinueWatchingItem.InProgress ->
+                    if (cw.progress.contentType.equals("movie", true)) movieLabel else showLabel
+            },
+            genre = preview.genres.firstOrNull(),
+            year = yearOf(preview.yearText),
+            rating = preview.imdbText,
+            ratingIsImdb = preview.imdbText != null,
+            description = preview.description,
+            tag = null,
+            tagSeason = null
+        )
+    }
     // Off is the global preview switch as well as the poster expansion stop: highlighted and grand rows share the
     // same trailer target, so gate it here before any surface can request or play a trailer.
     val trailerTarget: Triple<String, String, Pair<String?, String>>? = if (settings.posterOpenDelayMs < 0) {
@@ -900,18 +932,8 @@ internal fun NewLookHomeContent(
         advanceHighlight()
     }
 
-    // Back: to the start of the row, then up to the window; from the window Back opens the menu.
-    BackHandler(enabled = area == HomeArea.ROWS && focusedCard != null) {
-        val key = focusedRowKey ?: return@BackHandler
-        val col = cols[key] ?: 0
-        if (col > 0) {
-            val index = rows.indexOfFirst { it.key == key }
-            scope.launch { rowStates[key]?.scrollToItem(0) }
-            focusRow(index, 0)
-        } else {
-            focusHero(0)
-        }
-    }
+    // Noble fork: Back goes straight out to the menu from anywhere on Home (the scaffold opens it), as on every page:
+    // no jumping back to the start of a row or up to the top first. Back on the menu exits.
 
     // ---- Layout ----
     val contentFocusRequester = LocalContentFocusRequester.current
@@ -1063,8 +1085,8 @@ internal fun NewLookHomeContent(
                     androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(headerHeight))
                 } else item(key = "hero", contentType = "hero") {
                     HeroBlock(
-                        slides = slides,
-                        slide = slide,
+                        slides = cwHeroSlide?.let { listOf(it) } ?: slides,
+                        slide = if (cwHeroSlide != null) 0 else slide,
                         contentStart = contentStart,
                         screenWidth = screenWidth,
                         menuOnTop = menuOnTop,

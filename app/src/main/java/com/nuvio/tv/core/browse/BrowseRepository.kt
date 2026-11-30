@@ -223,11 +223,20 @@ class BrowseRepository @Inject constructor(
     // region TMDB
 
     private suspend fun loadFromTmdb(request: BrowseRequest, cursor: BrowseCursor?): BrowsePage = coroutineScope {
+        // Noble fork: anime has no trending list of its own; its most popular stands in.
+        if (request.trending && request.mode == BrowseMediaMode.ANIME) {
+            return@coroutineScope loadFromTmdb(request.copy(trending = false, trendingWeek = false, sort = BrowseSort.POPULAR), cursor)
+        }
         if (request.trending) {
             val page = cursor?.movie ?: 1
-            val body = tmdbApi.getTrending("all", "day", apiKey, language, page).bodyOrThrow()
+            val media = when (request.mode) {
+                BrowseMediaMode.MOVIES -> "movie"
+                BrowseMediaMode.SHOWS -> "tv"
+                else -> "all"
+            }
+            val body = tmdbApi.getTrending(media, if (request.trendingWeek) "week" else "day", apiKey, language, page).bodyOrThrow()
             val items = body.results.orEmpty().mapNotNull { result ->
-                when (result.mediaType) {
+                when (result.mediaType ?: media) {
                     "movie" -> result.toPreview(isTv = false)
                     "tv" -> result.toPreview(isTv = true)
                     else -> null
