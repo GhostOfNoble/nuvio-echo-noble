@@ -362,10 +362,10 @@ fun LiveScreen(
                     // The guide: channels down the side, two hours across from the last half hour, and a yellow line at
                     // the time now.
                     androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    // Looking later: the two hours move along in half hours, so the picked programme stays in view.
+                    // Looking later: the two hours move along in half hours, so an hour of the picked programme stays in view.
                     val baseStart = guideWindowStart(nowSec)
                     val shift = cursorSec?.let { c ->
-                        ((c + HalfHourSec - baseStart - GuideWindowSec + HalfHourSec - 1) / HalfHourSec).coerceAtLeast(0) * HalfHourSec
+                        ((c + 2 * HalfHourSec - baseStart - GuideWindowSec + HalfHourSec - 1) / HalfHourSec).coerceAtLeast(0) * HalfHourSec
                     } ?: 0L
                     val windowStart = baseStart + shift
                     val gridWidth = maxWidth - ChannelLabelWidth - CellGap
@@ -835,6 +835,8 @@ private fun ChannelRow(
             programmes.forEach { p ->
                 val from = maxOf(p.start, windowStart)
                 val to = minOf(p.end, windowEnd)
+                // A few minutes at the edge is too thin to read: left out (it shows once the guide moves on).
+                if (to - from < 8 * 60 && !p.isOnAt(at)) return@forEach
                 val isNow = p.isOnAt(nowSec)
                 GuideCell(
                     title = p.title,
