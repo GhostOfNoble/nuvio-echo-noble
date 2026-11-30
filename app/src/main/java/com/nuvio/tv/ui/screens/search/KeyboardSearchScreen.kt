@@ -101,9 +101,13 @@ private val ScreenStart = 64.dp
 private val FULL_WIDTH_SHIFT = 24.dp
 private val GridStart = 300.dp
 private val TopInset = 28.dp
-private val KeyHeight = 26.dp
+private val KeyHeight = 30.dp
 private val KeyGap = 4.dp
-private const val KEY_COLUMNS = 6
+/** Noble fork: a QWERTY keyboard, ten keys a row, in a pop-up this wide (inside its padding). */
+private const val KEY_COLUMNS = 10
+private val KeyboardWidth = 300.dp
+/** How far the posters slide right while the keyboard is up, so it doesn't cover them. */
+private val KeyboardGridShift = 96.dp
 private const val MAX_KEYWORD_ROWS = 12
 /** Noble fork: rows in the left list (Trending, recent searches, genres, or keyword suggestions). */
 private const val MAX_LIST_ROWS = 48
@@ -118,21 +122,30 @@ private sealed interface KeyboardKey {
     data object Space : KeyboardKey
     data object Backspace : KeyboardKey
     data object Options : KeyboardKey
+    /** Noble fork: switches between letters and numbers/accents. */
+    data object SwitchPage : KeyboardKey
+    /** Noble fork: done typing: on to the results. */
+    data object Done : KeyboardKey
 }
 
-/** Six columns: letters, then digits, then voice, a wide space bar, delete and options. */
-private val keyboardRows: List<List<Pair<KeyboardKey, Int>>> = buildList {
-    val characters = "abcdefghijklmnopqrstuvwxyz1234567890".toList()
-    characters.chunked(KEY_COLUMNS).forEach { row -> add(row.map { KeyboardKey.Character(it) to 1 }) }
-    add(
-        listOf(
-            KeyboardKey.Voice to 1,
-            KeyboardKey.Space to 3,
-            KeyboardKey.Backspace to 1,
-            KeyboardKey.Options to 1
-        )
-    )
-}
+/**
+ * Noble fork: QWERTY, ten keys a row. Letters on the first page; numbers, punctuation and accented letters on the
+ * second, reached with the "123" key (the same key, "ABC" there, comes back). Spans add up to ten in every row.
+ */
+private fun chars(text: String) = text.map { KeyboardKey.Character(it) to 1 }
+private val letterRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
+    chars("qwertyuiop"),
+    chars("asdfghjkl'"),
+    listOf(KeyboardKey.SwitchPage to 2) + chars("zxcvbnm") + listOf(KeyboardKey.Backspace to 1),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+)
+private val symbolRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
+    chars("1234567890"),
+    chars("-&:.,!?()+"),
+    listOf(KeyboardKey.SwitchPage to 2) + chars("éèàçôüñ") + listOf(KeyboardKey.Backspace to 1),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+)
+private val maxKeys = maxOf(letterRows.sumOf { it.size }, symbolRows.sumOf { it.size })
 
 /**
  * WuPlay-style search: an on-screen keyboard with keyword suggestions on the left, recent searches
@@ -163,7 +176,9 @@ fun KeyboardSearchScreen(
     // Never open on arrival (even coming back from a title): only OK on the search box opens it.
     var keyboardOpen by remember { mutableStateOf(false) }
     val searchBoxFocus = remember { FocusRequester() }
-    val keyRequesters = remember { List(keyboardRows.sumOf { it.size }) { FocusRequester() } }
+    val keyRequesters = remember { List(maxKeys) { FocusRequester() } }
+    var symbolsPage by remember { mutableStateOf(false) }
+    val keyboardRows = if (symbolsPage) symbolRows else letterRows
     val gridFocus = remember { FocusRequester() }
     val firstItemFocus = remember { FocusRequester() }
     val restoreItemFocus = remember { FocusRequester() }
@@ -202,7 +217,7 @@ fun KeyboardSearchScreen(
             is KeyboardKey.Character -> setQuery(current + key.char)
             KeyboardKey.Space -> if (current.isNotBlank() && !current.endsWith(' ')) setQuery("$current ")
             KeyboardKey.Backspace -> if (current.isNotEmpty()) setQuery(current.dropLast(1))
-            KeyboardKey.Voice, KeyboardKey.Options -> Unit
+            KeyboardKey.Voice, KeyboardKey.Options, KeyboardKey.SwitchPage, KeyboardKey.Done -> Unit
         }
     }
 
@@ -313,7 +328,13 @@ fun KeyboardSearchScreen(
     // grid takes the width that frees up.
     val edgeShift = if (LocalNewLookChrome.current?.let { it.menuOnTop || it.hideMenu } == true) FULL_WIDTH_SHIFT else 0.dp
     val screenStart = ScreenStart - edgeShift
-    val gridStart = GridStart - edgeShift
+    val gridStartBase = GridStart - edgeShift
+    val gridShift = animateDpAsState(
+        targetValue = if (keyboardOpen && !gridHasFocus) KeyboardGridShift else 0.dp,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "gridShift"
+    )
+    val gridStart = gridStartBase
     val leftX = animateDpAsState(
         targetValue = if (gridHasFocus) screenStart - BrowseSubColumnWidth / 2 else screenStart,
         animationSpec = tween(240, easing = FastOutSlowInEasing),
@@ -374,6 +395,17 @@ fun KeyboardSearchScreen(
                             setQuery(title)
                             searchViewModel.onEvent(SearchEvent.SubmitSearch)
                         }
+                    }
+                }
+                // Noble fork: what the old keyboard's settings key held: results for films, shows or both.
+                if (showingResults) {
+                    add(LeftRow(stringResource(R.string.search_kb_show_results_for), heading = true))
+                    listOf(
+                        BrowseMediaMode.ALL to R.string.browse_mode_all,
+                        BrowseMediaMode.MOVIES to R.string.browse_mode_movies,
+                        BrowseMediaMode.SHOWS to R.string.browse_mode_shows
+                    ).forEach { (mode, label) ->
+                        add(LeftRow(stringResource(label), selected = state.resultFilter == mode, onPick = { viewModel.setResultFilter(mode) }))
                     }
                 }
                 if (labels.isNotEmpty()) {
@@ -492,7 +524,7 @@ fun KeyboardSearchScreen(
                 modifier = Modifier
                     .offset { IntOffset((leftX.value - 10.dp).roundToPx(), (TopInset + 32.dp + 6.dp).roundToPx()) }
                     .graphicsLayer { alpha = leftAlpha.value }
-                    .width(BrowseSubColumnWidth + 20.dp)
+                    .width(KeyboardWidth + 20.dp)
                     .background(NuvioTheme.colors.Background, RoundedCornerShape(18.dp))
                     .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = true)
                     .padding(10.dp),
@@ -528,10 +560,15 @@ fun KeyboardSearchScreen(
                                     when (key) {
                                         KeyboardKey.Voice -> voice.start()
                                         KeyboardKey.Options -> showOptions = true
+                                        // Same key, same place on the other page: focus stays on it.
+                                        KeyboardKey.SwitchPage -> symbolsPage = !symbolsPage
+                                        // Done: the keyboard goes and focus moves onto the results.
+                                        KeyboardKey.Done -> if (!enterGrid()) closeKeyboard()
                                         else -> type(key)
                                     }
                                 },
-                                onLongPress = if (key == KeyboardKey.Backspace) ({ setQuery("") }) else null
+                                onLongPress = if (key == KeyboardKey.Backspace) ({ setQuery("") }) else null,
+                                symbolsPage = symbolsPage
                             )
                         }
                     }
@@ -554,7 +591,7 @@ fun KeyboardSearchScreen(
         val cardWidth = browseCardWidthToFit(maxWidth - gridStart - 8.dp)
         Column(
             modifier = Modifier
-                .offset { IntOffset(gridStart.roundToPx(), 0) }
+                .offset { IntOffset((gridStart + gridShift.value).roundToPx(), 0) }
                 .width(browseGridWidth(cardWidth) + 8.dp)
                 .fillMaxHeight()
         ) {
@@ -733,12 +770,13 @@ private fun KeyboardKeyView(
     onUp: (() -> Boolean)?,
     onDown: (() -> Boolean)? = null,
     onPress: () -> Unit,
-    onLongPress: (() -> Unit)?
+    onLongPress: (() -> Unit)?,
+    symbolsPage: Boolean = false
 ) {
     var focused by remember { mutableStateOf(false) }
     var longPressFired by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
-    val unitWidth = (BrowseSubColumnWidth - KeyGap * (KEY_COLUMNS - 1)) / KEY_COLUMNS
+    val unitWidth = (KeyboardWidth - KeyGap * (KEY_COLUMNS - 1)) / KEY_COLUMNS
     val width: Dp = unitWidth * span + KeyGap * (span - 1)
     val content = if (focused) Color.White else colors.TextPrimary
     Box(
@@ -796,6 +834,16 @@ private fun KeyboardKeyView(
             KeyboardKey.Voice -> KeyIcon(Icons.Default.Mic, R.string.search_kb_voice, content)
             KeyboardKey.Backspace -> KeyIcon(Icons.AutoMirrored.Filled.Backspace, R.string.search_kb_delete, content)
             KeyboardKey.Options -> KeyIcon(Icons.Default.Settings, R.string.search_kb_options, content)
+            KeyboardKey.SwitchPage -> Text(
+                text = if (symbolsPage) "ABC" else "123 é",
+                style = MaterialTheme.typography.labelLarge,
+                color = content
+            )
+            KeyboardKey.Done -> Text(
+                text = stringResource(R.string.noble_search_done),
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = content
+            )
         }
     }
 }
