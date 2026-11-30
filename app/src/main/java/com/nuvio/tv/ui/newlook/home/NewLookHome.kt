@@ -682,7 +682,10 @@ internal fun NewLookHomeContent(
                 chrome?.reportPageScroll(if (index == 0) offset.toFloat() else 100_000f)
             }
     }
-    val headerHeightPx = with(density) { NewLookLayout.RowsTop.roundToPx() }
+    // Noble fork: Mum mode has no hero, only a small gap above the first row. The page's scroll maths needs the
+    // header to be the same height as the item drawn for it.
+    val headerHeight = if (simpleMode) SIMPLE_MODE_HEADER else NewLookLayout.RowsTop
+    val headerHeightPx = with(density) { headerHeight.roundToPx() }
     // The screen in pixels, so the focused row rests 10 dp above the bottom whatever the interface size.
     val screenHeightPx = (LocalConfiguration.current.screenHeightDp * context.resources.displayMetrics.density).toInt()
     val rowHeightsPx = remember(rows, dims, density) { rows.map { with(density) { it.height(dims).roundToPx() } } }
@@ -1023,7 +1026,9 @@ internal fun NewLookHomeContent(
                 contentPadding = PaddingValues(bottom = 240.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                if (!simpleMode) item(key = "hero", contentType = "hero") {
+                if (simpleMode) item(key = "hero", contentType = "hero") {
+                    androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(headerHeight))
+                } else item(key = "hero", contentType = "hero") {
                     HeroBlock(
                         slides = slides,
                         slide = slide,
@@ -1843,3 +1848,5 @@ internal fun expansionPrefetchTarget(
     return if (series) ExpansionTarget(apiType, "$itemId:1:1", 1, 1) else ExpansionTarget(apiType, itemId, null, null)
 }
 
+/** Noble fork: the gap above Mum mode's first row (there's no hero). */
+private val SIMPLE_MODE_HEADER = 72.dp

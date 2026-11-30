@@ -52,6 +52,10 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - **Play timer** (Settings > Noble > Speed check): after Play, a note with total time split into sources / link / picture, for the speed pass. S.
 - Google TV row dropped (Nabil uses the Projectivy launcher).
 
+## Next build: from noble.12 test (30 Nov 01:35, not built yet)
+- Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
+- Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).
+
 ## noble.11: fixes from noble.10 test (29 Nov 22:31)
 - Mum's Home showed only Continue Watching: her IPTV rows live inside collections (the addon sets showInHome false for her rows), and simple mode dropped collections. Fix: keep collections and IPTV rows. S, must-have.
 - Dragon Ball episode took 68 s with no move to the next source. Fix: "started" only counts once the loading screen is gone (an engine can report playing while loading), and a retry/engine switch of the same link no longer restarts the 10 s clock. S, must-have.
