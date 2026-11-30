@@ -56,7 +56,8 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
 - Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).
 - Mum mode: bring back the profile icon so profiles can be switched. S, must-have.
-- Hero: Left on the hero flips the carousel, so the menu can only be reached via the row below. Fix: Left from Watch Now goes to the menu; slides change with Right past More Info and on their own. S, must-have.
+- Hero trap (clarified 30 Nov 01:49): Left/Right on the hero buttons flip the carousel and bounce focus between Watch Now and More Info, so you loop and can't reach the menu. Fix: Left/Right only move between Watch Now and More Info; Left from Watch Now goes to the menu; the buttons never change the slide (it moves on by itself, as now). Hero stays. S, must-have.
+- Update banner unreachable: the "update available" bar sits above Home, but Up on the hero is swallowed (it only goes up when the menu is on top). Fix: Up from the hero goes to the update bar when it's showing. Menu stays on the left. S, must-have.
 - Settings: moving down the left list should show each section straight away (no click); Right goes into it; clicking shouldn't push focus into the section. S-M, must-have.
 - Left menu feels sticky: Down sometimes needs two presses (the open-on-focus hold pulls focus back to the section that's loading). Fix: drop the focus hold, so a press is always one step. S, must-have.
 - Home order: built-in rows (Trending, For you, Because you watched) and Smart Highlights (e.g. "Coming of age") should sit below the IPTV rows by default. S-M.
