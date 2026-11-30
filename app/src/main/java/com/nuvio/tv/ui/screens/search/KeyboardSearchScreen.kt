@@ -353,7 +353,12 @@ fun KeyboardSearchScreen(
         animationSpec = tween(240, easing = FastOutSlowInEasing),
         label = "gridShift"
     )
-    val gridStart = gridStartBase
+    // Browsing the grid, it moves over beside the details panel (as on the browse page).
+    val gridStart by animateDpAsState(
+        targetValue = if (gridHasFocus) 300.dp - edgeShift else gridStartBase,
+        animationSpec = tween(240, easing = FastOutSlowInEasing),
+        label = "gridStart"
+    )
     val leftX = animateDpAsState(
         targetValue = if (gridHasFocus) screenStart - BrowseSubColumnWidth / 2 else screenStart,
         animationSpec = tween(240, easing = FastOutSlowInEasing),
@@ -607,7 +612,7 @@ fun KeyboardSearchScreen(
 
         // Right: recent searches, header and grid. Posters are as wide as fits: the usual 128 dp with the classic
         // sidebar, a little narrower in the new look, whose menu keeps its inset (the fifth column was cut off).
-        val cardWidth = browseCardWidthToFit(maxWidth - gridStart - 8.dp)
+        val cardWidth = browseCardWidthToFit(maxWidth - (300.dp - edgeShift) - 8.dp)
         Column(
             modifier = Modifier
                 .offset { IntOffset((gridStart + gridShift.value).roundToPx(), 0) }
