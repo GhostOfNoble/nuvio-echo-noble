@@ -61,6 +61,10 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.16 test (30 Nov 19:57)
+- Nabil: everything works well enough to move on, except bins: titles still show in Turkish after opening the bin (the refresh didn't take). For the later cosmetic/bug-fix round. Suspects: the meta lookup goes to the addon the title was saved from (possibly a Turkish source) or to a cached copy; check which addon answers.
+- Decision: move on to the next phase now; a cosmetic/bug-fix round comes later (Turkish bins, Library "My List", themes in Settings, TNT 4K if still buffering).
+
 ## From noble.15 test (30 Nov 11:21)
 - Tested and fine: Live opens on the last channel in its group; more spacing and smaller text ("a lot cleaner"); the preview no longer makes the TV flicker or change picture mode.
 - 4K buffering: TNT Sports Ultimate still buffers and resets full screen (fine in the preview). Sky Sports PL 4K buffered a little, then settled. Next fix: find what full screen does differently from the preview for live (player setup, buffer sizes, cushion speed, quality fallback) and make full-screen live play like the preview.
