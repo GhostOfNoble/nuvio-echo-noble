@@ -12,7 +12,7 @@ on:
       - ".github/workflows/screenshots.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: screenshots
@@ -28,7 +28,8 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          # Robolectric needs Java 21 for Android 16 (sdk 36).
+          java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -46,6 +47,23 @@ jobs:
 
       - name: Draw and check the screens
         run: ./gradlew :app:testFullDebugUnitTest --tests '*NewLookPreviewTest*' --stacktrace
+
+      - name: Publish the screenshots to the "screenshots" branch
+        if: always()
+        run: |
+          set -e
+          dir=$(mktemp -d)
+          mkdir -p "$dir/shots"
+          cp app/build/newlook-preview/*.png "$dir/shots/" 2>/dev/null || true
+          cd "$dir"
+          git init -q -b screenshots
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          printf '# Layout screenshots\n\nFrom %s (%s). Checked against docs/LAYOUT_SPEC.md on main.\n' "$GITHUB_SHA" "$(date -u)" > README.md
+          for f in shots/*.png; do [ -e "$f" ] && printf '\n### %s\n![](%s)\n' "$(basename "$f" .png)" "$f" >> README.md; done
+          git add -A
+          git commit -q -m "Screenshots for $GITHUB_SHA"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
 
       - name: Keep the screenshots
         if: always()
