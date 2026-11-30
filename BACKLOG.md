@@ -61,6 +61,29 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.18 test (30 Nov 23:50)
+Live
+- Preview label "OK: full screen" looks unclean: use a proper icon/button style (e.g. a full-screen icon in a pill, title case), consistent with the app.
+- Full screen still shows "Starting stream" (faster, but not instant). Wants the small preview to zoom out to fill the screen, and zoom back into the preview on Back. Truly instant needs the playing player handed to full screen (no second start); investigate.
+- Moving through the guide makes the preview lag (probably guide loading/redraws). Fix.
+- (Maybe) time bars glitch: he'll report again if seen. Possibly a divider between categories: parked.
+Home
+- OK on Home in the menu while on Home: go back to the top (the hero). Home is the only menu item that does anything on OK.
+- Continue Watching hero picture is cropped (faces cut off at the top; Silo showed a portrait poster): show the image lower/whole, use the landscape backdrop. Photo also shows The Pitt's description in Turkish (same Turkish-metadata issue as bins).
+- Back steps: on a row far right, Back goes to the start of the row; Back again goes to the menu.
+Search
+- Search box too grey: more prominent, just "Search", smaller, so the Films/Shows/Anime/All filter fits beside it.
+- Moving Right from a genre into sorts: genres slide away left and the grid slides in so 4 columns show; into the titles the filters go completely.
+- Back: grid, then sorts, then genres, then the menu on Search.
+- App-wide: Back from a section lands on that section's menu icon (not Home). Bug: Back from Live left focus on the Live icon, then Down went into Home's rows instead of Calendar.
+- Keyboard: "123 é" should be one key with a symbol; smaller space bar (label "Space"); add a Clear key.
+- Voice search works.
+Library
+- Library becomes just a Watchlist: no Cloud (no Real-Debrid), no bins. Everything in the saved-items bin becomes the watchlist, filterable by Films/Shows and other categories. (Ask before changing anything that syncs to his Nuvio account.)
+Settings
+- Move Mum mode into an Accessibility section. Review all settings: drop bloat and unused upstream options, keep what he uses. Remove the avatar pack import; he'd like better avatars.
+- Confirm the daily upstream check is still running (it is).
+
 ## From noble.17 test (30 Nov 21:43)
 Live TV
 - Browsing the guide must not change what's playing. Scenario: watching Premier Sports 1 full screen, Back to the guide, browse other channels/categories to set reminders, while the preview keeps playing Premier Sports 1. Proposal (TiviMate-style): preview stays on what you're watching; OK on another channel plays it in the preview; OK again (or OK on the preview) goes full screen. Asked Nabil to choose.
