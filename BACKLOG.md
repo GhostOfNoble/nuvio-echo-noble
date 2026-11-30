@@ -52,6 +52,15 @@ Their app reads M3U/Xtream directly; ours gets IPTV through the Cloudflare addon
 - **Play timer** (Settings > Noble > Speed check): after Play, a note with total time split into sources / link / picture, for the speed pass. S.
 - Google TV row dropped (Nabil uses the Projectivy launcher).
 
+## Plan from 30 Nov 02:10 (team review; plan doc: https://claude.ai/artifact/MPKwq4ntiGDkZSJ3nYkct1)
+Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
+1. **Fixes**: the seven items in "Next build" below. All S / S-M.
+2. **Live, part 1**: menu (Home, Search, Live, Calendar, Library, Settings; Genres removed), Search "Browse by genre" tiles opening the full Genres screen, Live screen (groups on the left, channel list, playing preview after ~0.7 s rest, now/next), remote paths ("Left or Back steps out one level"), loading / no-guide / empty states, Live screenshots in the layout check, GPL credit to NuvioPlusIPTV (homelessbrian). Gate: mock-up signed off (add the missing state screens first).
+3. **Live, part 2**: guide grid (2 h, now line, move through time), reminders in the grid, Fire Stick speed tuning (guide fetched only for visible channels, max 4 requests at once, 10 min cache; targets: open < 1 s, preview picture < 2 s). Gate: part 1 passes on the TV.
+4. **Polish**: fixes from testing parts 1-2; optional Mum's Live screen (big tiles, no grid, 24/20 sp). Gate: part 2 passes on the TV.
+Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
+Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
+
 ## Next build: from noble.12 test (30 Nov 01:35, not built yet)
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
 - Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).
