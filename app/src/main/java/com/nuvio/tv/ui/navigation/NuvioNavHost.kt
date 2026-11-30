@@ -290,9 +290,6 @@ private fun ReminderButton(text: String, filled: Boolean) {
     }
 }
 
-private fun Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)): Modifier =
-    this.then(androidx.compose.ui.draw.clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp)))
-
 /** A menu screen: it leaves room for the sidebar itself (see RootScreenInset). */
 private fun androidx.navigation.NavGraphBuilder.rootScreen(
     route: String,
