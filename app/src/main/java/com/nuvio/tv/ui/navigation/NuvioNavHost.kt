@@ -1431,6 +1431,22 @@ private fun PlaybackNavHost(
                             contentName = channel.name
                         )
                     )
+                },
+                // Noble fork: the preview already has the channel's stream; full screen plays it straight away.
+                onWatchStream = { channel, url, headers ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = url,
+                            title = channel.name,
+                            headers = headers.takeIf { it.isNotEmpty() },
+                            contentId = channel.id,
+                            contentType = channel.type,
+                            contentName = channel.name,
+                            poster = channel.poster,
+                            logo = channel.logo,
+                            videoId = channel.id
+                        )
+                    )
                 }
             )
         }

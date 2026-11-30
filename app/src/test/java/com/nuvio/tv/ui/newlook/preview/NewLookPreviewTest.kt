@@ -632,6 +632,11 @@ class NewLookPreviewTest {
         shot("67-live-back-to-now")
         key(KeyEvent.KEYCODE_BACK, settleMs = 900)
         shot("64-live-back-to-groups")
+        // Up from the top of the guide reaches the preview; OK there goes full screen.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
+        settle(600)
+        shot("68-live-preview-focused")
     }
 
     @Test

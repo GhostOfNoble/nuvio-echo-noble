@@ -94,7 +94,9 @@ private val Divider = Color.White.copy(alpha = 0.08f)
 @Composable
 fun LiveScreen(
     viewModel: LiveViewModel = hiltViewModel(),
-    onWatch: (LiveChannel) -> Unit
+    onWatch: (LiveChannel) -> Unit,
+    /** Noble fork: full screen straight onto the stream the preview is already playing (no second look-up). */
+    onWatchStream: ((LiveChannel, String, Map<String, String>) -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     // Noble fork: guides arrive one channel at a time; redraw the grid at most every 300 ms, not for each one (each
@@ -168,9 +170,29 @@ fun LiveScreen(
     }
 
     fun watch(channel: LiveChannel) {
+        val playing = viewModel.uiState.value.preview as? LivePreview.Playing
         viewModel.onWatch(channel)
-        onWatch(channel)
+        if (playing != null && playing.channel.id == channel.id && onWatchStream != null) {
+            onWatchStream(channel, playing.url, playing.headers)
+        } else {
+            onWatch(channel)
+        }
     }
+
+    /** The channel in the preview (playing or tuning in), if any. */
+    fun previewChannelId(): String? = when (val p = viewModel.uiState.value.preview) {
+        is LivePreview.Playing -> p.channel.id
+        is LivePreview.Tuning -> p.channel.id
+        is LivePreview.Failed -> p.channel.id
+        else -> null
+    }
+
+    // Noble fork (TiviMate style): moving through the guide leaves the preview on what you're watching. OK on another
+    // channel plays it in the preview; OK on the channel already there goes full screen.
+    fun okOnChannel(channel: LiveChannel) {
+        if (previewChannelId() == channel.id) watch(channel) else viewModel.previewChannel(channel)
+    }
+    val previewFocus = remember { FocusRequester() }
 
     /** Right in the guide: on to the channel's next programme (or the next half hour where there's no guide). */
     fun stepLater(channel: LiveChannel) {
@@ -331,6 +353,16 @@ fun LiveScreen(
                 val picked = state.focused?.let { pickedProgramme(it.id) }
                 NowPanel(
                     channel = state.focused,
+                    previewFocus = previewFocus,
+                    onPreviewOk = {
+                        val p = viewModel.uiState.value.preview
+                        val ch = (p as? LivePreview.Playing)?.channel ?: (p as? LivePreview.Tuning)?.channel
+                            ?: (p as? LivePreview.Failed)?.channel
+                        if (ch != null) watch(ch)
+                    },
+                    onPreviewDown = { focusChannels() },
+                    onPreviewLeft = { focusGroups() },
+                    previewChannelId = previewChannelId(),
                     picked = picked,
                     pickedReminder = picked != null && state.focused != null &&
                         (state.focused!!.id to picked.start) in reminderKeys,
@@ -436,7 +468,7 @@ fun LiveScreen(
                                                             Toast.LENGTH_SHORT
                                                         ).show()
                                                     } else {
-                                                        watch(channel)
+                                                        okOnChannel(channel)
                                                     }
                                                 }
                                                 longPressed = false
@@ -449,6 +481,9 @@ fun LiveScreen(
                                                 true
                                             }
                                             native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> index == state.channels.lastIndex
+                                            // Up from the top of the list: onto the preview (OK there: full screen).
+                                            native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP && index == 0 ->
+                                                runCatching { previewFocus.requestFocus() }.isSuccess
                                             else -> false
                                         }
                                     }
@@ -590,6 +625,11 @@ private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
 @Composable
 private fun NowPanel(
     channel: LiveChannel?,
+    previewFocus: FocusRequester,
+    onPreviewOk: () -> Unit,
+    onPreviewDown: () -> Boolean,
+    onPreviewLeft: () -> Boolean,
+    previewChannelId: String?,
     picked: Programme?,
     pickedReminder: Boolean,
     preview: LivePreview,
@@ -598,7 +638,69 @@ private fun NowPanel(
     onPreviewError: () -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth().height(135.dp)) {
-        PreviewWindow(preview = preview, onError = onPreviewError, modifier = Modifier.size(width = 240.dp, height = 135.dp))
+        var previewFocused by remember { mutableStateOf(false) }
+        Box(
+            modifier = Modifier
+                .size(width = 240.dp, height = 135.dp)
+                .focusRequester(previewFocus)
+                .onFocusChanged { previewFocused = it.isFocused }
+                .onPreviewKeyEvent { event ->
+                    val native = event.nativeKeyEvent
+                    val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER || native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                    when {
+                        isOk && native.action == AndroidKeyEvent.ACTION_UP -> {
+                            onPreviewOk()
+                            true
+                        }
+                        isOk -> true
+                        native.action != AndroidKeyEvent.ACTION_DOWN -> false
+                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN -> onPreviewDown()
+                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT -> onPreviewLeft()
+                        native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP || native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                        else -> false
+                    }
+                }
+                .focusable()
+        ) {
+            PreviewWindow(preview = preview, onError = onPreviewError, modifier = Modifier.fillMaxSize())
+            if (previewFocused) {
+                Box(Modifier.fillMaxSize().border(3.dp, Highlight, RoundedCornerShape(12.dp)))
+                Text(
+                    stringResource(R.string.noble_live_preview_ok_full),
+                    color = OnHighlight,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(Highlight)
+                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            } else {
+                // What's playing, when it isn't the channel in focus.
+                val playingName = when (preview) {
+                    is LivePreview.Playing -> preview.channel.name
+                    is LivePreview.Tuning -> preview.channel.name
+                    else -> null
+                }
+                if (playingName != null && channel != null && previewChannelId != channel.id) {
+                    Text(
+                        liveName(playingName),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
         Spacer(Modifier.width(20.dp))
         if (channel != null) Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
             val (now, next) = remember(channel.id, guideVersion) { LiveGuide.nowAndNext(channel.id) }
@@ -649,7 +751,11 @@ private fun NowPanel(
                     Text("${clockText(next.start)}  ${next.title}", color = Highlight, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
-                Text(stringResource(R.string.noble_live_ok_to_watch), color = Muted, fontSize = 12.sp)
+                Text(
+                    stringResource(if (previewChannelId == channel.id) R.string.noble_live_ok_to_watch else R.string.noble_live_ok_to_preview),
+                    color = Muted,
+                    fontSize = 12.sp
+                )
             }
         }
     }
