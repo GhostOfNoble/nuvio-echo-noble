@@ -140,7 +140,10 @@ class NewLookPreviewTest {
         // Home opens on the window's Watch Now (bottom-left of the window, at 2 px per dp).
         assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.bottom < 896 && it.left < 300 })
         key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-more-info")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-next-title")
+        val moreInfo = focusedBounds()
+        // Noble fork: Right on More Info no longer flips the carousel; focus stays put.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-right-stays-on-more-info")
+        assertEquals("Right on More Info keeps focus there", moreInfo, focusedBounds())
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200); shot("04-continue-watching")
         key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("05-continue-watching-next-card")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("06-trending-this-week")
@@ -294,6 +297,20 @@ class NewLookPreviewTest {
             // Not hers: must not show in Mum mode.
             catalogRow("cinemeta", "movie", "top", "Popular - Movie", "Weapons", "Sinners", "F1")
         )
+    }
+
+    @Test
+    fun `hero - Left from Watch Now goes to the menu`() {
+        // Noble fork: Left on the hero used to flip the carousel and bounce between its two buttons, so the menu
+        // couldn't be reached from there.
+        show(menuOnTop = false, hideMenu = false)
+        settle(2500)
+        val watchNow = focusedBounds()
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_LEFT)
+        settle(600); shot("44-hero-back-on-watch-now")
+        assertEquals("Left on More Info goes back to Watch Now (same slide)", watchNow, focusedBounds())
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 1000); shot("45-hero-left-to-menu")
+        assertTrue("menu focus ${focusedBounds()}", focusedBounds().right < 200)
     }
 
     @Test

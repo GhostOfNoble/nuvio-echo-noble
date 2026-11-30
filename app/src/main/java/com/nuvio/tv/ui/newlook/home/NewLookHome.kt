@@ -440,8 +440,11 @@ internal fun NewLookHomeContent(
             presentation.rows.list, builtIns.withCustomPosterUrls(homePosterPattern), settings, titles, smartHighlights
         )
     }.let { all ->
-        // Noble fork: Mum mode's Home shows only her IPTV rows, with Favourites and Most watched on top.
-        if (!simpleMode) all else {
+        // Noble fork: Mum mode's Home shows only her IPTV rows, with Favourites and Most watched on top. Otherwise the
+        // IPTV rows come first unless a row order has been set by hand.
+        if (!simpleMode) {
+            if (settings.homeRowOrder.isEmpty()) remember(all) { iptvFirstRows(all) } else all
+        } else {
             val nobleChanges by com.nuvio.tv.core.live.LiveChannels.changes.collectAsState()
             val favouritesTitle = stringResource(R.string.noble_row_favourites)
             val mostWatchedTitle = stringResource(R.string.noble_row_most_watched)
@@ -941,26 +944,32 @@ internal fun NewLookHomeContent(
                 if (chrome?.topBarFocused == true || cwOptions != null) return@onPreviewKeyEvent false
                 if (heroHasFocus) {
                     when (event.key) {
+                        // Noble fork: the arrows never flip the carousel (it trapped focus between the two buttons).
+                        // Left from Watch Now goes out to the menu; Right stops at More Info. Slides move on by themselves.
                         Key.DirectionLeft -> {
-                            if (heroButton == 1) tryFocus(watchFocus) else {
-                                nextSlide(-1)
-                                tryFocus(moreFocus)
+                            if (heroButton == 1) {
+                                tryFocus(watchFocus)
+                                true
+                            } else {
+                                menuOnTop
                             }
-                            true
                         }
                         Key.DirectionRight -> {
-                            if (heroButton == 0) tryFocus(moreFocus) else {
-                                nextSlide(1)
-                                tryFocus(watchFocus)
-                            }
+                            if (heroButton == 0) tryFocus(moreFocus)
                             true
                         }
                         Key.DirectionDown -> {
                             if (rows.isNotEmpty()) focusRow(0)
                             true
                         }
+                        // Noble fork: with the menu on the left, Up goes to the update bar above Home when it shows (Up was
+                        // swallowed before, so the bar couldn't be reached).
                         Key.DirectionUp -> {
-                            if (menuOnTop) chrome?.focusTopBar()
+                            if (menuOnTop) {
+                                chrome?.focusTopBar()
+                            } else {
+                                com.nuvio.tv.core.noble.UpdateBarFocus.focus()
+                            }
                             true
                         }
                         else -> false
@@ -985,7 +994,14 @@ internal fun NewLookHomeContent(
                             true
                         }
                         Key.DirectionUp -> {
-                            if (index > 0) focusRow(index - 1) else if (slides.isNotEmpty()) focusHero(heroButton)
+                            if (index > 0) {
+                                focusRow(index - 1)
+                            } else if (slides.isNotEmpty()) {
+                                focusHero(heroButton)
+                            } else if (simpleMode) {
+                                // Noble fork: Mum mode, Up from her first row goes to the profile icon.
+                                chrome?.focusTopBar()
+                            }
                             true
                         }
                         Key.DirectionRight -> row != null && col >= row.items.lastIndex

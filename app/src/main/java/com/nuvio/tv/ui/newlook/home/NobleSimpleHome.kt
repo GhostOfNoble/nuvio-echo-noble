@@ -48,6 +48,20 @@ internal fun simpleModeRows(
 }
 
 /**
+ * Noble fork: Home's default order puts the IPTV rows first. Built-in rows (Trending, Top 20, For you, Because you
+ * watched) and Smart Highlights move to just after the last IPTV row, keeping their own order. Only used while the
+ * user hasn't set their own row order.
+ */
+internal fun iptvFirstRows(rows: List<NewLookRow>): List<NewLookRow> {
+    fun movable(row: NewLookRow) = row.builtIn != null || row.smart != null
+    val lastIptv = rows.indexOfLast { !movable(it) && isIptvRow(it) }
+    if (lastIptv < 0) return rows
+    val moved = rows.take(lastIptv + 1).filter(::movable)
+    if (moved.isEmpty()) return rows
+    return rows.take(lastIptv + 1).filterNot(::movable) + moved + rows.drop(lastIptv + 1)
+}
+
+/**
  * A row from the IPTV addon: by the addon's id when the row knows it, otherwise by its titles (IPTV ids, or the
  * IPTV addon's address). A row still loading counts when its addon is the IPTV one.
  */

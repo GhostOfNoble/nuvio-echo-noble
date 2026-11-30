@@ -61,7 +61,7 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
-## Next build: from noble.12 test (30 Nov 01:35, not built yet)
+## Build 1 of the Live plan: fixes from noble.12 test (go given 30 Nov 02:20)
 - Mum's Home: Continue Watching (first row) cut off at the top, can't scroll up to it. Cause: Home's scroll maths assumes the hero sits above the rows; with the hero gone in simple mode the rows were scrolled one hero too far. Fix done (not built): a small 72 dp gap stands in for the hero and the maths uses it. S, must-have.
 - Nabil: rest of Mum's profile works smoothly (Turkish, channels, categories, MBC, Left + Down zapping).
 - Mum mode: bring back the profile icon so profiles can be switched. S, must-have.

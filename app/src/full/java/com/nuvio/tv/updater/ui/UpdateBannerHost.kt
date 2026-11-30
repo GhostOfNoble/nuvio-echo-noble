@@ -63,6 +63,9 @@ fun UpdateBannerHost(
 
     val update = state.update
     val showBanner = state.showBanner && update != null
+    // Noble fork: tell Home whether Up from the hero has a bar to go to.
+    androidx.compose.runtime.SideEffect { com.nuvio.tv.core.noble.UpdateBarFocus.visible = showBanner }
+    DisposableEffect(Unit) { onDispose { com.nuvio.tv.core.noble.UpdateBarFocus.visible = false } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AnimatedVisibility(

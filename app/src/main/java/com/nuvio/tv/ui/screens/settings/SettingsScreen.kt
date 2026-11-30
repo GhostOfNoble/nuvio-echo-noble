@@ -664,6 +664,20 @@ fun SettingsScreen(
                         }
                     }
                 } else {
+                // Noble fork: the side rail follows focus too, as the top tabs do. Moving down the list shows each
+                // section straight away (focus stays on the list); Right goes into it.
+                var focusedRailSection by remember { mutableStateOf<SettingsCategory?>(null) }
+                LaunchedEffect(focusedRailSection) {
+                    val category = focusedRailSection ?: return@LaunchedEffect
+                    delay(SETTINGS_TAB_FOCUS_SELECT_DELAY_MS)
+                    if (selectedCategory != category) {
+                        if (category == SettingsCategory.INTEGRATION) {
+                            integrationSection = IntegrationSettingsSection.Hub
+                        }
+                        allowDetailAutofocus = false
+                        selectedCategory = category
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxSize(),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
@@ -741,13 +755,31 @@ fun SettingsScreen(
                                             } else if (restoringTo == null) {
                                                 railFocusCategoryName = section.category.name
                                             }
+                                            if (section.destination == SettingsSectionDestination.Inline) {
+                                                focusedRailSection = section.category
+                                            }
                                         },
                                         title = section.title,
                                         icon = section.icon,
                                         rawIconRes = section.rawIconRes,
                                         isSelected = selectedCategory == section.category,
                                         focusRequester = railFocusRequesters[section.category],
-                                        onClick = { onSectionClick(section) }
+                                        // Noble fork: OK on a section shows it and leaves focus on the list (it used to
+                                        // jump into the section); Right goes in. Sections that open a screen still do.
+                                        onClick = {
+                                            if (section.destination == SettingsSectionDestination.Inline) {
+                                                focusedRailSection = section.category
+                                                if (selectedCategory != section.category) {
+                                                    if (section.category == SettingsCategory.INTEGRATION) {
+                                                        integrationSection = IntegrationSettingsSection.Hub
+                                                    }
+                                                    allowDetailAutofocus = false
+                                                    selectedCategory = section.category
+                                                }
+                                            } else {
+                                                onSectionClick(section)
+                                            }
+                                        }
                                     )
                                 }
                             }

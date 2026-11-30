@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -175,7 +176,9 @@ internal fun UpdateBanner(
                     focusedContentColor = NuvioTheme.colors.OnSecondaryVariant
                 ),
                 shape = ButtonDefaults.shape(RoundedCornerShape(50)),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                // Noble fork: Up from Home's hero lands here.
+                modifier = Modifier.focusRequester(com.nuvio.tv.core.noble.UpdateBarFocus.requester)
             ) {
                 Text(
                     text = when {

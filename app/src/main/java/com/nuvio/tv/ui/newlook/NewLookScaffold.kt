@@ -104,6 +104,8 @@ class NewLookChrome internal constructor(
         var pill by mutableStateOf(false)
         var bar by mutableStateOf(false)
         var avatar by mutableStateOf(false)
+        /** Noble fork: Mum mode, the profile icon takes focus only when Up from her first row asks for it. */
+        var avatarArmed by mutableStateOf(false)
         val any: Boolean get() = pill || bar || avatar
     }
 
@@ -228,6 +230,14 @@ internal fun NewLookScaffold(
         selectedDrawerRoute?.takeIf { route -> drawerItems.any { it.route == route } } ?: drawerItems.firstOrNull()?.route
 
     fun openMenu() {
+        // Noble fork: Mum mode has no menu; Up from Home's first row goes to the profile icon instead.
+        if (simpleMode) {
+            if (onHome) {
+                focusState.avatarArmed = true
+                focusAfterLayout(avatarFocus)
+            }
+            return
+        }
         val route = selectedOrFirst() ?: return
         if (menuOnTop && !onHome) overlayBarShown = true
         focusAfterLayout(itemFocus.getValue(route))
@@ -260,7 +270,10 @@ internal fun NewLookScaffold(
             menuHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MENU_HOLD_FOCUS_MS
             onNavigate(route)
             navigateToRoute(route)
-            focusAfterLayout(itemFocus.getValue(route))
+            repeat(2) { withFrameNanos { } }
+            // Noble fork: keep focus on whichever item the user is on now (they may have moved on meanwhile).
+            val current = drawerItems.getOrNull(focusedIndex)?.route ?: route
+            runCatching { itemFocus.getValue(current).requestFocus() }
         }
     }
 
@@ -268,9 +281,16 @@ internal fun NewLookScaffold(
         focusState.pill = hasFocus
         if (!hasFocus) {
             focusNavJob?.cancel()
-            val route = menuHoldRoute
-            if (route != null && android.os.SystemClock.elapsedRealtime() < menuHoldUntilMs) {
-                focusAfterLayout(itemFocus.getValue(route))
+            // Noble fork: a screen that just opened can take focus; bring it back to the item the user is on NOW (not
+            // the one that opened, which pulled focus back a step and made Down need two presses), and only if focus
+            // hasn't already come back to the menu by then.
+            if (menuHoldRoute != null && android.os.SystemClock.elapsedRealtime() < menuHoldUntilMs) {
+                scope.launch {
+                    withFrameNanos { }
+                    if (focusState.pill) return@launch
+                    val route = drawerItems.getOrNull(focusedIndex)?.route ?: menuHoldRoute ?: return@launch
+                    runCatching { itemFocus.getValue(route).requestFocus() }
+                }
             }
         }
     }
@@ -300,6 +320,11 @@ internal fun NewLookScaffold(
         if (currentRoute == Screen.Home.route) onExitApp() else navigateToRoute(Screen.Home.route)
     }
     BackHandler(enabled = showMenu && !focusState.any) { openMenu() }
+    // Noble fork: Mum mode, Back on the profile icon goes back down to her rows (not out of the app).
+    BackHandler(enabled = simpleMode && onHome && focusState.avatar) {
+        focusState.avatarArmed = false
+        closeMenu()
+    }
     BackHandler(enabled = showMenu && focusState.any) {
         if (longPressBackHeld.value) return@BackHandler
         onExitApp()
@@ -522,8 +547,10 @@ internal fun NewLookScaffold(
             )
         }
 
-        if ((showMenu && onHome) || avatarNotify.visible) {
-            val avatarShown = (showMenu && onHome && (!hideMenu || focusState.any)) || avatarNotify.visible
+        // Noble fork: Mum mode keeps the profile icon on Home so profiles can still be switched.
+        val simpleAvatar = simpleMode && onHome
+        if ((showMenu && onHome) || simpleAvatar || avatarNotify.visible) {
+            val avatarShown = (showMenu && onHome && (!hideMenu || focusState.any)) || simpleAvatar || avatarNotify.visible
             val avatarReveal by animateFloatAsState(
                 targetValue = if (avatarShown) 1f else 0f,
                 animationSpec = tween(280, easing = FastOutSlowInEasing),
@@ -541,12 +568,20 @@ internal fun NewLookScaffold(
                 colorHex = activeProfileColorHex,
                 avatarImageUrl = activeProfileAvatarImageUrl,
                 focusRequester = avatarFocus,
-                canFocus = focusState.any && showMenu && onHome,
-                onFocusChanged = { focusState.avatar = it },
+                canFocus = (focusState.any && showMenu && onHome) || (simpleAvatar && focusState.avatarArmed),
+                onFocusChanged = {
+                    focusState.avatar = it
+                    if (!it) focusState.avatarArmed = false
+                },
                 onClick = { if (showProfileSelector) onSwitchProfile() },
                 onBackToMenu = {
-                    val route = if (menuOnTop) barItems.firstOrNull()?.route else drawerItems.firstOrNull()?.route
-                    route?.let { focusAfterLayout(itemFocus.getValue(it)) }
+                    if (simpleMode) {
+                        focusState.avatarArmed = false
+                        closeMenu()
+                    } else {
+                        val route = if (menuOnTop) barItems.firstOrNull()?.route else drawerItems.firstOrNull()?.route
+                        route?.let { focusAfterLayout(itemFocus.getValue(it)) }
+                    }
                 },
                 modifier = Modifier
                     .offset { IntOffset(AvatarX.roundToPx(), AvatarY.roundToPx()) }
