@@ -1,7 +1,6 @@
 package com.nuvio.tv.ui.screens.live
 
 import android.view.KeyEvent as AndroidKeyEvent
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -62,8 +61,6 @@ import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.LocalContentFocusRequester
@@ -210,7 +207,7 @@ fun LiveScreen(
     ) {
         // Header: the section title in Noble's white-bar style, and the clock.
         Row(
-            modifier = Modifier.padding(start = 24.dp, top = 20.dp),
+            modifier = Modifier.padding(start = 44.dp, top = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(2.dp)).background(Color.White))
@@ -219,9 +216,9 @@ fun LiveScreen(
         }
         LiveClock(Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 24.dp))
 
-        Row(modifier = Modifier.fillMaxSize().padding(top = 65.dp)) {
+        Row(modifier = Modifier.fillMaxSize().padding(top = 70.dp)) {
             // Groups.
-            Column(modifier = Modifier.width(140.dp).fillMaxHeight().padding(start = 16.dp)) {
+            Column(modifier = Modifier.width(196.dp).fillMaxHeight().padding(start = 34.dp, end = 12.dp)) {
                 Text(
                     stringResource(R.string.noble_live_groups),
                     color = Muted,
@@ -271,7 +268,7 @@ fun LiveScreen(
             }
             Box(Modifier.width(1.dp).fillMaxHeight().padding(bottom = 24.dp).background(Divider))
 
-            Column(modifier = Modifier.fillMaxSize().padding(start = 10.dp, end = 24.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 32.dp)) {
                 NowPanel(
                     channel = state.focused,
                     preview = state.preview,
@@ -279,7 +276,7 @@ fun LiveScreen(
                     guideVersion = guideVersion,
                     onPreviewError = viewModel::onPreviewError
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(20.dp))
                 val emptyText = when {
                     !state.groupsLoaded || state.channelsLoading -> stringResource(R.string.noble_live_loading_channels)
                     state.groups.none { it.kind == LiveGroup.Kind.CATALOG } && state.channels.isEmpty() ->
@@ -304,7 +301,7 @@ fun LiveScreen(
                     val nowX = ChannelLabelWidth + CellGap + dpPerSec * (nowSec - windowStart).toFloat()
                     LazyColumn(
                         state = channelListState,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 60.dp),
                         modifier = Modifier.fillMaxSize().padding(top = TimeHeaderHeight)
                     ) {
@@ -444,7 +441,7 @@ private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(36.dp)
             .onFocusChanged { focused = it.isFocused }
             .clip(shape)
             .background(
@@ -549,7 +546,12 @@ private fun PreviewWindow(preview: LivePreview, onError: () -> Unit, modifier: M
         ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
             .build()
-            .apply { volume = 1f }
+            .apply {
+                volume = 1f
+                // The preview must never make the TV change mode (refresh rate or HDR): that showed as the panel
+                // flickering and the guide's lines coming and going while moving between channels.
+                videoChangeFrameRateStrategy = androidx.media3.common.C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+            }
     }
     var buffering by remember { mutableStateOf(true) }
     DisposableEffect(player) {
@@ -597,19 +599,17 @@ private fun PreviewWindow(preview: LivePreview, onError: () -> Unit, modifier: M
 
     Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF14161D))) {
         if (playing != null) {
+            // A TextureView, not a SurfaceView: the picture is drawn in with the rest of the screen, so the TV
+            // doesn't switch into HDR or another mode for a small preview.
             AndroidView(
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        useController = false
+                    android.view.TextureView(ctx).apply {
                         isFocusable = false
                         isFocusableInTouchMode = false
-                        descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        this.player = player
                     }
                 },
+                update = { view -> player.setVideoTextureView(view) },
+                onRelease = { view -> player.clearVideoTextureView(view) },
                 modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }
             )
         }
