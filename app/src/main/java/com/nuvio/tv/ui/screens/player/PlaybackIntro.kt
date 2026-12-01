@@ -79,8 +79,8 @@ fun PlaybackIntroHost() {
             context = hostView.context,
             totalMs = NightPortalMs,
             soundRes = timeline.soundRes,
-            // Noble fork: the sting's big hit (0.70 s into the file) lands as the gold spark flares (~3.2 s).
-            soundDelayMs = MOSAIC_STING_DELAY_MS,
+            // Noble fork: N1's strike (1.75 s into the file) lands as the gold spark flares (3.2 s x 2400/3800 = 2.02 s).
+            soundDelayMs = MOSAIC_NIGHT_DELAY_MS,
             makeRenderer = { PortalRenderer(it, night = true, totalMs = NightPortalMs) }
         ) { PlaybackIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -90,8 +90,8 @@ fun PlaybackIntroHost() {
 
 private const val INTRO_TAG = "NuvioIntro"
 private const val WATCHDOG_EXTRA_MS = 2_500L
-/** Gold spark flare (3200 ms into the Night Portal) minus where the sting's hit sits in its file (700 ms). */
-private const val MOSAIC_STING_DELAY_MS = 3_200L - 700L
+/** Gold spark flare (2021 ms into the 2.4 s Night Portal) minus where N1's strike sits in its file (1750 ms). */
+private const val MOSAIC_NIGHT_DELAY_MS = 270L
 /** Where "nuvio" ends inside its image (its right edge is clear), and "echo"'s height and gap as parts of the word's. */
 private const val WORD_INK_RIGHT = 0.971f
 private const val ECHO_HEIGHT = 0.30f
@@ -281,12 +281,12 @@ internal class IntroTimeline(val seconds: Int) {
     val totalMs = 5000f * scale
 
     /**
-     * Noble fork (1 Dec 2026): Mosaic's oud sting, one file for every length
-     * (scripts/intro/mosaic: `python3 oud_solo.py <outdir>`, take option-r4.wav, then
-     * `ffmpeg -i option-r4.wav -c:a aac -b:a 160k mosaic_sting.m4a`).
+     * Noble fork (1 Dec 2026): Mosaic's short Night Portal sting, N1, one file for every length
+     * (scripts/intro/mosaic: `python3 short_night.py <outdir>`, then
+     * `ffmpeg -i short-n1.wav -c:a aac -b:a 160k mosaic_night.m4a`).
      */
     val soundRes: Int
-        get() = R.raw.mosaic_sting
+        get() = R.raw.mosaic_night
 }
 
 /** Draws one frame of the intro at time [t] (ms). Positions are fractional: nothing snaps. */
