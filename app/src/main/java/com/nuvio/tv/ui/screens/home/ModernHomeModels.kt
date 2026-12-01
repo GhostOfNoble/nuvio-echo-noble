@@ -424,6 +424,14 @@ internal fun buildCatalogItem(
     )
 }
 
+/**
+ * Noble fork (noble.22 test): the IPTV addon's live tiles (Today's Games, My Club) change through the day ("Live now",
+ * the next match). Their link never changes, so the TV kept showing the first picture it loaded. A 5-minute stamp on
+ * the link makes Home fetch a fresh one at most every 5 minutes.
+ */
+private fun freshLiveTile(url: String): String =
+    if ("/tile.svg?" in url) "$url&fresh=${System.currentTimeMillis() / 300_000L}" else url
+
 internal fun buildCollectionFolderItem(
     collection: Collection,
     folder: CollectionFolder,
@@ -438,7 +446,7 @@ internal fun buildCollectionFolderItem(
     // when no cover image is available.
     // GIF URL is only used as an animated overlay on focus (when focusGifEnabled is true).
     // Don't use it as a static poster — it would still animate via Coil's GIF decoder.
-    val imageUrl = firstNonBlank(folder.coverImageUrl, collection.backdropImageUrl)
+    val imageUrl = firstNonBlank(folder.coverImageUrl, collection.backdropImageUrl)?.let(::freshLiveTile)
     val heroBackdrop = firstNonBlank(folder.heroBackdropUrl, folder.coverImageUrl, collection.backdropImageUrl)
 
     return ModernCarouselItem(

@@ -286,7 +286,7 @@ fun LiveScreen(
             viewModel.returningFromFullScreen = false
             viewModel.onReturn()
             repeat(3) { withFrameNanos { } }
-            focusChannels()
+            if (!runCatching { previewFocus.requestFocus() }.getOrDefault(false)) focusChannels()
         } else {
             viewModel.resumePreview()
         }
@@ -313,11 +313,13 @@ fun LiveScreen(
     // Looking later in the guide: Back comes back to now first (declared after, so it goes first).
     BackHandler(enabled = inChannels && cursorSec != null) { cursorSec = null }
     // Full screen: Back shrinks the picture into the guide, onto the channel that's playing.
+    // Noble fork (noble.22 test): focus lands on the preview, so OK goes straight back to full screen.
     BackHandler(enabled = fullScreen) {
         fullScreen = false
         scope.launch {
             zoom.animateTo(0f, zoomSpec)
-            focusChannels()
+            withFrameNanos { }
+            if (!runCatching { previewFocus.requestFocus() }.getOrDefault(false)) focusChannels()
         }
     }
 
@@ -669,10 +671,26 @@ private fun LiveHoldMenu(
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(channel.id) { runCatching { firstFocus.requestFocus() } }
     BackHandler { onDismiss() }
+    // The menu opens while OK is still held. Letting go of that OK must not press the focused button, so OK only
+    // counts once it has been let go and pressed again.
+    var okArmed by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color(0x99000000)),
+            .background(androidx.compose.ui.graphics.Color(0x99000000))
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                    native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                when {
+                    !isOk || okArmed -> false
+                    native.action == AndroidKeyEvent.ACTION_DOWN && native.repeatCount == 0 -> {
+                        okArmed = true
+                        false
+                    }
+                    else -> true // the held OK repeating, or its release
+                }
+            },
         contentAlignment = androidx.compose.ui.Alignment.Center
     ) {
         Column(
@@ -1092,19 +1110,15 @@ private fun PreviewWindow(live: LivePlayer, preview: LivePreview, showVideo: Boo
                 modifier = Modifier.align(Alignment.Center).padding(12.dp)
             )
         }
+        // Noble fork (noble.22 test): live is shown quietly, a small red dot in the corner.
         if (playing != null && !buffering) {
-            Row(
-                modifier = Modifier
-                    .padding(9.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(Modifier.size(6.dp).clip(CircleShape).background(LiveRed))
-                Spacer(Modifier.width(4.dp))
-                Text("LIVE", color = LiveRed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            }
+            Box(
+                Modifier
+                    .padding(10.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(LiveRed.copy(alpha = 0.9f))
+            )
         }
     }
 }
