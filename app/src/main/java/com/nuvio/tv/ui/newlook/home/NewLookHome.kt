@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.newlook.home
 
+import com.nuvio.tv.ui.theme.mosaicSpotlight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -979,8 +980,8 @@ internal fun NewLookHomeContent(
             }
             .then(
                 when {
-                    // Noble fork: Mosaic's page is deep Majorelle rather than near-black.
-                    com.nuvio.tv.ui.theme.isMosaic -> Modifier.background(com.nuvio.tv.ui.theme.Mosaic.PageGradient)
+                    // Noble fork: Mosaic's page is the Majorelle spotlight rather than near-black.
+                    com.nuvio.tv.ui.theme.isMosaic -> Modifier.mosaicSpotlight()
                     settings.homeAmbientBackground -> Modifier.background(PageBase)
                     else -> Modifier.background(PageGradient)
                 }

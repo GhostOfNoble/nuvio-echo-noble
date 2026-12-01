@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -71,26 +72,19 @@ object Mosaic {
     var active: Boolean = false
         internal set
 
-    /** A page with no artwork behind it: deep Majorelle at the top, settling to Night where the rows sit. */
-    val PageGradient = androidx.compose.ui.graphics.Brush.verticalGradient(
-        0f to Color(0xFF15296A),
-        0.4f to Color(0xFF0D1A47),
-        0.75f to Color(0xFF09102E),
-        1f to Night
-    )
-
     /**
-     * The quiet blue over an artwork wash: the artwork's colours still come through, pulled toward Majorelle, and
-     * a little deeper toward the bottom so rows stay readable.
+     * The icon's "soft light": Majorelle lit from the top left (#2C50B4 → #16307F → #0A1640), the one gradient
+     * Mosaic uses for page backgrounds. Every page stays in the brand blue, whatever artwork is on screen.
      */
-    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMajorelleVeil() {
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMajorelleSpotlight() {
+        val reach = kotlin.math.hypot(size.width, size.height) * 0.95f
         drawRect(
-            androidx.compose.ui.graphics.Brush.linearGradient(
-                0f to Color(0xFF1C3D98).copy(alpha = 0.50f),
-                0.6f to Majorelle.copy(alpha = 0.55f),
-                1f to Color(0xFF0A1640).copy(alpha = 0.70f),
-                start = Offset.Zero,
-                end = Offset(size.width, size.height)
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                0f to Color(0xFF2C50B4),
+                0.5f to Majorelle,
+                1f to Color(0xFF0A1640),
+                center = Offset(size.width * 0.15f, size.height * 0.05f),
+                radius = reach
             )
         )
     }
@@ -168,3 +162,8 @@ fun Modifier.zelligeWatermark(spacing: Dp = 72.dp, alpha: Float = 0.045f): Modif
         onDrawBehind { drawPath(path, Mosaic.Cream, alpha = alpha, style = stroke) }
     }
 }
+
+/** A page background in the Majorelle spotlight (see [Mosaic.drawMajorelleSpotlight]). */
+fun Modifier.mosaicSpotlight(): Modifier = this.then(
+    Modifier.drawBehind { with(Mosaic) { drawMajorelleSpotlight() } }
+)

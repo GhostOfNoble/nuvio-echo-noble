@@ -197,7 +197,8 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
                 val rootWidth = root.width
                 val rootHeight = root.height
                 clipPath(path) {
-                    if (wash != null && rootWidth > 0 && rootHeight > 0) {
+                    // Noble fork: Mosaic's glass never picks up the artwork's colours.
+                    if (wash != null && rootWidth > 0 && rootHeight > 0 && !com.nuvio.tv.ui.theme.Mosaic.active) {
                         // The wash covers the whole window: the part behind the glass, scaled to the wash's size.
                         val sx = wash.width / rootWidth.toFloat()
                         val sy = wash.height / rootHeight.toFloat()

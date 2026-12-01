@@ -94,11 +94,15 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
         fade.animateTo(1f, tween(WASH_CROSSFADE_MS))
         previous = null
     }
-    // Noble fork: under Mosaic the wash is veiled in Majorelle blue (and is deep Majorelle before any artwork is in).
+    // Noble fork: under Mosaic the wash is the Majorelle spotlight instead of the artwork.
     val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
         modifier = modifier.drawBehind {
-            if (mosaic && shown == null) drawRect(com.nuvio.tv.ui.theme.Mosaic.PageGradient)
+            // Noble fork: Mosaic keeps every page in the brand blue, so the artwork's colours aren't drawn at all.
+            if (mosaic) {
+                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
+                return@drawBehind
+            }
             val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
             // Read only here: the crossfade redraws the page's background, it never recomposes it.
             val alpha = fade.value
@@ -108,7 +112,6 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
             shown?.let {
                 drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = alpha, filterQuality = FilterQuality.Low)
             }
-            if (mosaic && (shown != null || previous != null)) with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleVeil() }
         }
     )
 }
@@ -127,6 +130,10 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
     val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
         modifier = modifier.drawBehind {
+            if (mosaic) {
+                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
+                return@drawBehind
+            }
             drawRect(
                 brush = Brush.linearGradient(
                     colors = colors,
@@ -141,7 +148,6 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
                     1f to Color.Black.copy(alpha = 0.82f)
                 )
             )
-            if (mosaic) with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleVeil() }
         }
     )
 }
