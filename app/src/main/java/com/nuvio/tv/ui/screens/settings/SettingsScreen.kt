@@ -799,7 +799,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
-                        SettingsVerticalScrollIndicators(state = railListState)
+                        // Noble fork (noble.22 test): no scroll bar on the section list; it ran through the selected row's glass.
+                        // SettingsVerticalScrollIndicators(state = railListState)
                     }
 
                     Box(
