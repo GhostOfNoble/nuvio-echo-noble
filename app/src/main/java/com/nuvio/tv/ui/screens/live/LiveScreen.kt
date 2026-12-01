@@ -1234,10 +1234,10 @@ private fun LiveFullScreen(
     onOk: () -> Unit,
     onMenu: () -> Unit
 ) {
-    val screen = androidx.compose.ui.platform.LocalConfiguration.current
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val fullW = with(density) { screen.screenWidthDp.dp.toPx() }
-    val fullH = with(density) { screen.screenHeightDp.dp.toPx() }
+    // The window's own size (the configuration's screen size can leave a strip at the edge).
+    val root = androidx.compose.ui.platform.LocalView.current.rootView
+    val fullW = root.width.toFloat()
+    val fullH = root.height.toFloat()
     val start = from ?: androidx.compose.ui.geometry.Rect(0f, 0f, fullW, fullH)
     fun lerp(a: Float, b: Float) = a + (b - a) * zoom
     val left = lerp(start.left, 0f)

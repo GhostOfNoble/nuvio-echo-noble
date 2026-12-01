@@ -77,6 +77,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
@@ -867,8 +868,11 @@ private fun KeyboardKeyView(
             KeyboardKey.Options -> KeyIcon(Icons.Default.Settings, R.string.search_kb_options, content)
             KeyboardKey.SwitchPage -> Text(
                 text = if (symbolsPage) "ABC" else "?123",
-                style = MaterialTheme.typography.labelLarge,
-                color = content
+                // One key wide: small enough to sit on one line.
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp),
+                color = content,
+                maxLines = 1,
+                softWrap = false
             )
             KeyboardKey.Done -> Text(
                 text = stringResource(R.string.noble_search_done),
