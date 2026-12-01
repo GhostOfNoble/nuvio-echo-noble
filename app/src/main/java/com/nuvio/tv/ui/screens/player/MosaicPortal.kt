@@ -345,7 +345,10 @@ fun LaunchIntroHost() {
         val intro = IntroSurfaceView(
             context = hostView.context,
             totalMs = PortalLaunchMs,
-            soundRes = null,
+            // Noble fork (Nabil, 1 Dec): the same Mosaic sting as the Night Portal. Its big hit (0.70 s into the
+            // file) lands as the star locks and the play button pops (1.6 s).
+            soundRes = com.nuvio.tv.R.raw.mosaic_sting,
+            soundDelayMs = 1_600L - 700L,
             makeRenderer = { PortalRenderer(it, night = false) }
         ) { LaunchIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
