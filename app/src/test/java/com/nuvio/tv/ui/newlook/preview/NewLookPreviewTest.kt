@@ -848,10 +848,16 @@ class NewLookPreviewTest {
         fun at(daysAhead: Long, h: Int, m: Int) = today.plusDays(daysAhead).atTime(h, m)
             .atZone(java.time.ZoneId.of("Europe/London")).toInstant().toString()
         val art = names("trend", "Weapons", "Sinners", "F1", "Dune", "Oppenheimer", "Barbie")
+        // Real competition logos, as the addon sends them (ESPN's scoreboard, fetched on the build machine).
+        val compLogos = mapOf(
+            "Premier League" to "eng.1", "UEFA Champions League" to "uefa.champions", "Carabao Cup" to "eng.league_cup",
+            "FA Cup" to "eng.fa", "La Liga" to "esp.1", "Bundesliga" to "ger.1", "UEFA Europa League" to "uefa.europa",
+            "Europa League" to "uefa.europa"
+        ).mapValues { EspnArt.leagueLogo(it.value) }
         fun match(i: Int, name: String, comp: String, venue: String, released: String, status: String? = null) = MetaPreview(
             id = "xtl:fb_my:${2000 + i}", type = ContentType.TV, rawType = "tv", name = name,
             poster = null, posterShape = PosterShape.POSTER,
-            background = art[i % art.size].backdropUrl, logo = null,
+            background = art[i % art.size].backdropUrl, logo = compLogos[comp],
             description = "$comp · $venue", releaseInfo = null, imdbRating = null, genres = emptyList(),
             released = released, status = status
         )
@@ -1577,6 +1583,7 @@ class NewLookPreviewTest {
 private object PreviewArt : Interceptor {
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val url = chain.request.data as? String ?: return chain.proceed()
+        EspnArt.bitmap(url)?.let { return SuccessResult(image = it.asImage(), request = chain.request, dataSource = DataSource.NETWORK) }
         if (!url.startsWith("https://preview.nuvio/")) return chain.proceed()
         val parts = url.removePrefix("https://preview.nuvio/").split('/')
         val kind = parts[0]
@@ -1634,5 +1641,43 @@ private object PreviewArt : Interceptor {
         val paint = Paint().apply { this.typeface = typeface; textSize = max }
         val measured = paint.measureText(text)
         return if (measured <= width) max else max * width / measured
+    }
+}
+
+/**
+ * Noble fork: real ESPN artwork for the match screens, fetched on the build machine, so sign-off pictures show
+ * the same competition logos as the TV. Each image is also saved next to the screenshots (espn-*.png).
+ */
+private object EspnArt {
+    private val logos = mutableMapOf<String, String?>()
+    private val bitmaps = mutableMapOf<String, Bitmap?>()
+
+    private fun get(url: String): ByteArray? = runCatching {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000; c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0")
+        c.inputStream.use { it.readBytes() }
+    }.getOrNull()
+
+    private fun save(name: String, bytes: ByteArray) = runCatching {
+        val dir = java.io.File("build/newlook-preview").apply { mkdirs() }
+        java.io.File(dir, "espn-" + name.lowercase().replace(Regex("[^a-z0-9]+"), "-") + ".png").writeBytes(bytes)
+    }
+
+    /** The competition's logo URL from ESPN's scoreboard; also saves the crests of that day's teams. */
+    fun leagueLogo(code: String): String? = logos.getOrPut(code) {
+        val json = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$code/scoreboard")?.toString(Charsets.UTF_8)
+            ?: return@getOrPut null
+        Regex("\"team\":\\{[^{}]*?\"displayName\":\"([^\"]+)\"[^{}]*?\"logo\":\"(https://[^\"]+)\"")
+            .findAll(json).take(8).forEach { m -> get(m.groupValues[2])?.let { save("team-" + m.groupValues[1], it) } }
+        Regex("\"logos\":\\[\\{[^}]*?\"href\":\"(https://[^\"]+)\"").find(json)?.groupValues?.get(1)
+            ?.also { url -> get(url)?.let { save("league-$code", it) } }
+    }
+
+    fun bitmap(url: String): Bitmap? {
+        if (!Regex("^https://[a-z0-9.]*espncdn\\.com/").containsMatchIn(url)) return null
+        return bitmaps.getOrPut(url) {
+            get(url)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
     }
 }
