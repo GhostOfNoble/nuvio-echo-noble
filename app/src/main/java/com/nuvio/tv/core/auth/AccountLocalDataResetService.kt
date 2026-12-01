@@ -50,7 +50,7 @@ class AccountLocalDataResetService @Inject constructor(
     }
 
     private fun isAccountFile(file: File): Boolean {
-        return file.name == "cw_enrichment" ||
+        return file.name == "cw_enrichment" || file.name == "cw_enrichment_v2" ||
             file.name == "plugin_code" ||
             file.name.startsWith("plugin_code_p")
     }

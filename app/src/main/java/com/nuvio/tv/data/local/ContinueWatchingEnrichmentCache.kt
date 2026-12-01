@@ -91,11 +91,21 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
     private val _snapshotVersion = kotlinx.coroutines.flow.MutableStateFlow(0)
     val snapshotVersion: kotlinx.coroutines.flow.StateFlow<Int> = _snapshotVersion
 
+    /**
+     * Noble fork: v2. Details saved while the metadata addon was set to Turkish kept showing (The Pitt's episode
+     * description on the Continue Watching hero); a new folder makes every title look its details up again once,
+     * in the language set now. The old folder is deleted; it only held a local copy.
+     */
+    private fun cacheDir(): File {
+        File(context.filesDir, "cw_enrichment").takeIf { it.exists() }?.deleteRecursively()
+        return File(context.filesDir, "cw_enrichment_v2")
+    }
+
     // --- Next Up snapshot cache ---
 
     private fun nextUpFile(): File {
         val profileId = profileManager.activeProfileId.value
-        val dir = File(context.filesDir, "cw_enrichment")
+        val dir = cacheDir()
         dir.mkdirs()
         return File(dir, "nextup_${profileId}.json")
     }
@@ -142,7 +152,7 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
 
     private fun inProgressFile(): File {
         val profileId = profileManager.activeProfileId.value
-        val dir = File(context.filesDir, "cw_enrichment")
+        val dir = cacheDir()
         dir.mkdirs()
         return File(dir, "inprogress_${profileId}.json")
     }

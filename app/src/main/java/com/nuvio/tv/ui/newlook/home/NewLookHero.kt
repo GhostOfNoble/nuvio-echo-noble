@@ -205,6 +205,8 @@ internal fun HeroWindow(
                     model = remember(url) { ImageRequest.Builder(context).data(url).build() },
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    // Noble fork: crop from the bottom, so heads and titles at the top of the art stay in frame.
+                    alignment = Alignment.TopCenter,
                     onSuccess = { backdropShown = true },
                     modifier = Modifier.fillMaxSize()
                 )

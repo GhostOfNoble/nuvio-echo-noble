@@ -413,14 +413,18 @@ class NewLookPreviewTest {
         shot("51a-search-genre-shows-on-focus")
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
         shot("51a2-search-genre-sorts")
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 600)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("51a2b-search-genre-titles")
+        // Back steps out: the titles, then the sorts, then the genres.
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
         // Up to the search box in the title row; OK opens the pop-up keyboard.
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
         settle(400)
         shot("51a3-search-box-focused")
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 800)
         shot("51b-search-keyboard-open")
-        // The "123 é" key: numbers, punctuation and accents on the same keys; again to come back.
+        // The "?123" key: numbers, punctuation and accents on the same keys; again to come back.
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
         shot("51c-search-numbers-page")
@@ -433,11 +437,11 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300)
         repeat(4) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
+        // Noble fork: the ?123 key takes one column now, so n sits right under u.
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 300) }
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 300)
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 300)
         repeat(2) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 300) }
-        repeat(5) { key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 300) }
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 300) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1500)
         shot("52-search-typed-dune")
         assertEquals("dune", searchState.value.query)
@@ -637,6 +641,11 @@ class NewLookPreviewTest {
         repeat(4) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
         settle(600)
         shot("68-live-preview-focused")
+        // OK: the preview grows to fill the screen (here there's no stream, so no picture); Back shrinks it back.
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1500)
+        shot("69-live-full-screen")
+        key(KeyEvent.KEYCODE_BACK, settleMs = 1200)
+        shot("69b-live-back-from-full-screen")
     }
 
     @Test
@@ -676,8 +685,9 @@ class NewLookPreviewTest {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->
             com.nuvio.tv.core.bins.BinEntry(
-                id = m.id, type = m.rawType, name = m.name, poster = m.poster, background = m.background,
-                releaseInfo = m.releaseInfo, addedAt = 1_000L + i, order = i
+                id = m.id, type = if (prefix == "pt" || prefix == "rw") "series" else m.rawType, name = m.name, poster = m.poster,
+                background = m.background, releaseInfo = m.releaseInfo, addedAt = 1_000L + i, order = i,
+                genres = listOf(listOf("Drama", "Thriller", "Sci-Fi", "Comedy")[i % 4])
             )
         }
         val now = System.currentTimeMillis()
@@ -732,54 +742,24 @@ class NewLookPreviewTest {
         // The bins' backdrops cycle forever; the clock moves only when the test says so.
         rule.mainClock.autoAdvance = false
         settle(2500)
-        shot("61-library-bins")
-        assertFocused("Horror Binge")
-
-        // Up from a bin reaches its star; OK stars it (only one bin is starred).
-        key(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertFocused("Sci-Fi Comfort")
-        key(KeyEvent.KEYCODE_DPAD_UP)
-        assertFocused("star:Sci-Fi Comfort")
-        shot("62-library-star-focused")
+        // Noble fork: the Library is one Watchlist, every saved title once, with All / Films / Shows, a category
+        // and the order across the top.
+        shot("72-library-watchlist")
+        repeat(3) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
+        settle(400)
+        shot("72a-library-watchlist-filters")
+        // Shows only.
+        repeat(2) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 400) }
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
-        assertEquals(listOf("scifi"), bins.flow.value.bins.filter { it.starred }.map { it.id })
-        shot("63-library-starred")
-        key(KeyEvent.KEYCODE_DPAD_DOWN)
-        assertFocused("Sci-Fi Comfort")
-
-        // The pills: Custom order opens up to show its name; the pills after it slide over.
-        key(KeyEvent.KEYCODE_DPAD_UP); key(KeyEvent.KEYCODE_DPAD_UP)
-        repeat(4) { key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 500) }
-        settle(600)
-        rule.onAllNodesWithText("Create bin", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue("Create bin label shows", it.isNotEmpty()) }
-        shot("64-library-create-focused")
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
-        rule.onAllNodesWithText("Custom order", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue("Custom order label shows", it.isNotEmpty()) }
-        shot("65-library-custom-order-focused")
-
-        // Custom order: pick a bin, pick another, and they swap.
+        shot("72b-library-watchlist-shows")
+        assertTrue(viewModel.uiState.value.openTitles.all { it.entry.type == "series" })
+        // A category.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 400)
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1000)
+        shot("72c-library-watchlist-categories")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400)
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
-        val first = focusedBinName()
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 800)
-        shot("66-library-picked")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT)
-        val second = focusedBinName()
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1500)
-        shot("67-library-swapped")
-        val order = com.nuvio.tv.core.bins.BinsReducer.sortedBins(bins.flow.value.bins, com.nuvio.tv.core.bins.BinSort.CUSTOM).map { it.name }
-        assertTrue("$first and $second swapped in $order", order.indexOf(first) == order.indexOf(second) + 1)
-        assertFocused(first)
-        key(KeyEvent.KEYCODE_BACK, settleMs = 1200)
-
-        // Open a bin, then come back to it.
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1800)
-        shot("68-library-open-bin")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900); key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
-        shot("69-library-bin-scrolled")
-        key(KeyEvent.KEYCODE_BACK, settleMs = 1500)
-        assertFocused(first)
-
+        shot("72d-library-watchlist-category-picked")
         // (Create bin's dialog is checked on a device: a focused text field's cursor never lets this test idle.)
         assertTrue(opened == null)
     }

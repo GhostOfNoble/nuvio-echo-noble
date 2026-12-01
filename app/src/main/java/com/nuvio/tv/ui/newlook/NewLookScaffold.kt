@@ -97,6 +97,8 @@ class NewLookChrome internal constructor(
     val rootRoutes: Set<String>,
     private val menuFocusedState: State,
     private val focusTopBarAction: () -> Unit,
+    private val backOpensMenuState: androidx.compose.runtime.State<Boolean>,
+    private val immersiveState: androidx.compose.runtime.MutableState<Boolean>,
     private val topBarContent: @Composable (onDown: () -> Unit, modifier: Modifier) -> Unit,
     private val pageScroll: androidx.compose.runtime.MutableFloatState
 ) {
@@ -121,6 +123,21 @@ class NewLookChrome internal constructor(
 
     /** Menu on top: moves focus to the current screen's tab (Up from Home's window). */
     fun focusTopBar() = focusTopBarAction()
+
+    /**
+     * Noble fork: Back on a section (Search, Live, Calendar...) lands on that section's menu icon, never on Home. The
+     * nav host's own Back outranks the scaffold's, so each section asks for this itself (see rootScreen).
+     */
+    val backOpensMenu: Boolean get() = backOpensMenuState.value && !menuFocusedState.any
+
+    fun openMenu() = focusTopBarAction()
+
+    /** Noble fork: a screen showing something full screen (Live's zoomed-out picture); the menu stays out of it. */
+    var immersive: Boolean
+        get() = immersiveState.value
+        set(value) {
+            immersiveState.value = value
+        }
 
     /** Menu on top: the glass tab bar, for Home to place in its page. [onDown] is where Down goes from it. */
     @Composable
@@ -302,7 +319,12 @@ internal fun NewLookScaffold(
     // and focus stays on the item, as when resting on it.
     fun click(route: String) {
         focusNavJob?.cancel()
-        if (route == latestRoute.value) return
+        if (route == latestRoute.value) {
+            // Noble fork: OK on Home while on Home takes the page back to the top (the only menu item that does
+            // anything on OK); focus stays on the menu.
+            if (route == Screen.Home.route) navigateToRoute(route)
+            return
+        }
         menuHoldRoute = route
         menuHoldUntilMs = android.os.SystemClock.elapsedRealtime() + MENU_HOLD_FOCUS_MS
         onNavigate(route)
@@ -358,6 +380,8 @@ internal fun NewLookScaffold(
     // current route), never the ones from when it was made.
     val latestTopBar by rememberUpdatedState(topBar)
     val latestOpenMenu by rememberUpdatedState(::openMenu)
+    val immersiveState = remember { mutableStateOf(false) }
+    val backOpensMenuState = rememberUpdatedState(showMenu && !immersiveState.value)
     // Root screens make room for the sidebar only while it stays on screen; hidden or on top, they use the full
     // width (Genres and Search had a wasted column on the left).
     val sidebarInset = if (!menuOnTop && !hideMenu) NuvioLayout.tokens.sidebarContentOffset else 0.dp
@@ -369,6 +393,8 @@ internal fun NewLookScaffold(
             rootRoutes = rootRoutes,
             menuFocusedState = focusState,
             focusTopBarAction = { latestOpenMenu() },
+            backOpensMenuState = backOpensMenuState,
+            immersiveState = immersiveState,
             topBarContent = { onDown, modifier -> latestTopBar(onDown, modifier) },
             pageScroll = pageScroll
         )
@@ -461,7 +487,7 @@ internal fun NewLookScaffold(
             }
         }
 
-        if (showMenu && !menuOnTop) {
+        if (showMenu && !menuOnTop && !immersiveState.value) {
             val shown = !hideMenu || focusState.any
             val reveal by animateFloatAsState(
                 targetValue = if (shown) 1f else 0f,
@@ -516,7 +542,7 @@ internal fun NewLookScaffold(
             }
         }
 
-        if (showMenu && menuOnTop && !onHome && overlayBarShown) {
+        if (showMenu && menuOnTop && !onHome && overlayBarShown && !immersiveState.value) {
             // The bar over a non-Home screen, with a scrim from the top.
             Box(
                 modifier = Modifier

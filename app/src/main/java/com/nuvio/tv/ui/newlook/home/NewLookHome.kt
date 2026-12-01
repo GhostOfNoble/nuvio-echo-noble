@@ -841,14 +841,27 @@ internal fun NewLookHomeContent(
         val item = row.items.firstOrNull { it.key == focusedCard?.second } ?: return@run null
         val cw = (item.payload as? ModernPayload.ContinueWatching)?.item ?: return@run null
         val preview = item.heroPreview
-        val backdrop = when (cw) {
-            is ContinueWatchingItem.InProgress -> cw.progress.backdrop ?: preview.backdrop ?: cw.episodeThumbnail
-            is ContinueWatchingItem.NextUp -> cw.info.backdrop ?: preview.backdrop ?: cw.info.thumbnail
+        // Noble fork: wide art only. A title saved without a backdrop fell back to its portrait poster, which the
+        // wide window cropped to a strip (Silo, noble.18). Then the same title's art from another row, then the
+        // episode still; with none of those the hero keeps its own slide.
+        val contentId = when (cw) {
+            is ContinueWatchingItem.InProgress -> cw.progress.contentId
+            is ContinueWatchingItem.NextUp -> cw.info.contentId
         }
+        val fromRows = rows.firstNotNullOfOrNull { r ->
+            r.items.firstNotNullOfOrNull { other ->
+                (other.payload as? ModernPayload.Catalog)?.takeIf { it.itemId == contentId }
+                    ?.let { other.heroPreview.backdrop?.takeIf { url -> url.isNotBlank() } }
+            }
+        }
+        val backdrop = when (cw) {
+            is ContinueWatchingItem.InProgress -> cw.progress.backdrop ?: preview.backdrop ?: fromRows ?: cw.episodeThumbnail
+            is ContinueWatchingItem.NextUp -> cw.info.backdrop ?: preview.backdrop ?: fromRows ?: cw.info.thumbnail
+        }?.takeIf { it.isNotBlank() } ?: return@run null
         HeroSlide(
             key = "cw:" + item.key,
             title = preview.title.ifBlank { item.title },
-            backdrop = backdrop ?: item.imageUrl,
+            backdrop = backdrop,
             logo = preview.logo,
             // Next up is always a show; in progress says which it is.
             typeLabel = when (cw) {
@@ -932,8 +945,14 @@ internal fun NewLookHomeContent(
         advanceHighlight()
     }
 
-    // Noble fork: Back goes straight out to the menu from anywhere on Home (the scaffold opens it), as on every page:
-    // no jumping back to the start of a row or up to the top first. Back on the menu exits.
+    // Noble fork: Back steps out one level at a time: along a row, to its start; from a row's start (or the hero),
+    // out to the menu (the scaffold opens it). Never up to the top. Back on the menu exits.
+    BackHandler(enabled = area == HomeArea.ROWS && focusedCard != null && (cols[focusedRowKey] ?: 0) > 0) {
+        val key = focusedRowKey ?: return@BackHandler
+        val index = rows.indexOfFirst { it.key == key }
+        scope.launch { rowStates[key]?.scrollToItem(0) }
+        focusRow(index, 0)
+    }
 
     // ---- Layout ----
     val contentFocusRequester = LocalContentFocusRequester.current

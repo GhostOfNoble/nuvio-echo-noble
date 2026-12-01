@@ -204,15 +204,30 @@ fun GenresScreen(
     val screenStart = NoblePage.Start - edgeShift
     val gridStartWide = GridStartWide - edgeShift
     val inGrid = zone == GenresZone.GRID
-    // The two lists stay put, at the same size, until the grid is browsed; then they make way for the details.
-    val listsX = animateDpAsState(
-        targetValue = if (inGrid) screenStart - ListWidth else screenStart,
-        animationSpec = slide, label = "listsX"
+    val inEntries = zone == GenresZone.ENTRIES
+    // Noble fork (noble.18 feedback): Right from a genre slides the genres away, so the sorts take their place and the
+    // grid moves in to show four columns; into the titles, the sorts go too and the details take their place.
+    val genresX = animateDpAsState(
+        targetValue = if (inGrid || inEntries) screenStart - ListWidth else screenStart,
+        animationSpec = slide, label = "genresX"
     )
-    val listsAlpha = animateFloatAsState(if (inGrid) 0f else 1f, fade, label = "listsAlpha")
+    val genresAlpha = animateFloatAsState(if (inGrid || inEntries) 0f else 1f, fade, label = "genresAlpha")
+    val entriesX = animateDpAsState(
+        targetValue = when {
+            inGrid -> screenStart - ListWidth
+            inEntries -> screenStart
+            else -> screenStart + ListWidth + ColumnGap
+        },
+        animationSpec = slide, label = "entriesX"
+    )
+    val entriesAlpha = animateFloatAsState(if (inGrid) 0f else 1f, fade, label = "entriesAlpha")
     val panelAlpha = animateFloatAsState(if (inGrid) 1f else 0f, fade, label = "panelAlpha")
     val gridX = animateDpAsState(
-        targetValue = if (inGrid) gridStartWide else screenStart + ListWidth * 2 + ColumnGap + GridGapFromList,
+        targetValue = when {
+            inGrid -> gridStartWide
+            inEntries -> screenStart + ListWidth + GridGapFromList
+            else -> screenStart + ListWidth * 2 + ColumnGap + GridGapFromList
+        },
         animationSpec = slide, label = "gridX"
     )
 
@@ -255,7 +270,7 @@ fun GenresScreen(
                         zone = GenresZone.GENRES
                         runCatching { genreFocus.requestFocus() }.isSuccess
                     },
-                    modifier = Modifier.width(ListWidth + 40.dp)
+                    modifier = Modifier.width(ListWidth)
                 )
                 Spacer(Modifier.width(ColumnGap))
             }
@@ -310,8 +325,8 @@ fun GenresScreen(
         ListPanel(
             scroll = genreScroll,
             modifier = Modifier
-                .offset { IntOffset(listsX.value.roundToPx(), NoblePage.ContentTop.roundToPx()) }
-                .graphicsLayer { alpha = listsAlpha.value }
+                .offset { IntOffset(genresX.value.roundToPx(), NoblePage.ContentTop.roundToPx()) }
+                .graphicsLayer { alpha = genresAlpha.value }
         ) {
             state.genres.forEachIndexed { index, genre ->
                 val selected = index == state.selectedGenreIndex
@@ -352,8 +367,8 @@ fun GenresScreen(
         ListPanel(
             scroll = entryScroll,
             modifier = Modifier
-                .offset { IntOffset((listsX.value + ListWidth + ColumnGap).roundToPx(), NoblePage.ContentTop.roundToPx()) }
-                .graphicsLayer { alpha = listsAlpha.value }
+                .offset { IntOffset(entriesX.value.roundToPx(), NoblePage.ContentTop.roundToPx()) }
+                .graphicsLayer { alpha = entriesAlpha.value }
         ) {
             state.entries.forEachIndexed { index, entry ->
                 val selected = index == state.selectedEntryIndex

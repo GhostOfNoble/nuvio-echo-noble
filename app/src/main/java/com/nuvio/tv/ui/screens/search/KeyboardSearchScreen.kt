@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Backspace
+import androidx.compose.material.icons.filled.SpaceBar
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
@@ -127,6 +128,8 @@ private sealed interface KeyboardKey {
     data object SwitchPage : KeyboardKey
     /** Noble fork: done typing: on to the results. */
     data object Done : KeyboardKey
+    /** Noble fork: empties the box in one press. */
+    data object Clear : KeyboardKey
 }
 
 /**
@@ -137,14 +140,14 @@ private fun chars(text: String) = text.map { KeyboardKey.Character(it) to 1 }
 private val letterRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
     chars("qwertyuiop"),
     chars("asdfghjkl'"),
-    listOf(KeyboardKey.SwitchPage to 2) + chars("zxcvbnm") + listOf(KeyboardKey.Backspace to 1),
-    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+    listOf(KeyboardKey.SwitchPage to 1) + chars("zxcvbnm") + listOf(KeyboardKey.Backspace to 2),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Clear to 2, KeyboardKey.Space to 4, KeyboardKey.Done to 3)
 )
 private val symbolRows: List<List<Pair<KeyboardKey, Int>>> = listOf(
     chars("1234567890"),
     chars("-&:.,!?()+"),
-    listOf(KeyboardKey.SwitchPage to 2) + chars("éèàçôüñ") + listOf(KeyboardKey.Backspace to 1),
-    listOf(KeyboardKey.Voice to 1, KeyboardKey.Space to 6, KeyboardKey.Done to 3)
+    listOf(KeyboardKey.SwitchPage to 1) + chars("éèàçôüñ") + listOf(KeyboardKey.Backspace to 2),
+    listOf(KeyboardKey.Voice to 1, KeyboardKey.Clear to 2, KeyboardKey.Space to 4, KeyboardKey.Done to 3)
 )
 private val maxKeys = maxOf(letterRows.sumOf { it.size }, symbolRows.sumOf { it.size })
 
@@ -220,6 +223,7 @@ fun KeyboardSearchScreen(
             is KeyboardKey.Character -> setQuery(current + key.char)
             KeyboardKey.Space -> if (current.isNotBlank() && !current.endsWith(' ')) setQuery("$current ")
             KeyboardKey.Backspace -> if (current.isNotEmpty()) setQuery(current.dropLast(1))
+            KeyboardKey.Clear -> if (current.isNotEmpty()) setQuery("")
             KeyboardKey.Voice, KeyboardKey.Options, KeyboardKey.SwitchPage, KeyboardKey.Done -> Unit
         }
     }
@@ -477,7 +481,7 @@ fun KeyboardSearchScreen(
                     val first = leftRows.indexOfFirst { !it.heading }
                     first >= 0 && runCatching { keywordRequesters[first].requestFocus() }.isSuccess
                 },
-                modifier = Modifier.width(com.nuvio.tv.ui.newlook.NoblePage.ListWidth + 40.dp)
+                modifier = Modifier.width(com.nuvio.tv.ui.newlook.NoblePage.ListWidth)
             )
         }
         Column(
@@ -761,7 +765,8 @@ internal fun NobleSearchBox(
         Icon(
             imageVector = if (listening) Icons.Default.Mic else Icons.Default.Search,
             contentDescription = null,
-            tint = if (focused || listening) Color.White else colors.TextSecondary,
+            // Noble fork: bright at rest too (it read as greyed out).
+            tint = if (focused || listening) Color.White else colors.TextPrimary,
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -775,7 +780,6 @@ internal fun NobleSearchBox(
             style = MaterialTheme.typography.titleSmall,
             color = when {
                 focused -> Color.White
-                query.isEmpty() || listening -> colors.TextTertiary
                 else -> colors.TextPrimary
             },
             maxLines = 1,
@@ -851,8 +855,10 @@ private fun KeyboardKeyView(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                 color = content
             )
-            KeyboardKey.Space -> Text(
-                text = stringResource(R.string.search_kb_space),
+            // Noble fork: the usual space-bar mark, not a word.
+            KeyboardKey.Space -> KeyIcon(Icons.Default.SpaceBar, R.string.search_kb_space, content)
+            KeyboardKey.Clear -> Text(
+                text = stringResource(R.string.noble_search_clear),
                 style = MaterialTheme.typography.labelLarge,
                 color = content
             )
@@ -860,7 +866,7 @@ private fun KeyboardKeyView(
             KeyboardKey.Backspace -> KeyIcon(Icons.AutoMirrored.Filled.Backspace, R.string.search_kb_delete, content)
             KeyboardKey.Options -> KeyIcon(Icons.Default.Settings, R.string.search_kb_options, content)
             KeyboardKey.SwitchPage -> Text(
-                text = if (symbolsPage) "ABC" else "123 é",
+                text = if (symbolsPage) "ABC" else "?123",
                 style = MaterialTheme.typography.labelLarge,
                 color = content
             )
