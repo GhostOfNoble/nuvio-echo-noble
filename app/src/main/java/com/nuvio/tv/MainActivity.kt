@@ -703,6 +703,7 @@ open class MainActivity : ComponentActivity() {
                         ) {
                         ProfileSelectionScreen(
                             onProfileClicked = {
+                                com.nuvio.tv.core.noble.StartupTimer.onProfilePicked()
                                 splashTriggered = true
                             },
                             onProfileSelectionFailed = {

@@ -464,11 +464,13 @@ internal fun NewLookHomeContent(
     LaunchedEffect(sourcesIn, rowLayout) {
         if (sourcesIn) {
             delay(SETTLE_QUIET_MS)
+            com.nuvio.tv.core.noble.StartupTimer.onHomeSettled(cap = false)
             currentOnSettled()
         }
     }
     LaunchedEffect(Unit) {
         delay(SETTLE_CAP_MS)
+        com.nuvio.tv.core.noble.StartupTimer.onHomeSettled(cap = true)
         currentOnSettled()
     }
 

@@ -17,6 +17,7 @@ object PlayTimer {
     private const val KEY_ON = "on"
 
     @Volatile private var appContext: Context? = null
+    internal val context: Context? get() = appContext
     @Volatile private var startedAt = 0L
     @Volatile private var sourceAt = 0L
     @Volatile private var playerAt = 0L

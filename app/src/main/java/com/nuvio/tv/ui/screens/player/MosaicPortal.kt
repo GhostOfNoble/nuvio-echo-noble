@@ -325,6 +325,7 @@ object LaunchIntroState {
 
     fun finish() {
         _active.value = false
+        com.nuvio.tv.core.noble.StartupTimer.onPortalDone()
     }
 }
 

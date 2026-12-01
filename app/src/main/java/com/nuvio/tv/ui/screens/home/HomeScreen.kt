@@ -186,6 +186,7 @@ fun HomeScreen(
             // When addons are installed, require at least one catalog row.
             (hasCatalogContent || uiState.installedAddonsCount == 0)
         ) {
+            com.nuvio.tv.core.noble.StartupTimer.onHomeGate(timeout = false)
             Log.d("HomeGate", "RELEASE: catalogs=$hasCatalogContent cwResolved=$initialCwResolved cwItems=${uiState.continueWatchingItems.size} addons=${uiState.installedAddonsCount}")
             homeStableGateReleased = true
         }
@@ -198,6 +199,7 @@ fun HomeScreen(
         // no addons at all.
         delay(HOME_STABLE_GATE_TIMEOUT_MS)
         if (!homeStableGateReleased) {
+            com.nuvio.tv.core.noble.StartupTimer.onHomeGate(timeout = true)
             Log.d("HomeGate", "RELEASE timeout: isLoading=${uiState.isLoading} cwResolved=$initialCwResolved catalogs=$hasCatalogContent cwItems=${uiState.continueWatchingItems.size}")
             homeStableGateReleased = true
         }
@@ -230,6 +232,7 @@ fun HomeScreen(
     )
     LaunchedEffect(showStartupLoader, startupLoadingState) {
         if (!showStartupLoader) {
+            com.nuvio.tv.core.noble.StartupTimer.onHomeShown()
             startupLoadingState?.complete = true
         }
     }
