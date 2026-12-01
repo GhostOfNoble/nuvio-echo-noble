@@ -1148,7 +1148,10 @@ internal fun NewLookHomeContent(
                         // The page's scroll past the top while the hero is still on screen.
                         backdropShift = {
                             if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 0f
-                        }
+                        },
+                        // Noble fork (Nabil, 1 Dec): on any row but Continue Watching the hero goes, leaving the
+                        // page's ambient colour.
+                        shown = !(area == HomeArea.ROWS && focusedCard != null && cwHeroSlide == null)
                     )
                 }
                 itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.kind }) { rowIndex, row ->
@@ -1432,8 +1435,10 @@ private fun HeroBlock(
     topBar: (@Composable (Modifier) -> Unit)?,
     topBarVisible: Boolean,
     edgeToEdge: Boolean = false,
-    backdropShift: () -> Float = { 0f }
+    backdropShift: () -> Float = { 0f },
+    shown: Boolean = true
 ) {
+    val heroAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "heroShown")
     val underBar = menuOnTop && !hideMenu
     val top = if (underBar) NewLookLayout.WindowTopUnderBar else NewLookLayout.WindowTop
     val height = if (underBar) NewLookLayout.WindowHeightUnderBar else NewLookLayout.WindowHeight
@@ -1458,6 +1463,7 @@ private fun HeroBlock(
             AmbientGlow(
                 color = tint,
                 modifier = Modifier
+                    .graphicsLayer { alpha = heroAlpha }
                     .offset { IntOffset(contentStart.roundToPx(), top.roundToPx()) }
                     .size(width, height)
             )
@@ -1493,8 +1499,10 @@ private fun HeroBlock(
                             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -dropPx) }
                         }
                         .onFocusChanged { if (!it.hasFocus) onHeroFocus(false, 0) }
+                        .graphicsLayer { alpha = heroAlpha }
                 } else {
                     Modifier
+                        .graphicsLayer { alpha = heroAlpha }
                         .offset(x = contentStart, y = top)
                         .size(width, height)
                         .onFocusChanged { if (!it.hasFocus) onHeroFocus(false, 0) }

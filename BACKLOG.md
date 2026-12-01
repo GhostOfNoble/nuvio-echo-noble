@@ -69,6 +69,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 - Movies/Shows/Anime/All pills look greyed and inconsistent: make them clear like the search box.
 - Accessibility: "Mum mode" and "Home rows in Mum mode" should be one Mum mode group.
 - Refine the overlap between Home Back steps and section Back.
+- Home: on any row other than Continue Watching the hero fades out, leaving only the ambient colour (Nabil, 1 Dec 02:23).
 - OK: Settings order, Library/Watchlist, keyboard, row Back steps, Home OK goes to top.
 
 ## From noble.18 test (30 Nov 23:50)
