@@ -1096,6 +1096,7 @@ open class MainActivity : ComponentActivity() {
                         onFeedbackShown = updateViewModel::consumeFeedbackMessage
                     ) {
                         val handleSwitchProfile = {
+                            com.nuvio.tv.ui.screens.home.HomeShownThisRun.shown = false
                             startupSession++
                             splashTriggered = false
                             profileSwitchedManually = true

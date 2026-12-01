@@ -676,6 +676,8 @@ internal fun NewLookHomeContent(
     }
 
     // Sidebar's Home pressed while on Home: back to the top.
+    // ---- Page scrolling ----
+    val listState = rememberLazyListState(memory.scrollIndex, memory.scrollOffset)
     val scrollToTop by source.scrollToTop.collectAsState()
     var seenScrollToTop by remember { mutableIntStateOf(scrollToTop) }
     LaunchedEffect(scrollToTop) {
@@ -683,12 +685,15 @@ internal fun NewLookHomeContent(
             seenScrollToTop = scrollToTop
             cols.clear()
             rowStates.values.forEach { it.scrollToItem(0) }
-            focusHero(0)
+            if (chrome?.menuFocused == true) {
+                // Noble fork (noble.22 test): OK on the Home icon takes the page to the top; focus stays on the icon.
+                area = HomeArea.HERO
+                listState.scrollToItem(0)
+            } else {
+                focusHero(0)
+            }
         }
     }
-
-    // ---- Page scrolling ----
-    val listState = rememberLazyListState(memory.scrollIndex, memory.scrollOffset)
     LaunchedEffect(listState, chrome) {
         snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
             .collect { (index, offset) ->

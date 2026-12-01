@@ -77,6 +77,11 @@ private data class HomePosterOptionsTarget(
 
 private const val HOME_STABLE_GATE_TIMEOUT_MS = 5_000L
 
+/** Noble fork: Home has been on screen in this run of the app (reset when the profile changes). */
+internal object HomeShownThisRun {
+    @Volatile var shown = false
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -127,13 +132,13 @@ fun HomeScreen(
     val modernPresentationReady =
         modernPresentation.rows.list.isNotEmpty() ||
             (uiState.heroSectionEnabled && hasHeroContent && !hasCatalogContent && !hasCollectionContent)
-    var showHomeContentWithAnimation by rememberSaveable { mutableStateOf(false) }
-    var hasShownInitialHomeContent by rememberSaveable { mutableStateOf(false) }
+    var showHomeContentWithAnimation by rememberSaveable { mutableStateOf(HomeShownThisRun.shown) }
+    var hasShownInitialHomeContent by rememberSaveable { mutableStateOf(HomeShownThisRun.shown) }
     // Once we've shown stable home content, never go back to loading gate.
-    var homeStableGateReleased by rememberSaveable { mutableStateOf(false) }
+    var homeStableGateReleased by rememberSaveable { mutableStateOf(HomeShownThisRun.shown) }
     // Home is built (hidden, under the splash) once the gate releases, and shown once its rows stop moving, so it
     // never opens on rows that shuffle a second later as built-in rows and later catalogs arrive.
-    var homeSettled by rememberSaveable { mutableStateOf(false) }
+    var homeSettled by rememberSaveable { mutableStateOf(HomeShownThisRun.shown) }
     // Track that catalog loading has started at least once (isLoading went true→false).
     var catalogLoadingStarted by rememberSaveable { mutableStateOf(false) }
     var posterOptionsTarget by remember { mutableStateOf<HomePosterOptionsTarget?>(null) }
@@ -211,7 +216,11 @@ fun HomeScreen(
         (uiState.continueWatchingEnabled && uiState.continueWatchingItems.isNotEmpty()) ||
         uiState.heroItems.isNotEmpty() ||
         hasCollectionContent
+    // Noble fork (noble.22 test): coming back to Home with its content already there never shows the loader again,
+    // even for the frame or two its presentation takes to come back.
+    val returning = HomeShownThisRun.shown && hasAnyContent
     val showStartupLoader = when {
+        returning -> false
         !uiState.layoutPreferencesReady -> true
         uiState.isLoading && !hasAnyContent -> true
         uiState.error == noAddonsError && uiState.catalogRows.isEmpty() -> !homeStableGateReleased
@@ -232,6 +241,7 @@ fun HomeScreen(
     )
     LaunchedEffect(showStartupLoader, startupLoadingState) {
         if (!showStartupLoader) {
+            HomeShownThisRun.shown = true
             com.nuvio.tv.core.noble.StartupTimer.onHomeShown()
             startupLoadingState?.complete = true
         }

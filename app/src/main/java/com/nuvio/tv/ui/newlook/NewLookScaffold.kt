@@ -738,7 +738,8 @@ internal fun GlassPill(
                     val selected = item.route == selectedRoute
                     val tint by androidx.compose.animation.animateColorAsState(
                         targetValue = when {
-                            itemFocused -> Color.White
+                            // Noble fork (noble.22 test): under Mosaic the icon in the focus circle is gold too.
+                            itemFocused -> if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White
                             selected -> selectedTint
                             else -> Color(0xFF9E9E9E)
                         },
@@ -899,7 +900,8 @@ internal fun GlassTabBar(
                     var itemFocused by remember { mutableStateOf(false) }
                     val selected = item.route == selectedRoute
                     val color = when {
-                        itemFocused -> Color.White
+                        // Noble fork (noble.22 test): under Mosaic the icon in the focus circle is gold too.
+                        itemFocused -> if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White
                         selected -> selectedTint
                         else -> Color(0xFF9E9E9E)
                     }
