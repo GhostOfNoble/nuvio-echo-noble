@@ -61,6 +61,16 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.19 test (1 Dec 02:03) - waiting for "make the change"
+- Back from any section (Library, Search, Live, Settings...) must land on that section's menu icon. Still goes Home on the TV: fix.
+- Continue Watching hero picture unchanged: faces cut at the top (Silo). Show the top of the picture. Text now English: OK.
+- Live full-screen zoom works, no "Starting stream": smooth out the slight stutter.
+- Search box: drop the word "Search" (title already says it); make the box a near-circle just wide enough for the icon, so the pills sit closer to the genres.
+- Movies/Shows/Anime/All pills look greyed and inconsistent: make them clear like the search box.
+- Accessibility: "Mum mode" and "Home rows in Mum mode" should be one Mum mode group.
+- Refine the overlap between Home Back steps and section Back.
+- OK: Settings order, Library/Watchlist, keyboard, row Back steps, Home OK goes to top.
+
 ## From noble.18 test (30 Nov 23:50)
 Live
 - Preview label "OK: full screen" looks unclean: use a proper icon/button style (e.g. a full-screen icon in a pill, title case), consistent with the app.
