@@ -854,10 +854,16 @@ internal fun NewLookHomeContent(
                     ?.let { other.heroPreview.backdrop?.takeIf { url -> url.isNotBlank() } }
             }
         }
+        // noble.20 (Nabil, 1 Dec): a show shows the still of the episode you're on (show artwork can cut heads off at
+        // the top); a film, which has none, keeps its wide backdrop.
+        fun String?.orNull() = this?.takeIf { it.isNotBlank() }
         val backdrop = when (cw) {
-            is ContinueWatchingItem.InProgress -> cw.progress.backdrop ?: preview.backdrop ?: fromRows ?: cw.episodeThumbnail
-            is ContinueWatchingItem.NextUp -> cw.info.backdrop ?: preview.backdrop ?: fromRows ?: cw.info.thumbnail
-        }?.takeIf { it.isNotBlank() } ?: return@run null
+            is ContinueWatchingItem.InProgress ->
+                (if (cw.progress.contentType.equals("movie", true)) null else cw.episodeThumbnail.orNull())
+                    ?: cw.progress.backdrop.orNull() ?: preview.backdrop.orNull() ?: fromRows ?: cw.episodeThumbnail.orNull()
+            is ContinueWatchingItem.NextUp ->
+                cw.info.thumbnail.orNull() ?: cw.info.backdrop.orNull() ?: preview.backdrop.orNull() ?: fromRows
+        } ?: return@run null
         HeroSlide(
             key = "cw:" + item.key,
             title = preview.title.ifBlank { item.title },
