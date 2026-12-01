@@ -347,8 +347,9 @@ fun LaunchIntroHost() {
             totalMs = PortalLaunchMs,
             // Noble fork (Nabil, 1 Dec): the same Mosaic sting as the Night Portal. Its big hit (0.70 s into the
             // file) lands as the star locks and the play button pops (1.6 s).
-            soundRes = com.nuvio.tv.R.raw.mosaic_sting,
-            soundDelayMs = 1_600L - 700L,
+            // Long oud run, then the strike (2.95 s into the file) as the logo flies out (3150 ms).
+            soundRes = com.nuvio.tv.R.raw.mosaic_launch,
+            soundDelayMs = 3_150L - 2_950L,
             makeRenderer = { PortalRenderer(it, night = false) }
         ) { LaunchIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -357,4 +358,5 @@ fun LaunchIntroHost() {
 }
 
 internal const val PortalLaunchMs = 4200f
-internal const val NightPortalMs = 3800f
+/** Noble fork (1 Dec 2026): the Night Portal plays the same 3.8 s design, shortened to 2.4 s. */
+internal const val NightPortalMs = 2400f
