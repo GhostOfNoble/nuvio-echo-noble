@@ -65,6 +65,9 @@ fun NuvioTheme(
     val palette = androidx.compose.runtime.remember(appTheme, customThemeColors) {
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
+    // Written after composition (a state write mid-composition would invalidate what's being composed).
+    val mosaicNow = appTheme == AppTheme.MOSAIC
+    if (Mosaic.active != mosaicNow) androidx.compose.runtime.SideEffect { Mosaic.active = mosaicNow }
     val focusRingStyle = createFocusRingStyle(palette)
     val colorScheme = NuvioColorScheme(
         palette = palette,

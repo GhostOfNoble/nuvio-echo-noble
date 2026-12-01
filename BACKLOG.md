@@ -61,6 +61,20 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.20 test (1 Dec 10:45) - goes in noble.21 with the Mosaic reskin
+- OK: icon, banner, Portal intro; Night Portal plays on first play; CW hero top no longer cut, hero fades on other rows; search icon and pills; Mum mode one group; Watchlist without genres.
+- Red loading spinner after the Portal logo at launch: make it on-brand.
+- Night Portal: should be as long as it needs to be; remove the intro length setting.
+- Home hero pictures now look low resolution: improve.
+- Live: new categories not showing (still the old rows: Premier League, La Liga... "UK live football: no channels in this group"; no UK TV, Sports channels). Find out why.
+- Regression: Back from anywhere inside a section jumps straight to the Home menu icon. Expected: one level at a time (breadcrumbs), then the section icon, then Home.
+
+## Next: Mosaic reskin (Nabil's "go", 1 Dec 10:06) - branch noble-21-batch
+From the "Reskin the app in the Mosaic style" thread. Shots: /mnt/project-files/noble-mosaic-reskin/round3/
+- New Mosaic theme: gold focus ring, ink-blue surfaces and glass, Majorelle spotlight backgrounds (no artwork washes, no purple), Marcellus page titles with a gold star marker, gold star on selected rows and the Live category, star loader, faint zellige pattern in Settings, Mum's focus border in gold.
+- Mosaic is every profile's theme (Mum's too) until someone picks another in Settings.
+- Nabil (09:31): keep the Majorelle blue all the way through; the only gradient is the icon's spotlight; never purple.
+
 ## Mosaic rebrand (in the combined batch, 1 Dec)
 From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BRF27LfT5d1c (source /mnt/project-files/noble-brand/mosaic-brand-final.html).
 - Display name Noble becomes "Mosaic". App ID stays com.noble.nuviotv. (small)

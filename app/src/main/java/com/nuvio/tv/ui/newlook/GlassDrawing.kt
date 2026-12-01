@@ -70,7 +70,12 @@ internal fun Modifier.glassSurface(shape: Shape, glints: Boolean = true, shadow:
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         // A gray tint from the (near-black) page gradient, so the glass sits in the page.
-        val bodyBrush = Brush.verticalGradient(
+        // Noble fork: under Mosaic the glass is tinted deep ink blue instead of gray.
+        val bodyBrush = if (com.nuvio.tv.ui.theme.Mosaic.active) Brush.verticalGradient(
+            0f to Color(22, 38, 96, 96),
+            0.5f to Color(12, 22, 62, 80),
+            1f to Color(8, 14, 40, 90)
+        ) else Brush.verticalGradient(
             0f to Color(48, 48, 48, 82),
             0.5f to Color(30, 30, 30, 66),
             1f to Color(20, 20, 20, 77)
@@ -150,7 +155,7 @@ internal fun MenuBlur(shape: Shape, modifier: Modifier = Modifier) {
                 // A smaller copy is blurred, as the source list's panel does, to go easy on a TV's GPU.
                 inputScale = HazeInputScale.Fixed(0.66f)
             }
-            .background(MenuBlurTint.copy(alpha = 0.55f))
+            .background((if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.MenuTint else MenuBlurTint).copy(alpha = 0.55f))
     )
 }
 
@@ -180,6 +185,8 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
     val root = androidx.compose.ui.platform.LocalView.current.rootView
     var origin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
     val strength = if (level >= MENU_GLASS_HIGH) 0.92f else 0.5f
+    // Noble fork: Mosaic frosts the plain glass in deep ink blue rather than gray.
+    val plainBody = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.MenuTint else Color(52, 52, 52)
     return this
         .onGloballyPositioned { origin = it.positionInWindow() }
         .drawWithCache {
@@ -190,7 +197,8 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
                 val rootWidth = root.width
                 val rootHeight = root.height
                 clipPath(path) {
-                    if (wash != null && rootWidth > 0 && rootHeight > 0) {
+                    // Noble fork: Mosaic's glass never picks up the artwork's colours.
+                    if (wash != null && rootWidth > 0 && rootHeight > 0 && !com.nuvio.tv.ui.theme.Mosaic.active) {
                         // The wash covers the whole window: the part behind the glass, scaled to the wash's size.
                         val sx = wash.width / rootWidth.toFloat()
                         val sy = wash.height / rootHeight.toFloat()
@@ -209,7 +217,7 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
                         )
                         drawRect(Color.White, alpha = 0.14f * strength)
                     } else {
-                        drawRect(Color(52, 52, 52), alpha = 0.85f * strength)
+                        drawRect(plainBody, alpha = 0.85f * strength)
                     }
                 }
             }

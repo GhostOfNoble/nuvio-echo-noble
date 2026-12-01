@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
+import com.nuvio.tv.ui.theme.zelligeWatermark
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -426,7 +427,9 @@ fun SettingsScreen(
                 ?: com.nuvio.tv.ui.screens.home.HeroBackdropState.lastDisplayedUrl,
             modifier = Modifier.fillMaxSize().underSidebar()
         )
-        Box(modifier = Modifier.fillMaxSize().underSidebar().background(SettingsBackdropDim))
+        Box(modifier = Modifier.fillMaxSize().underSidebar().background(if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Night.copy(alpha = 0.35f) else SettingsBackdropDim))
+        // Noble fork: under Mosaic, a very faint zellige lattice over the dimmed colours (draws nothing otherwise).
+        Box(modifier = Modifier.fillMaxSize().underSidebar().zelligeWatermark())
         // Noble fork: the page title, as on every page.
         com.nuvio.tv.ui.newlook.NoblePageTitle(
             stringResource(R.string.noble_settings_page_title),

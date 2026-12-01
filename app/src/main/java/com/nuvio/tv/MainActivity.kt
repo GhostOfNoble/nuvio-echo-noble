@@ -158,7 +158,7 @@ data class DrawerItem(
 )
 
 private data class MainUiPrefs(
-    val theme: AppTheme = AppTheme.WHITE,
+    val theme: AppTheme = AppTheme.MOSAIC,
     val customThemeColors: CustomThemeColors = CustomThemeColors.Default,
     val memberAccess: MemberAccess = MemberAccess.None,
     val font: AppFont = AppFont.INTER,
@@ -448,7 +448,7 @@ open class MainActivity : ComponentActivity() {
                     experienceModeDataStore.mode,
                 ) { themeAndAccess, font, amoledMode, amoledSurfacesMode, experienceMode ->
                     MainUiPrefs(
-                        theme = themeAndAccess.first.theme ?: AppTheme.WHITE,
+                        theme = themeAndAccess.first.theme ?: AppTheme.MOSAIC,
                         customThemeColors = themeAndAccess.first.customColors,
                         memberAccess = themeAndAccess.second,
                         font = font,
@@ -594,7 +594,7 @@ open class MainActivity : ComponentActivity() {
                         ?: activeTheme.takeIf { splashPreferencesReady }
                         ?: splashPrefs.getString("theme_$activeProfileId", null)
                             ?.let { name -> AppTheme.entries.firstOrNull { it.name == name } }
-                        ?: AppTheme.WHITE
+                        ?: AppTheme.MOSAIC
                     SplashBackground(
                         profileColorHex = if (hasFocusedOverride) focusedSplashColor else (colorHex ?: fallbackColor),
                         backgroundUrl = resolvedBgUrl,
@@ -1356,8 +1356,13 @@ private fun navigateToDrawerRoute(
         return
     }
     try {
+        // Noble fork (noble.20 feedback): a menu section replaces whatever was there, Home included, so it's the only
+        // screen on the stack. The nav host then has nothing to go back to and leaves Back alone: the screen's own
+        // steps come first, then the menu's (section icon, then Home's icon, then out). With Home left under every
+        // section, the nav host's Back outranked them all and went straight Home. Each section keeps its state.
         navController.navigate(targetRoute) {
-            popUpTo(navController.graph.startDestinationId) {
+            popUpTo(navController.graph.id) {
+                inclusive = true
                 saveState = true
             }
             launchSingleTop = true

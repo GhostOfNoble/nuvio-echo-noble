@@ -94,8 +94,15 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
         fade.animateTo(1f, tween(WASH_CROSSFADE_MS))
         previous = null
     }
+    // Noble fork: under Mosaic the wash is the Majorelle spotlight instead of the artwork.
+    val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
         modifier = modifier.drawBehind {
+            // Noble fork: Mosaic keeps every page in the brand blue, so the artwork's colours aren't drawn at all.
+            if (mosaic) {
+                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
+                return@drawBehind
+            }
             val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
             // Read only here: the crossfade redraws the page's background, it never recomposes it.
             val alpha = fade.value
@@ -120,8 +127,13 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
         com.nuvio.tv.ui.newlook.AmbientWashState.image = null
         onDispose { }
     }
+    val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
         modifier = modifier.drawBehind {
+            if (mosaic) {
+                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
+                return@drawBehind
+            }
             drawRect(
                 brush = Brush.linearGradient(
                     colors = colors,

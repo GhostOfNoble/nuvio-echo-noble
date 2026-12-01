@@ -52,6 +52,15 @@ class ThemeDataStore @Inject constructor(
         factory.get(profileId, FEATURE)
 
     private val themeKey = stringPreferencesKey("selected_theme")
+    /**
+     * Noble fork (1 Dec 2026): Mosaic is every profile's theme until someone picks one after the update. Set when a
+     * theme is chosen; until then the saved choice from before Mosaic is ignored, so every profile matches.
+     */
+    private val chosenSinceMosaicKey = booleanPreferencesKey("theme_chosen_since_mosaic")
+
+    private fun themeOf(prefs: androidx.datastore.preferences.core.Preferences): AppTheme? =
+        if (prefs[chosenSinceMosaicKey] != true) AppTheme.MOSAIC
+        else prefs[themeKey]?.let { name -> AppTheme.entries.firstOrNull { it.name == name } }
     private val customThemeColorsKey = stringPreferencesKey("custom_theme_colors")
     private val fontKey = stringPreferencesKey("selected_font")
     private val amoledModeKey = booleanPreferencesKey("amoled_mode")
@@ -75,7 +84,7 @@ class ThemeDataStore @Inject constructor(
     val themeSelection: Flow<ThemeSelection> = profileManager.activeProfileId.flatMapLatest { pid ->
         factory.get(pid, FEATURE).data.map { prefs ->
             ThemeSelection(
-                theme = prefs[themeKey]?.let { name -> AppTheme.entries.firstOrNull { it.name == name } },
+                theme = themeOf(prefs),
                 customColors = CustomThemeColors.decode(prefs[customThemeColorsKey])
             )
         }
@@ -118,6 +127,7 @@ class ThemeDataStore @Inject constructor(
     suspend fun setTheme(theme: AppTheme) {
         store().edit { prefs ->
             prefs[themeKey] = theme.name
+            prefs[chosenSinceMosaicKey] = true
         }
     }
 
@@ -125,6 +135,7 @@ class ThemeDataStore @Inject constructor(
         store().edit { prefs ->
             prefs[customThemeColorsKey] = colors.encode()
             prefs[themeKey] = AppTheme.CUSTOM.name
+            prefs[chosenSinceMosaicKey] = true
         }
     }
 
@@ -220,11 +231,9 @@ class ThemeDataStore @Inject constructor(
 
     suspend fun getThemeForProfile(profileId: Int): AppTheme? {
         val prefs = factory.get(profileId, FEATURE).data.first()
-        return prefs[themeKey]?.let { name -> AppTheme.entries.firstOrNull { it.name == name } }
+        return themeOf(prefs)
     }
 
     fun observeThemeForProfile(profileId: Int): Flow<AppTheme?> =
-        factory.get(profileId, FEATURE).data.map { prefs ->
-            prefs[themeKey]?.let { name -> AppTheme.entries.firstOrNull { it.name == name } }
-        }
+        factory.get(profileId, FEATURE).data.map { prefs -> themeOf(prefs) }
 }

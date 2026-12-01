@@ -120,7 +120,8 @@ internal fun NewLookCard(
     )
     // Noble fork: Mum mode draws a thick yellow border so the focused tile is easy to see from the sofa.
     val focusedBorder = when {
-        com.nuvio.tv.core.mum.LocalSimpleMode.current -> Border(BorderStroke(5.dp, Color(0xFFFFC233)), shape = shape)
+        // Noble fork: Mosaic gives Mum the brand gold, a touch brighter so it still reads from across the room.
+        com.nuvio.tv.core.mum.LocalSimpleMode.current -> Border(BorderStroke(5.dp, if (com.nuvio.tv.ui.theme.isMosaic) Color(0xFFF2C25A) else Color(0xFFFFC233)), shape = shape)
         quietSelection -> Border.None
         else -> Border(BorderStroke(1.dp, ring), shape = shape)
     }

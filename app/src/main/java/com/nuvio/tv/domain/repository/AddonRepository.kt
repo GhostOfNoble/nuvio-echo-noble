@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.Flow
 interface AddonRepository {
     fun getInstalledAddons(): Flow<List<Addon>>
     suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon>
+    /** Noble fork: like [fetchAddon], but never served from the HTTP cache. */
+    suspend fun refreshAddon(baseUrl: String): NetworkResult<Addon> = fetchAddon(baseUrl)
     suspend fun addAddon(url: String)
     suspend fun removeAddon(url: String)
     suspend fun setAddonOrder(urls: List<String>)

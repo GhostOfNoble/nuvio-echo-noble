@@ -617,14 +617,8 @@ internal fun PlayerExtrasRows(viewModel: BetaPerformanceSettingsViewModel = hilt
         onToggle = { viewModel.setPlaybackIntro(!settings.playbackIntro) }
     )
     // The intro's length, as pills, and its preview: shown only while it's on.
+    // Noble fork (noble.20 feedback): the Night Portal runs its own length, so there's no length to pick.
     if (settings.playbackIntro) {
-        SettingsChipRow(
-            items = BetaPerformanceSettings.INTRO_LENGTHS.map { seconds ->
-                seconds.toString() to stringResource(R.string.beta_playback_intro_length_value, seconds)
-            },
-            selected = setOf(settings.introLengthSeconds.toString()),
-            onToggle = { key -> viewModel.setIntroLength(key.toInt()) }
-        )
         SettingsActionRow(
             title = stringResource(R.string.beta_playback_intro_preview),
             subtitle = null,
