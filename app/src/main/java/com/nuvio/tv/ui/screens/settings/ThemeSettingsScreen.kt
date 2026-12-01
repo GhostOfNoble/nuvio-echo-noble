@@ -696,6 +696,5 @@ private fun AppTheme.localizedName(): String = when (this) {
     AppTheme.MOSAIC -> stringResource(R.string.theme_color_mosaic)
     AppTheme.MOSAIC_NIGHT -> stringResource(R.string.theme_color_mosaic_night)
     AppTheme.MOSAIC_FEZ -> stringResource(R.string.theme_color_mosaic_fez)
-    AppTheme.MOSAIC_MARRAKECH -> stringResource(R.string.theme_color_mosaic_marrakech)
     AppTheme.WHITE -> stringResource(R.string.theme_color_white)
 }

@@ -161,14 +161,6 @@ enum class MosaicVariant(
         glassTop = Color(20, 82, 66, 96), glassMid = Color(11, 52, 42, 80), glassBottom = Color(6, 32, 26, 90),
         card = Color(0xFF0F2F27), surface = Color(0xFF0C2620), surfaceVariant = Color(0xFF14392F),
         elevated = Color(0xFF09201A), field = Color(0xFF113329), focusBackground = Color(0xFF184B3D)
-    ),
-    /** Marrakech: the red clay of the old city walls. */
-    MARRAKECH(
-        light = Color(0xFFA34A2E), ground = Color(0xFF66281A), deep = Color(0xFF34130B),
-        menuTint = Color(0xFF341710), glow = Color(0xFFC9673F),
-        glassTop = Color(112, 46, 28, 96), glassMid = Color(72, 28, 17, 80), glassBottom = Color(44, 17, 10, 90),
-        card = Color(0xFF3A1A12), surface = Color(0xFF30150E), surfaceVariant = Color(0xFF472218),
-        elevated = Color(0xFF28110B), field = Color(0xFF3D1C13), focusBackground = Color(0xFF5A2A1C)
     );
 
     val palette: ThemeColorPalette by lazy {
@@ -198,7 +190,6 @@ val AppTheme.mosaicVariant: MosaicVariant?
         AppTheme.MOSAIC -> MosaicVariant.MAJORELLE
         AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT
         AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ
-        AppTheme.MOSAIC_MARRAKECH -> MosaicVariant.MARRAKECH
         else -> null
     }
 

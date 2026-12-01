@@ -306,7 +306,6 @@
     <string name="theme_color_mosaic">Majorelle</string>
     <string name="theme_color_mosaic_night">Night</string>
     <string name="theme_color_mosaic_fez">Fez</string>
-    <string name="theme_color_mosaic_marrakech">Marrakech</string>
     <string name="theme_color_white">White</string>
     <string name="theme_color_custom">Custom</string>
     <string name="custom_theme_title">Your custom gradient</string>

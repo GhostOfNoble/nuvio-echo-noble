@@ -112,7 +112,6 @@ object ThemeColors {
             AppTheme.MOSAIC -> MosaicVariant.MAJORELLE.palette
             AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT.palette
             AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ.palette
-            AppTheme.MOSAIC_MARRAKECH -> MosaicVariant.MARRAKECH.palette
         }
     }
 }
