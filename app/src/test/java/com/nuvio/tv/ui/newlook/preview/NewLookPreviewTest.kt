@@ -835,7 +835,7 @@ class NewLookPreviewTest {
         val art = names("trend", "Weapons", "Sinners", "F1", "Dune", "Oppenheimer", "Barbie")
         fun match(i: Int, name: String, comp: String, venue: String, released: String, status: String? = null) = MetaPreview(
             id = "xtl:fb_my:${2000 + i}", type = ContentType.TV, rawType = "tv", name = name,
-            poster = art[i % art.size].poster, posterShape = PosterShape.POSTER,
+            poster = null, posterShape = PosterShape.POSTER,
             background = art[i % art.size].backdropUrl, logo = null,
             description = "$comp · $venue", releaseInfo = null, imdbRating = null, genres = emptyList(),
             released = released, status = status
@@ -904,9 +904,8 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
         shot("88-iptv-reminder-set")
         // The Manchester United tab: the live game first, then what's coming.
-        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 600)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        rule.runOnUiThread { state.value = state.value.copy(selectedTabIndex = 1) }
+        settle(1200)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
         shot("89-iptv-man-united-upcoming")
     }

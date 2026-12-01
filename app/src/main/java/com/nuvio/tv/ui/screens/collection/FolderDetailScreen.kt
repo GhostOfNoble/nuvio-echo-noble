@@ -750,7 +750,7 @@ private fun FolderGridCard(
     ) {
         Artwork(item.poster ?: item.backdropUrl, Modifier.fillMaxSize(), fallbackTitle = item.name, fallbackUrl = item.rawPosterUrl)
         if (watched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        if (match != null) MatchBadge(match, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp))
+        if (match != null) MatchBadge(match, Modifier.align(Alignment.TopStart).padding(10.dp))
     }
 }
 

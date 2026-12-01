@@ -193,18 +193,16 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             }
             match.venue?.let {
                 Spacer(Modifier.height(16.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                    Icon(Icons.Filled.Stadium, contentDescription = null, tint = Soft, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(it, color = Soft, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
-                }
+                Icon(Icons.Filled.Stadium, contentDescription = null, tint = Soft, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.height(4.dp))
+                Text(it, color = Soft, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
             }
             Spacer(Modifier.weight(1f))
             val (icon, hint) = when {
                 match.live -> Icons.Filled.PlayArrow to "OK  Watch now"
                 match.finished -> null to null
-                reminderSet -> Icons.Filled.NotificationsActive to "Reminder set · OK to cancel"
-                else -> Icons.Outlined.NotificationsNone to "OK  Remind me at kick-off"
+                reminderSet -> Icons.Filled.NotificationsActive to "Reminder set"
+                else -> Icons.Outlined.NotificationsNone to "OK  Remind me"
             }
             if (hint != null) {
                 Row(
