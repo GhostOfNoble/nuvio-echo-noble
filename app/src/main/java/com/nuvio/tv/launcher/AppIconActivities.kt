@@ -13,3 +13,12 @@ class AppIconRoseGold : MainActivity()
 class AppIconCopper : MainActivity()
 
 class AppIconGraphite : MainActivity()
+
+// Noble fork: launcher entries for the Mosaic themes (AppIconDefault is Majorelle).
+class AppIconMosaicNight : MainActivity()
+
+class AppIconMosaicCasablanca : MainActivity()
+
+class AppIconMosaicChefchaouen : MainActivity()
+
+class AppIconMosaicFez : MainActivity()

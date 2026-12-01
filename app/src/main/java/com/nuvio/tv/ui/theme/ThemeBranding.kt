@@ -12,5 +12,9 @@ val AppTheme.brandWordmarkResource: Int
         AppTheme.ROSE_GOLD -> R.drawable.app_logo_wordmark_rose_gold
         AppTheme.ARCTIC_BLUE -> R.drawable.app_logo_wordmark_arctic_blue
         AppTheme.GRAPHITE -> R.drawable.app_logo_wordmark_graphite
+        AppTheme.MOSAIC_NIGHT -> R.drawable.app_logo_wordmark_mosaic_night
+        AppTheme.MOSAIC_CASABLANCA -> R.drawable.app_logo_wordmark_mosaic_casablanca
+        AppTheme.MOSAIC_CHEFCHAOUEN -> R.drawable.app_logo_wordmark_mosaic_chefchaouen
+        AppTheme.MOSAIC_FEZ -> R.drawable.app_logo_wordmark_mosaic_fez
         else -> R.drawable.app_logo_wordmark
     }

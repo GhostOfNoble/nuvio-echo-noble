@@ -79,7 +79,7 @@ internal fun AppIconPickerDialog(
         contentSpacing = 12.dp
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            AppIconOption.entries.chunked(3).forEach { options ->
+            MosaicAppIconOptions.chunked(3).forEach { options ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -237,6 +237,10 @@ internal val AppIconOption.iconResource: Int
         AppIconOption.ROSE_GOLD -> R.mipmap.ic_launcher_rose_gold
         AppIconOption.COPPER -> R.mipmap.ic_launcher_copper
         AppIconOption.GRAPHITE -> R.mipmap.ic_launcher_graphite
+        AppIconOption.MOSAIC_NIGHT -> R.mipmap.ic_launcher_mosaic_night
+        AppIconOption.MOSAIC_CASABLANCA -> R.mipmap.ic_launcher_mosaic_casablanca
+        AppIconOption.MOSAIC_CHEFCHAOUEN -> R.mipmap.ic_launcher_mosaic_chefchaouen
+        AppIconOption.MOSAIC_FEZ -> R.mipmap.ic_launcher_mosaic_fez
     }
 
 internal val AppIconOption.bannerResource: Int
@@ -247,6 +251,10 @@ internal val AppIconOption.bannerResource: Int
         AppIconOption.ROSE_GOLD -> R.mipmap.banner_rose_gold
         AppIconOption.COPPER -> R.mipmap.banner_copper
         AppIconOption.GRAPHITE -> R.mipmap.banner_graphite
+        AppIconOption.MOSAIC_NIGHT -> R.mipmap.banner_mosaic_night
+        AppIconOption.MOSAIC_CASABLANCA -> R.mipmap.banner_mosaic_casablanca
+        AppIconOption.MOSAIC_CHEFCHAOUEN -> R.mipmap.banner_mosaic_chefchaouen
+        AppIconOption.MOSAIC_FEZ -> R.mipmap.banner_mosaic_fez
     }
 
 @Composable
@@ -257,4 +265,17 @@ internal fun AppIconOption.localizedName(): String = when (this) {
     AppIconOption.ROSE_GOLD -> stringResource(R.string.appearance_app_icon_rose_gold)
     AppIconOption.COPPER -> stringResource(R.string.appearance_app_icon_copper)
     AppIconOption.GRAPHITE -> stringResource(R.string.appearance_app_icon_graphite)
+    AppIconOption.MOSAIC_NIGHT -> stringResource(R.string.theme_color_mosaic_night)
+    AppIconOption.MOSAIC_CASABLANCA -> stringResource(R.string.theme_color_mosaic_casablanca)
+    AppIconOption.MOSAIC_CHEFCHAOUEN -> stringResource(R.string.theme_color_mosaic_chefchaouen)
+    AppIconOption.MOSAIC_FEZ -> stringResource(R.string.theme_color_mosaic_fez)
 }
+
+/** Noble fork: the picker offers the Mosaic icons only (the older Echo colours all show the Mosaic icon now). */
+internal val MosaicAppIconOptions: List<AppIconOption> = listOf(
+    AppIconOption.ORIGINAL,
+    AppIconOption.MOSAIC_NIGHT,
+    AppIconOption.MOSAIC_CASABLANCA,
+    AppIconOption.MOSAIC_CHEFCHAOUEN,
+    AppIconOption.MOSAIC_FEZ,
+)

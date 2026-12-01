@@ -28,7 +28,11 @@ class AppIconManager @Inject constructor(
         AppIconOption.EMERALD to "com.nuvio.tv.launcher.AppIconEmerald",
         AppIconOption.ROSE_GOLD to "com.nuvio.tv.launcher.AppIconRoseGold",
         AppIconOption.COPPER to "com.nuvio.tv.launcher.AppIconCopper",
-        AppIconOption.GRAPHITE to "com.nuvio.tv.launcher.AppIconGraphite"
+        AppIconOption.GRAPHITE to "com.nuvio.tv.launcher.AppIconGraphite",
+        AppIconOption.MOSAIC_NIGHT to "com.nuvio.tv.launcher.AppIconMosaicNight",
+        AppIconOption.MOSAIC_CASABLANCA to "com.nuvio.tv.launcher.AppIconMosaicCasablanca",
+        AppIconOption.MOSAIC_CHEFCHAOUEN to "com.nuvio.tv.launcher.AppIconMosaicChefchaouen",
+        AppIconOption.MOSAIC_FEZ to "com.nuvio.tv.launcher.AppIconMosaicFez"
     )
 
     private val _state = MutableStateFlow(AppIconSettingsState())

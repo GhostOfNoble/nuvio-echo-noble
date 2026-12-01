@@ -283,3 +283,14 @@ fun Modifier.mosaicSpotlight(): Modifier = this.then(
 
 /** The lattice as Watchlist and Calendar showed it: 4.5 % under their 42 % dim. */
 internal const val MosaicPageLatticeAlpha = 0.026f
+
+/** Noble fork: the launcher icon that matches this Mosaic theme, or null for the other themes. */
+val AppTheme.mosaicAppIcon: com.nuvio.tv.domain.model.AppIconOption?
+    get() = when (this) {
+        AppTheme.MOSAIC -> com.nuvio.tv.domain.model.AppIconOption.ORIGINAL
+        AppTheme.MOSAIC_NIGHT -> com.nuvio.tv.domain.model.AppIconOption.MOSAIC_NIGHT
+        AppTheme.MOSAIC_CASABLANCA -> com.nuvio.tv.domain.model.AppIconOption.MOSAIC_CASABLANCA
+        AppTheme.MOSAIC_CHEFCHAOUEN -> com.nuvio.tv.domain.model.AppIconOption.MOSAIC_CHEFCHAOUEN
+        AppTheme.MOSAIC_FEZ -> com.nuvio.tv.domain.model.AppIconOption.MOSAIC_FEZ
+        else -> null
+    }

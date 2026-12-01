@@ -15,6 +15,7 @@ import com.nuvio.tv.domain.model.availableAppThemes
 import com.nuvio.tv.domain.model.resolveAppTheme
 import com.nuvio.tv.domain.model.resolveCustomThemeColors
 import com.nuvio.tv.launcher.AppIconManager
+import com.nuvio.tv.ui.theme.mosaicAppIcon
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -178,6 +179,8 @@ class ThemeSettingsViewModel @Inject constructor(
             val access = memberAccessRepository.access.value
             if (theme !in availableAppThemes(access.entitlements)) return@launch
             themeDataStore.setTheme(theme)
+            // Noble fork: the launcher icon, TV banner and logo follow the Mosaic theme.
+            theme.mosaicAppIcon?.let { appIconManager.select(it) }
         }
     }
 

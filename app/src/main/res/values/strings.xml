@@ -347,7 +347,7 @@
     <string name="appearance_app_icon_confirmation_title">Change App Icon?</string>
     <string name="appearance_app_icon_confirmation_message">Changing to %1$s will close Mosaic. The TV banner may require a device restart before it updates. Select OK to continue.</string>
     <string name="appearance_app_icon_change_failed">The icon and banner could not be changed. Please try again.</string>
-    <string name="appearance_app_icon_original">Original</string>
+    <string name="appearance_app_icon_original">Majorelle</string>
     <string name="appearance_app_icon_arctic_blue">Arctic Blue</string>
     <string name="appearance_app_icon_emerald">Emerald</string>
     <string name="appearance_app_icon_rose_gold">Rose Gold</string>

@@ -6,5 +6,10 @@ enum class AppIconOption(val key: String) {
     EMERALD("emerald"),
     ROSE_GOLD("rose_gold"),
     COPPER("copper"),
-    GRAPHITE("graphite")
+    GRAPHITE("graphite"),
+    /** Noble fork: launcher icons that follow the Mosaic theme (ORIGINAL is Majorelle). */
+    MOSAIC_NIGHT("mosaic_night"),
+    MOSAIC_CASABLANCA("mosaic_casablanca"),
+    MOSAIC_CHEFCHAOUEN("mosaic_chefchaouen"),
+    MOSAIC_FEZ("mosaic_fez")
 }
