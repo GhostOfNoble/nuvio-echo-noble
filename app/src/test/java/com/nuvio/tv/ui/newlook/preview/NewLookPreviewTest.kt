@@ -994,7 +994,9 @@ class NewLookPreviewTest {
                                 modifier = modifier
                             )
                         },
-                        pageScroll = pageScroll
+                        pageScroll = pageScroll,
+                        backOpensMenuState = androidx.compose.runtime.mutableStateOf(false),
+                        immersiveState = androidx.compose.runtime.mutableStateOf(false)
                     )
                 }
                 val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
