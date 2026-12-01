@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -326,6 +327,7 @@ private fun Header(
             )
         }
         val capsule = RoundedCornerShape(20.dp)
+        val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
         Row(
             modifier = Modifier
                 .glassSurface(capsule, glints = false, shadow = false)
@@ -336,7 +338,14 @@ private fun Header(
                 text = stringResource(R.string.calendar_view_list),
                 selected = view == CalendarView.LIST,
                 outlined = false,
-                modifier = Modifier.widthIn(min = 72.dp).focusRequester(listPillFocus),
+                // Noble fork (noble.22 test): Left from List goes to the menu, never down into the page.
+                modifier = Modifier.widthIn(min = 72.dp).focusRequester(listPillFocus)
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == androidx.compose.ui.input.key.Key.DirectionLeft) {
+                            if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown) chrome?.openMenu()
+                            chrome != null
+                        } else false
+                    },
                 onClick = { onSelect(CalendarView.LIST) }
             )
             BrowsePill(
@@ -524,7 +533,8 @@ private fun CalendarRow(
 @Composable
 private fun DateTile(date: LocalDate?, isToday: Boolean, focused: Boolean, locale: Locale) {
     val shape = RoundedCornerShape(12.dp)
-    val lit = isToday && !focused
+    // Noble fork (noble.22 test): today is not lit white (it read as focus); the "Today" heading marks it.
+    val lit = false
     Column(
         modifier = Modifier
             .width(50.dp)
