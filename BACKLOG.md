@@ -61,6 +61,40 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.22 test (1 Dec 20:27) - next batch (noble.23)
+OK: banner fixed (he cleared the Google TV cache); Watchlist fine; Calendar looks crisp; Search clean; IPTV tile list preloads.
+URGENT
+- FIXED on noble-22-batch (7th commit after 4e2ff98): films/shows (IPTV and TorBox) froze on a still, no Night Portal, Play did nothing. Cause: the Night Portal was started from the screen after the hold had already paused the first play, so it never came and the hold paused every later Play.
+Look
+- Settings, Live and Search are still lighter than Watchlist and Calendar: use the Watchlist/Calendar dark Majorelle everywhere.
+- Menu: the focus circle shows the icon white, and gold only for a moment as you leave. The focused icon should be gold.
+- Themes: colour options that fit the Mosaic brand (keep the font). Proposal needed.
+Home
+- OK on the Home icon (back to top) should keep focus on the Home icon, not jump to Watch Now.
+- Back to Home from any section shows the gold spinner and redraws every time. Keep Home in memory.
+- Avatar > Who's watching: Back exits the app with no prompt. Back should return to Home; the picker should show who's signed in (Nabil).
+- The "new episode today" pop-up at start can't be acted on: replace with a badge on the Calendar icon, and the card in Calendar.
+Settings
+- Scroll arrows overlap text: use a scroll bar.
+- Left list dividers inconsistent (black lines under Content & Discovery and Layout, none between Layout and Appearance).
+- Freeze each section's title and description; only the rows scroll (Accessibility, Advanced scroll away today; Integrations is right).
+- At least 3 fonts on the page: one font, the brand's, consistent.
+- Content & Discovery > Exclusions: grey, unclear; add a one-line explanation under it like "AI named highlights" (the tooltip is at the far right).
+Calendar
+- Month view: Left from the top jumps to random days (4 Dec, 30 Nov); Left should go to the menu.
+- List view: today's date lights up white, which looks like focus on the date. Drop that highlight (the Today section is enough); Left goes to the menu.
+Startup
+- Timer on his TV: Start 13.7 s = Portal 5.9 s (4.2 s animation + ~1.7 s app opening), Who's watching 1.6 s (his pick), catalogs 1.7 s, rows 4.5 s (rows settling, not the cap), draw 0.0 s. Biggest avoidable: the 4.5 s waiting for Home rows to settle.
+Live TV and IPTV (Live TV thread)
+- Hold OK menu: letting go of OK picks "From the start" straight away. Letting go must leave the menu open to choose.
+- IPTV tiles: drop the overlay title (the card already says it); position and font like Movies/Series/Sports channels tiles (at the bottom). Rename Man United tile "My Club"; the card shows the next match; opening it lists all fixtures.
+- Champions League badge missing (Man United v Leipzig). Check Europa League too.
+- Today's Games card: show "Live now" when any match is live (Coventry v Ipswich was live, not shown).
+- Today's Games: include all top 5 leagues (PL, La Liga, Ligue 1, Serie A, Bundesliga), with a league picker on top like Discover's (All + each league).
+- Preview: the big LIVE badge is too much.
+- Back from full screen should land on the preview (it landed on the top of the list, so OK opened another channel).
+- Categories: remove Football; Recent keeps the last 10 channels (persisted); Events & PPV to the bottom; later: hide UK TV channels he never watches.
+
 ## From noble.21 test (1 Dec 11:42) - next batch (noble.22)
 OK: sharper hero pictures; Night Portal plays at its own length.
 Look
