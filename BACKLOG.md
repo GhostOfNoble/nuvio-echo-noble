@@ -87,6 +87,7 @@ Owned by the "Redesign Live TV categories and guide" thread (branch live-categor
 - Accessibility: "Mum mode" and "Home rows in Mum mode" should be one Mum mode group.
 - Refine the overlap between Home Back steps and section Back.
 - Home: on any row other than Continue Watching the hero fades out, leaving only the ambient colour (Nabil, 1 Dec 02:23).
+- Watchlist: remove the genre drop-down (genres looked dumped, not capitalised); keep everything else (Nabil, 1 Dec 02:54).
 - OK: Settings order, Library/Watchlist, keyboard, row Back steps, Home OK goes to top.
 
 ## From noble.18 test (30 Nov 23:50)
