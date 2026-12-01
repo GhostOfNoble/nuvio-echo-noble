@@ -79,6 +79,8 @@ fun PlaybackIntroHost() {
             context = hostView.context,
             totalMs = NightPortalMs,
             soundRes = timeline.soundRes,
+            // Noble fork: the sting's big hit (0.70 s into the file) lands as the gold spark flares (~3.2 s).
+            soundDelayMs = MOSAIC_STING_DELAY_MS,
             makeRenderer = { PortalRenderer(it, night = true, totalMs = NightPortalMs) }
         ) { PlaybackIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -88,6 +90,8 @@ fun PlaybackIntroHost() {
 
 private const val INTRO_TAG = "NuvioIntro"
 private const val WATCHDOG_EXTRA_MS = 2_500L
+/** Gold spark flare (3200 ms into the Night Portal) minus where the sting's hit sits in its file (700 ms). */
+private const val MOSAIC_STING_DELAY_MS = 3_200L - 700L
 /** Where "nuvio" ends inside its image (its right edge is clear), and "echo"'s height and gap as parts of the word's. */
 private const val WORD_INK_RIGHT = 0.971f
 private const val ECHO_HEIGHT = 0.30f
@@ -109,6 +113,8 @@ internal class IntroSurfaceView(
     private val totalMs: Float,
     /** The intro's sound, or null for none. */
     private val soundRes: Int?,
+    /** How long after the first frame the sound starts. */
+    private val soundDelayMs: Long = 0L,
     private val makeRenderer: (Resources) -> IntroFrame,
     private val onFinished: () -> Unit
 ) : SurfaceView(context), SurfaceHolder.Callback {
@@ -186,7 +192,10 @@ internal class IntroSurfaceView(
                 Log.i(TAG, "rendering (sound ${if (player != null) "ready" else "unavailable"})")
                 synchronized(lock) { sound = player }
                 running = true
-                player?.start()
+                if (player != null) handler.postDelayed({
+                    // Only if this intro still owns the player (it's released when the intro is cut short).
+                    synchronized(lock) { if (sound === player && running) runCatching { player.start() } }
+                }, soundDelayMs)
                 Choreographer.getInstance().postFrameCallback(frameCallback)
             }
             if (!posted) player?.release()
@@ -271,14 +280,13 @@ internal class IntroTimeline(val seconds: Int) {
     val fadeStart = 4650f * scale
     val totalMs = 5000f * scale
 
-    /** This length's sound (scripts/intro/generate_intro_sound.py --length). */
+    /**
+     * Noble fork (1 Dec 2026): Mosaic's oud sting, one file for every length
+     * (scripts/intro/mosaic: `python3 oud_solo.py <outdir>`, take option-r4.wav, then
+     * `ffmpeg -i option-r4.wav -c:a aac -b:a 160k mosaic_sting.m4a`).
+     */
     val soundRes: Int
-        get() = when (seconds) {
-            3 -> R.raw.intro_3s
-            4 -> R.raw.intro_4s
-            6 -> R.raw.intro_6s
-            else -> R.raw.intro_5s
-        }
+        get() = R.raw.mosaic_sting
 }
 
 /** Draws one frame of the intro at time [t] (ms). Positions are fractional: nothing snaps. */
