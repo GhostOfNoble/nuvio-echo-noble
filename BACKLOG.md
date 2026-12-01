@@ -61,6 +61,14 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## Next: Mosaic rebrand (signed off, awaiting "make the change")
+From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BRF27LfT5d1c (source /mnt/project-files/noble-brand/mosaic-brand-final.html).
+- Display name Noble becomes "Mosaic". App ID stays com.noble.nuviotv. (small)
+- New launcher icon + TV banner: gold zellige line (two squares locked into an 8-point star) with a white play button on Chefchaouen blue; banner adds "MOSAIC" in Marcellus carved capitals. No monochrome or gold-star-only variants (rejected). (small)
+- App launch intro "Portal": the gold line draws two squares that lock into the star on blue, the play button pops, MOSAIC fades in beneath (Marcellus), then the star opens to black. (medium)
+- First-play intro "Night Portal": on black, the star draws, fills blue and shows the play button, then closes like an iris to a gold spark and goes to black. (medium)
+- Rule: every intro ends on pure black.
+
 ## Backlog, Live categories batch (designed, awaiting "make the change")
 Owned by the "Redesign Live TV categories and guide" thread (branch live-categories). Doc: https://claude.ai/artifact/RrnQkmpvYTHENot4fjKpbR
 - Live categories redesign: 10 categories, provider groups as headings.
