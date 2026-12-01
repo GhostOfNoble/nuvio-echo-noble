@@ -247,7 +247,8 @@ fun LibraryScreen(
         } ?: com.nuvio.tv.ui.newlook.home.rememberLastAmbientUrl()
         Box(Modifier.fillMaxSize().underSidebar().background(LibraryBase))
         AmbientPageWash(url = washUrl, modifier = Modifier.fillMaxSize().underSidebar())
-        Box(Modifier.fillMaxSize().underSidebar().background(LibraryWashDim))
+        // Noble fork: under Mosaic the wash is already the page's final deep Majorelle.
+        if (!com.nuvio.tv.ui.theme.isMosaic) Box(Modifier.fillMaxSize().underSidebar().background(LibraryWashDim))
         Box(
             modifier = Modifier
                 .fillMaxSize()

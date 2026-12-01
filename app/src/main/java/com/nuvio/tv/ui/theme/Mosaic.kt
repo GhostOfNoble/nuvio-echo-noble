@@ -95,8 +95,10 @@ object Mosaic {
                 radius = reach
             )
         )
-        // Noble fork: the deep Majorelle Settings had, now on every page (Nabil, noble.21).
+        // Noble fork: the deepest Majorelle, as Watchlist and Calendar had it in noble.22 (their 0.42 black over
+        // Settings' 0.35 night), now on every page (Nabil, noble.22 test).
         drawRect(Night.copy(alpha = 0.35f))
+        drawRect(Color.Black.copy(alpha = 0.42f))
     }
 
     /** The carved capitals of the MOSAIC wordmark, used for page titles only. */
@@ -177,4 +179,7 @@ fun Modifier.zelligeWatermark(spacing: Dp = 72.dp, alpha: Float = 0.045f): Modif
 @Composable
 fun Modifier.mosaicSpotlight(): Modifier = this.then(
     Modifier.drawBehind { with(Mosaic) { drawMajorelleSpotlight() } }
-).zelligeWatermark()
+).zelligeWatermark(alpha = MosaicPageLatticeAlpha)
+
+/** The lattice as Watchlist and Calendar showed it: 4.5 % under their 42 % dim. */
+internal const val MosaicPageLatticeAlpha = 0.026f

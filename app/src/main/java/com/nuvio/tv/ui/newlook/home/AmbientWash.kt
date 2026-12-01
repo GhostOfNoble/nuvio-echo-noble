@@ -113,7 +113,7 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
             shown?.let {
                 drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = alpha, filterQuality = FilterQuality.Low)
             }
-        }.then(if (mosaic) Modifier.zelligeWatermark() else Modifier)
+        }.then(if (mosaic) Modifier.zelligeWatermark(alpha = com.nuvio.tv.ui.theme.MosaicPageLatticeAlpha) else Modifier)
     )
 }
 
@@ -149,7 +149,7 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
                     1f to Color.Black.copy(alpha = 0.82f)
                 )
             )
-        }.then(if (mosaic) Modifier.zelligeWatermark() else Modifier)
+        }.then(if (mosaic) Modifier.zelligeWatermark(alpha = com.nuvio.tv.ui.theme.MosaicPageLatticeAlpha) else Modifier)
     )
 }
 

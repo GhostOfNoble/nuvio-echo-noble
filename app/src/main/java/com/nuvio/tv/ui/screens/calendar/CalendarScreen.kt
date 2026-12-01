@@ -188,7 +188,8 @@ fun CalendarScreen(
         AmbientPageWash(url = washUrl, modifier = Modifier.fillMaxSize().underSidebar())
         // Calmer than Home's: the page is mostly open background, so the show's colours sit under a dim veil and read
         // as a tint rather than a vivid fill.
-        Box(modifier = Modifier.fillMaxSize().underSidebar().background(CalendarWashDim))
+        // Noble fork: under Mosaic the wash is already the page's final deep Majorelle.
+        if (!com.nuvio.tv.ui.theme.isMosaic) Box(modifier = Modifier.fillMaxSize().underSidebar().background(CalendarWashDim))
         // Noble fork: the page title row, as on every page (title on the left, then the List / Month switch).
         Header(
             state = state,
