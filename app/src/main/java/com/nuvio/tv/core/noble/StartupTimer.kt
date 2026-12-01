@@ -23,6 +23,7 @@ object StartupTimer {
     @Volatile private var gateAt = 0L
     @Volatile private var gateByTimeout = false
     @Volatile private var settledAt = 0L
+    @Volatile private var sourcesAt = 0L
     @Volatile private var settledByCap = false
 
     private fun now() = SystemClock.elapsedRealtime()
@@ -42,6 +43,9 @@ object StartupTimer {
         gateAt = now()
         gateByTimeout = timeout
     }
+
+    /** Home's built-in rows and smart highlights have loaded. */
+    fun onHomeSources() { if (sourcesAt == 0L) sourcesAt = now() }
 
     /** Home's rows stopped moving, or its 4.5 s limit. */
     fun onHomeSettled(cap: Boolean) {
@@ -68,6 +72,7 @@ object StartupTimer {
             append(", catalogs ${s(gate - picked)} s")
             if (gateByTimeout) append(" (5 s limit)")
             append(", rows ${s(settled - gate)} s")
+            if (sourcesAt > 0L) append(" (sources in at ${s(sourcesAt - gate)} s)")
             if (settledByCap) append(" (4.5 s limit)")
             append(", draw ${s(end - settled)} s")
         }

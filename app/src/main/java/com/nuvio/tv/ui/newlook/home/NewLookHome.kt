@@ -173,6 +173,8 @@ private const val ROTATE_MS = 8_000L
 private const val SETTLE_QUIET_MS = 350L
 /** The longest the first Home waits to settle (a slow network): it shows what it has then. */
 private const val SETTLE_CAP_MS = 4_500L
+/** How many rows from the top must hold still for Home to count as settled. */
+private const val SETTLE_ROWS = 4
 /** A title without a trailer shows its backdrop for this long while focused. */
 private const val NO_TRAILER_MS = 9_000L
 
@@ -457,9 +459,12 @@ internal fun NewLookHomeContent(
     var sourcesIn by remember { mutableStateOf(false) }
     LaunchedEffect(source) {
         source.awaitStartupSources()
+        com.nuvio.tv.core.noble.StartupTimer.onHomeSources()
         sourcesIn = true
     }
-    val rowLayout = remember(rows) { rows.map { it.key to it.kind } }
+    // Noble fork (noble.22 timer: 4.5 s waiting here): only the rows on the first screen have to hold still; rows
+    // arriving further down can't be seen moving.
+    val rowLayout = remember(rows) { rows.take(SETTLE_ROWS).map { it.key to it.kind } }
     val currentOnSettled by rememberUpdatedState(onSettled)
     LaunchedEffect(sourcesIn, rowLayout) {
         if (sourcesIn) {
