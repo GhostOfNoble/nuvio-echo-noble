@@ -85,6 +85,9 @@ Calendar
 - List view: today's date lights up white, which looks like focus on the date. Drop that highlight (the Today section is enough); Left goes to the menu.
 Startup
 - Timer on his TV: Start 13.7 s = Portal 5.9 s (4.2 s animation + ~1.7 s app opening), Who's watching 1.6 s (his pick), catalogs 1.7 s, rows 4.5 s (rows settling, not the cap), draw 0.0 s. Biggest avoidable: the 4.5 s waiting for Home rows to settle.
+Design (Mosaic design thread; code on claude/project-thread-35slfl: 034d938 themes, 25b108f fonts, 5140383 Marrakech removed)
+- Colour themes in Settings > Appearance: Majorelle (default), Night and Fez, listed first. Marrakech rejected by Nabil and removed.
+- Settings type: Marcellus for page and section titles, Inter for everything else, Inter forced under Mosaic. Waiting on Nabil's confirmation of the font rule.
 Live TV and IPTV (Live TV thread)
 - Hold OK menu: letting go of OK picks "From the start" straight away. Letting go must leave the menu open to choose.
 - IPTV tiles: drop the overlay title (the card already says it); position and font like Movies/Series/Sports channels tiles (at the bottom). Rename Man United tile "My Club"; the card shows the next match; opening it lists all fixtures.
