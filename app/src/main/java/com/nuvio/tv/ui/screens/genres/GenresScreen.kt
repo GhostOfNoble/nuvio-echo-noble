@@ -54,6 +54,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.nuvio.tv.ui.screens.search.glassKey
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
@@ -269,14 +273,15 @@ fun GenresScreen(
                     onDown = {
                         zone = GenresZone.GENRES
                         runCatching { genreFocus.requestFocus() }.isSuccess
-                    },
-                    modifier = Modifier.width(ListWidth)
+                    }
                 )
-                Spacer(Modifier.width(ColumnGap))
+                Spacer(Modifier.width(12.dp))
             }
+            // Noble fork (noble.19 feedback): the same clear glass as the search box beside it, not a grey bar.
             Row(
                 modifier = Modifier
-                    .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = false)
+                    .height(32.dp)
+                    .glassKey(RoundedCornerShape(16.dp), focused = false)
                     .padding(3.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -288,10 +293,9 @@ fun GenresScreen(
                     add(BrowseMediaMode.ALL to R.string.browse_mode_all)
                 }
                 modes.forEachIndexed { index, (mode, label) ->
-                    BrowsePill(
+                    ModePill(
                         text = stringResource(label),
                         selected = state.mode == mode,
-                        outlined = false,
                         modifier = Modifier
                             .then(if (index == 0) Modifier.focusRequester(firstPillFocus) else Modifier)
                             .onPreviewKeyEvent { event ->
@@ -532,4 +536,47 @@ private fun ListPanel(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content
     )
+}
+
+/** Noble fork: Movies / Shows / Anime / All, in the search box's clear glass. The chosen one is lit; all read bright. */
+@Composable
+private fun ModePill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onFocused: () -> Unit,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(13.dp)
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .then(
+                when {
+                    focused -> Modifier.glassKey(shape, focused = true)
+                    selected -> Modifier.background(Color.White.copy(alpha = 0.16f), shape)
+                    else -> Modifier
+                }
+            )
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused()
+            }
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = if (focused || selected) Color.White else NuvioTheme.colors.TextPrimary,
+            fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+            maxLines = 1
+        )
+    }
 }

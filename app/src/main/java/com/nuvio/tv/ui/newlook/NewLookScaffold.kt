@@ -132,6 +132,14 @@ class NewLookChrome internal constructor(
 
     fun openMenu() = focusTopBarAction()
 
+    /** Noble fork: focus is on the menu (a section icon, the tab bar or the profile icon). */
+    val menuFocused: Boolean get() = menuFocusedState.any
+
+    internal var goHomeAction: () -> Unit = {}
+
+    /** Noble fork: Back on a section's icon opens Home, with focus on Home's icon (Back again leaves the app). */
+    fun goHome() = goHomeAction()
+
     /** Noble fork: a screen showing something full screen (Live's zoomed-out picture); the menu stays out of it. */
     var immersive: Boolean
         get() = immersiveState.value
@@ -399,6 +407,7 @@ internal fun NewLookScaffold(
             pageScroll = pageScroll
         )
     }
+    chrome.goHomeAction = { click(Screen.Home.route) }
 
     // Menu glass at Blur: the screens are recorded for the sidebar to blur, only while it can show (never over the
     // player, whose video isn't the app's to read) and on Android 12 and up, where the blur is drawn live.

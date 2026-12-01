@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -482,7 +483,7 @@ fun KeyboardSearchScreen(
                     val first = leftRows.indexOfFirst { !it.heading }
                     first >= 0 && runCatching { keywordRequesters[first].requestFocus() }.isSuccess
                 },
-                modifier = Modifier.width(com.nuvio.tv.ui.newlook.NoblePage.ListWidth)
+                modifier = Modifier.widthIn(max = com.nuvio.tv.ui.newlook.NoblePage.ListWidth)
             )
         }
         Column(
@@ -728,10 +729,18 @@ internal fun NobleSearchBox(
 ) {
     var focused by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
+    // Noble fork (noble.19 feedback): no "Search" in the box, as the page title says it. Empty, it's a circle just big
+    // enough for the icon; with something typed (or while listening) it grows to show it.
+    val text = when {
+        listening -> stringResource(R.string.search_kb_listening)
+        else -> query
+    }
+    val iconOnly = text.isEmpty()
     Row(
         modifier = modifier
             .height(32.dp)
-            .glassKey(RoundedCornerShape(18.dp), focused)
+            .then(if (iconOnly) Modifier.width(32.dp) else Modifier)
+            .glassKey(RoundedCornerShape(16.dp), focused)
             .focusRequester(focusRequester)
             .focusProperties { this.canFocus = canFocus }
             .onFocusChanged {
@@ -760,8 +769,9 @@ internal fun NobleSearchBox(
                 }
             }
             .focusable()
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .then(if (iconOnly) Modifier else Modifier.padding(horizontal = 14.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (iconOnly) Arrangement.Center else Arrangement.Start
     ) {
         Icon(
             imageVector = if (listening) Icons.Default.Mic else Icons.Default.Search,
@@ -770,22 +780,19 @@ internal fun NobleSearchBox(
             tint = if (focused || listening) Color.White else colors.TextPrimary,
             modifier = Modifier.size(16.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
-        val text = when {
-            listening -> stringResource(R.string.search_kb_listening)
-            query.isEmpty() -> stringResource(R.string.noble_search_hint)
-            else -> query
+        if (!iconOnly) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleSmall,
+                color = when {
+                    focused -> Color.White
+                    else -> colors.TextPrimary
+                },
+                maxLines = 1,
+                overflow = TextOverflow.StartEllipsis
+            )
         }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleSmall,
-            color = when {
-                focused -> Color.White
-                else -> colors.TextPrimary
-            },
-            maxLines = 1,
-            overflow = TextOverflow.StartEllipsis
-        )
     }
 }
 

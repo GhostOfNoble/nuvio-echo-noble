@@ -193,7 +193,12 @@ fun LiveScreen(
     var pageOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val fullScreenFocus = remember { FocusRequester() }
     var bannerKey by remember { mutableStateOf(0) }
-    val zoomSpec = androidx.compose.animation.core.tween<Float>(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    // Read through a derived state, so Live recomposes when the zoom starts and ends, not on every frame of it.
+    val zoomShowing by remember { androidx.compose.runtime.derivedStateOf { zoom.value > 0f } }
+    val zoomSpec = androidx.compose.animation.core.tween<Float>(
+        340,
+        easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    )
     val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
     // The menu stays out of the picture while it's full screen.
     LaunchedEffect(fullScreen) { chrome?.immersive = fullScreen }
@@ -419,7 +424,7 @@ fun LiveScreen(
                     number = state.focused?.let { f -> state.channels.indexOfFirst { it.id == f.id }.takeIf { it >= 0 }?.plus(1) },
                     guideVersion = guideVersion,
                     live = live,
-                    previewShowsVideo = !fullScreen && zoom.value == 0f,
+                    previewShowsVideo = !fullScreen && !zoomShowing,
                     onPreviewPlaced = { previewBounds = it }
                 )
                 Spacer(Modifier.height(20.dp))
@@ -561,14 +566,14 @@ fun LiveScreen(
                 }
             }
         }
-        if (fullScreen || zoom.value > 0f) {
+        if (fullScreen || zoomShowing) {
             val shown = state.preview
             val shownId = (shown as? LivePreview.Playing)?.channel?.id ?: (shown as? LivePreview.Tuning)?.channel?.id
                 ?: (shown as? LivePreview.Failed)?.channel?.id
             LiveFullScreen(
                 live = live,
                 preview = shown,
-                zoom = zoom.value,
+                zoom = { zoom.value },
                 from = previewBounds,
                 origin = pageOrigin,
                 number = shownId?.let { id -> state.channels.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(1) },
@@ -1224,7 +1229,7 @@ private fun LiveVideo(live: LivePlayer, active: Boolean, modifier: Modifier) {
 private fun LiveFullScreen(
     live: LivePlayer,
     preview: LivePreview,
-    zoom: Float,
+    zoom: () -> Float,
     from: androidx.compose.ui.geometry.Rect?,
     origin: androidx.compose.ui.geometry.Offset,
     number: Int?,
@@ -1236,28 +1241,39 @@ private fun LiveFullScreen(
 ) {
     // The window's own size (the configuration's screen size can leave a strip at the edge).
     val root = androidx.compose.ui.platform.LocalView.current.rootView
-    val fullW = root.width.toFloat()
-    val fullH = root.height.toFloat()
+    val fullW = root.width.toFloat().coerceAtLeast(1f)
+    val fullH = root.height.toFloat().coerceAtLeast(1f)
     val start = from ?: androidx.compose.ui.geometry.Rect(0f, 0f, fullW, fullH)
-    fun lerp(a: Float, b: Float) = a + (b - a) * zoom
-    val left = lerp(start.left, 0f)
-    val top = lerp(start.top, 0f)
-    val width = lerp(start.width, fullW)
-    val height = lerp(start.height, fullH)
-    val corner = 12.dp * (1f - zoom)
+    val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    val zoomedIn by remember { androidx.compose.runtime.derivedStateOf { zoom() >= 1f } }
     val playing = preview as? LivePreview.Playing
     val channel = playing?.channel ?: (preview as? LivePreview.Tuning)?.channel ?: (preview as? LivePreview.Failed)?.channel
     Box(
         modifier = Modifier
+            // noble.20: laid out once at full size and grown with a layer (scale and move), read only while drawing.
+            // noble.19 resized it every frame, which redrew the video at each new size and made the zoom stutter.
             .layout { measurable, _ ->
                 val placeable = measurable.measure(
-                    androidx.compose.ui.unit.Constraints.fixed(width.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
+                    androidx.compose.ui.unit.Constraints.fixed(fullW.toInt(), fullH.toInt())
                 )
                 layout(placeable.width, placeable.height) {
-                    placeable.place((left - origin.x).toInt(), (top - origin.y).toInt())
+                    placeable.place(-origin.x.toInt(), -origin.y.toInt())
                 }
             }
-            .clip(RoundedCornerShape(corner))
+            .graphicsLayer {
+                val z = zoom()
+                fun lerp(a: Float, b: Float) = a + (b - a) * z
+                val sx = lerp(start.width, fullW) / fullW
+                val sy = lerp(start.height, fullH) / fullH
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                scaleX = sx
+                scaleY = sy
+                translationX = lerp(start.left, 0f)
+                translationY = lerp(start.top, 0f)
+                val r = cornerPx * (1f - z) / sx.coerceAtLeast(0.01f)
+                shape = RoundedCornerShape(r)
+                clip = true
+            }
             .background(Color.Black)
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
@@ -1315,7 +1331,7 @@ private fun LiveFullScreen(
             bannerShown = false
         }
         val bannerAlpha by androidx.compose.animation.core.animateFloatAsState(
-            if (bannerShown && zoom >= 1f) 1f else 0f,
+            if (bannerShown && zoomedIn) 1f else 0f,
             androidx.compose.animation.core.tween(220),
             label = "banner"
         )
