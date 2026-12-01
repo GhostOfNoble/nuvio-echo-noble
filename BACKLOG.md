@@ -66,20 +66,20 @@ OK: sharper hero pictures; Night Portal plays at its own length.
 Look
 - DONE (noble-22-batch): Settings' deep Majorelle background with the faint zellige pattern on every page.
 - DONE: Live TV and Genres use a lighter Majorelle: use the same dark one as Settings.
-IPTV collection (Live TV thread owns the code and addon)
+IPTV collection (Live TV thread owns the code and addon) - DONE in noble.22: fixed app-drawn match tiles with short club names and competition badges, crests in the panel, panel filled on first open, CompetitionTheme colours. Tile art and competition logos come from addon 1.12.0 (Live thread deploys).
 - Today and Man United tiles have no image: give them a picture/icon. Rename "Man United" to "Manchester United" (two lines OK) and "Today" to "Today's Games".
 - First open of a tile: the big panel on the left is empty until you leave and come back.
 - Panel: competition logo (Premier League, FA Cup, Champions League, Carabao Cup, internationals...), for Today too.
 - Match tiles: pitch background themed in the competition's colours; the panel branded to match.
 Live TV
-- The "Watch live / From the start" card on every channel breaks one-click watching. Find another way into catch-up (e.g. hold OK, like favourites). Research first.
+- DONE in noble.22: OK always plays live; hold OK opens From the start and Favourites; rewind mark and "Hold OK" hint on restartable programmes. (Was: the "Watch live / From the start" card on every channel breaks one-click watching.) Find another way into catch-up (e.g. hold OK, like favourites). Research first.
 Playback
 - DONE (armed on open, plays on the player's first play): Night Portal should play once the stream is starting, not before the loading screen ("loading, buffering, starting stream"), so it feels part of the show.
 Startup
 - Long wait from app start, through picking the profile, to Home. Find out what's happening and whether it's needed.
   - By design Home stays behind the splash until every catalog and Continue Watching are in (5 s limit), then until its rows stop moving (4.5 s limit). Up to ~9.5 s after the pick, plus the 4.2 s Portal. Which part is slow on his TV is not known yet: StartupTimer (play timer on) will show it.
 Later
-- The Mosaic jingle (sound thread) should also play at app launch.
+- The Mosaic jingle (sound thread) should also play at app launch. (noble.22: the R4 oud sting, res/raw/mosaic_sting.m4a, is the Night Portal sound; the launch Portal is still silent.)
 
 ## From noble.20 test (1 Dec 10:45) - goes in noble.21 with the Mosaic reskin
 - OK: icon, banner, Portal intro; Night Portal plays on first play; CW hero top no longer cut, hero fades on other rows; search icon and pills; Mum mode one group; Watchlist without genres.
