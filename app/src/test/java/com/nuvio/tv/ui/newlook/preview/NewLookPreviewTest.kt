@@ -854,6 +854,7 @@ class NewLookPreviewTest {
             "FA Cup" to "eng.fa", "La Liga" to "esp.1", "Bundesliga" to "ger.1", "UEFA Europa League" to "uefa.europa",
             "Europa League" to "uefa.europa"
         ).mapValues { EspnArt.leagueLogo(it.value) }
+        EspnArt.saveCrest("manchester-united", "https://a.espncdn.com/i/teamlogos/soccer/500/360.png")
         fun match(i: Int, name: String, comp: String, venue: String, released: String, status: String? = null) = MetaPreview(
             id = "xtl:fb_my:${2000 + i}", type = ContentType.TV, rawType = "tv", name = name,
             poster = null, posterShape = PosterShape.POSTER,
@@ -1673,6 +1674,9 @@ private object EspnArt {
         Regex("\"logos\":\\[\\{[^}]*?\"href\":\"(https://[^\"]+)\"").find(json)?.groupValues?.get(1)
             ?.also { url -> get(url)?.let { save("league-$code", it) } }
     }
+
+    /** Saves one club crest next to the screenshots (for the addon's tile pictures). */
+    fun saveCrest(name: String, url: String) { get(url)?.let { save("team-$name", it) } }
 
     fun bitmap(url: String): Bitmap? {
         if (!Regex("^https://[a-z0-9.]*espncdn\\.com/").containsMatchIn(url)) return null

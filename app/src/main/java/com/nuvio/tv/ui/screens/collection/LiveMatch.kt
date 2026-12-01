@@ -180,11 +180,7 @@ internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center
     ) {
         if (match.competitionLogo != null) {
-            coil3.compose.AsyncImage(
-                model = match.competitionLogo,
-                contentDescription = null,
-                modifier = Modifier.size(46.dp)
-            )
+            CompetitionBadge(match.competitionLogo, null, 52.dp)
             Spacer(Modifier.height(10.dp))
         } else {
             Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
@@ -216,11 +212,7 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (match.competitionLogo != null) {
-                coil3.compose.AsyncImage(
-                    model = match.competitionLogo,
-                    contentDescription = match.competition,
-                    modifier = Modifier.size(56.dp)
-                )
+                CompetitionBadge(match.competitionLogo, match.competition, 64.dp)
                 Spacer(Modifier.height(8.dp))
             }
             match.competition?.let {
@@ -293,5 +285,20 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Noble fork: a competition logo on a light badge, so dark logos (Premier League, Champions League) still show. */
+@Composable
+private fun CompetitionBadge(url: String, description: String?, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(size * 0.24f))
+            .background(Color(0xFFF4F4F6))
+            .padding(size * 0.12f),
+        contentAlignment = Alignment.Center
+    ) {
+        coil3.compose.AsyncImage(model = url, contentDescription = description, modifier = Modifier.fillMaxSize())
     }
 }
