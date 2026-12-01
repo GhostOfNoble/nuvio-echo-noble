@@ -49,6 +49,9 @@ object LiveChannels {
     private const val KEY_ADAPTIVE_BUFFER = "adaptive_buffer"
     private const val KEY_FAVOURITES = "favourites"
     private const val KEY_COUNTS = "play_counts"
+    private const val KEY_RECENT = "recent"
+    /** Noble fork (noble.22 test): Recent keeps the last 10 channels played, newest first, across sessions. */
+    private const val MAX_RECENT = 10
     private const val KEY_SHOW_FAVOURITES = "show_favourites"
     private const val KEY_SHOW_MOST_WATCHED = "show_most_watched"
 
@@ -128,6 +131,7 @@ object LiveChannels {
 
     fun onChannelStarted(channel: LiveChannel) {
         val p = prefs ?: return
+        addRecent(channel)
         groupOf(channel.id)?.let { setLastGroup(it) }
         val last = LiveChannel.fromJson(p.getString(key(KEY_LAST), null))
         if (last?.id == channel.id) return
@@ -135,6 +139,26 @@ object LiveChannels {
             .putString(key(KEY_PREVIOUS), last?.toJson())
             .putString(key(KEY_LAST), channel.toJson())
             .apply()
+    }
+
+    /** Puts [channel] at the top of Recent (the last [MAX_RECENT] channels played, saved per profile). */
+    fun addRecent(channel: LiveChannel) {
+        val p = prefs ?: return
+        synchronized(lock) {
+            val list = (listOf(channel) + recent().filter { it.id != channel.id }).take(MAX_RECENT)
+            val array = org.json.JSONArray()
+            list.forEach { array.put(it.toJson()) }
+            p.edit().putString(key(KEY_RECENT), array.toString()).apply()
+        }
+    }
+
+    /** The last channels played, newest first; empty until one has been played since this was added. */
+    fun recent(): List<LiveChannel> {
+        val raw = prefs?.getString(key(KEY_RECENT), null) ?: return emptyList()
+        return runCatching {
+            val array = org.json.JSONArray(raw)
+            (0 until array.length()).mapNotNull { LiveChannel.fromJson(array.optString(it)) }
+        }.getOrDefault(emptyList())
     }
 
     /** The group (addon base URL | catalog id) the last channel was played from, for the Live screen to open on. */
