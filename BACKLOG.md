@@ -232,6 +232,7 @@ App-wide consistency (he asked when this happens)
 - Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.
 
 ## Backlog
+- Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
 - **Production team of agents + master manual in Google Drive.** Separate thread, after Batch 1.
