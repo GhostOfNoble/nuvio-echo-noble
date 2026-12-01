@@ -296,13 +296,82 @@ private fun androidx.navigation.NavGraphBuilder.rootScreen(
     content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit
 ) = composable(route) { entry ->
     val scope = this
-    // Noble fork: Back from a section goes to its menu icon, not Home. Registered before the screen's content, so the
-    // screen's own Back steps (grid to list, guide to now...) still come first.
+    if (route == Screen.Home.route) {
+        com.nuvio.tv.ui.newlook.RootScreenInset(route) { scope.content(entry) }
+    } else {
+        SectionBack(entry) {
+            com.nuvio.tv.ui.newlook.RootScreenInset(route) { scope.content(entry) }
+        }
+    }
+}
+
+/**
+ * Noble fork: Back on a section (Search, Live, Library, Settings...). The screen's own Back steps come first (grid to
+ * list, full screen to guide...), then Back lands on the section's menu icon, then on Home's icon.
+ *
+ * noble.19 asked for this with a plain BackHandler, which lost to the nav host's own Back on the TV, so Back still
+ * went Home. Now the screen's handlers go to a dispatcher of their own, and one handler on the app's dispatcher asks
+ * that first. That handler is put back on top of the app's dispatcher whenever the section starts or resumes, so the
+ * nav host's Back can't sit above it.
+ */
+@Composable
+private fun SectionBack(entry: androidx.navigation.NavBackStackEntry, content: @Composable () -> Unit) {
+    val appDispatcher = androidx.activity.compose.LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    if (appDispatcher == null) {
+        content()
+        return
+    }
     val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
-    androidx.activity.compose.BackHandler(
-        enabled = route != Screen.Home.route && chrome != null && chrome.backOpensMenu
-    ) { chrome?.openMenu() }
-    com.nuvio.tv.ui.newlook.RootScreenInset(route) { scope.content(entry) }
+    val latestChrome = androidx.compose.runtime.rememberUpdatedState(chrome)
+    val screenDispatcher = androidx.compose.runtime.remember(entry) { androidx.activity.OnBackPressedDispatcher() }
+    val screenOwner = androidx.compose.runtime.remember(entry) {
+        object : androidx.activity.OnBackPressedDispatcherOwner {
+            override val onBackPressedDispatcher: androidx.activity.OnBackPressedDispatcher = screenDispatcher
+            override val lifecycle: androidx.lifecycle.Lifecycle get() = entry.lifecycle
+        }
+    }
+    val callback = androidx.compose.runtime.remember(entry) {
+        object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                val c = latestChrome.value
+                when {
+                    screenDispatcher.hasEnabledCallbacks() -> screenDispatcher.onBackPressed()
+                    c != null && c.backOpensMenu -> c.openMenu()
+                    c != null && c.menuFocused -> c.goHome()
+                    else -> {
+                        // Not ours (Mum mode, no menu): the next handler down takes it, as before.
+                        isEnabled = false
+                        try {
+                            appDispatcher.onBackPressed()
+                        } finally {
+                            isEnabled = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(entry, appDispatcher) {
+        fun putOnTop() {
+            callback.remove()
+            appDispatcher.addCallback(callback)
+        }
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START, androidx.lifecycle.Lifecycle.Event.ON_RESUME -> putOnTop()
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> callback.remove()
+                else -> Unit
+            }
+        }
+        entry.lifecycle.addObserver(observer)
+        onDispose {
+            entry.lifecycle.removeObserver(observer)
+            callback.remove()
+        }
+    }
+    CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides screenOwner) {
+        content()
+    }
 }
 
 /** Opens the Speed Test screen; a no-op outside the nav host. */
@@ -1445,6 +1514,23 @@ private fun PlaybackNavHost(
                             streamUrl = url,
                             title = channel.name,
                             headers = headers.takeIf { it.isNotEmpty() },
+                            contentId = channel.id,
+                            contentType = channel.type,
+                            contentName = channel.name,
+                            poster = channel.poster,
+                            logo = channel.logo,
+                            videoId = channel.id
+                        )
+                    )
+                },
+                // Noble fork: start from the beginning. The addon's link to the provider's recording; it keeps the
+                // channel's id so it's treated like live TV (never saved to Continue Watching).
+                onWatchRecording = { channel, programme, url ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = url,
+                            title = programme.title,
+                            headers = null,
                             contentId = channel.id,
                             contentType = channel.type,
                             contentName = channel.name,

@@ -335,6 +335,8 @@ open class MainActivity : ComponentActivity() {
             val hasSeenAuthQrOnFirstLaunch by hasSeenAuthQrFlow.collectAsState(initial = null)
             val authState by authManager.authState.collectAsState()
             val context = LocalContext.current
+            // Noble fork (1 Dec 2026): Mosaic's launch intro, once per start of the app, above everything.
+            com.nuvio.tv.ui.screens.player.LaunchIntroHost()
 
             LaunchedEffect(authSessionNoticeDataStore, context) {
                 authSessionNoticeDataStore.pendingNotice.collect { notice ->
@@ -1268,7 +1270,20 @@ open class MainActivity : ComponentActivity() {
     /** Noble fork: Back key repeats (about 20 a second after the first half second) before Mum mode's way out. */
     private val SIMPLE_MODE_ESCAPE_REPEATS = 50
 
+    private var launchIntroKeyDown = false
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Noble fork: while the launch intro plays, keys don't reach the app; letting go of any key skips it.
+        // A press that began before the intro (the launcher's OK) doesn't count.
+        if (com.nuvio.tv.ui.screens.player.LaunchIntroState.active.value) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) launchIntroKeyDown = true
+            if (event.action == KeyEvent.ACTION_UP && launchIntroKeyDown) {
+                launchIntroKeyDown = false
+                com.nuvio.tv.ui.screens.player.LaunchIntroState.finish()
+            }
+            return true
+        }
+        launchIntroKeyDown = false
         // Noble fork: in Mum mode, holding Back for about three seconds opens Settings (the only way out of it).
         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_DOWN &&
             event.repeatCount == SIMPLE_MODE_ESCAPE_REPEATS && com.nuvio.tv.core.mum.SimpleMode.isActive

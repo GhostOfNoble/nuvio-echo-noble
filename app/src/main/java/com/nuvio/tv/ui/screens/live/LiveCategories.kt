@@ -4,18 +4,55 @@ import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.CatalogDescriptor
 
 /**
- * Noble fork: the Live screen's groups on the left. For now each of the IPTV addon's live rows is its own group,
- * in the addon's order and with the addon's names (the app-made categories were taken out on 30 Nov until the
- * grouping is decided).
+ * Noble fork: the Live screen's categories on the left.
+ *
+ * The IPTV addon names each live row "Category › Group" (for example "Sports channels › Sky Sports"). Rows that share
+ * a category become one entry on the left, in the addon's order, and each group is a heading inside it. A row without
+ * the "›" is a category of its own, as before. This keeps the provider's own groups as the foundation (new channels land
+ * in the right place by themselves) with a short, Sky-style list of categories on top.
  */
 internal object LiveCategories {
-    fun build(rows: List<Pair<Addon, CatalogDescriptor>>): List<LiveGroup> = rows.map { row ->
-        val (addon, catalog) = row
-        LiveGroup(
-            key = "${addon.baseUrl}|${catalog.id}",
-            name = catalog.name.trim(),
-            kind = LiveGroup.Kind.CATALOG,
-            sections = listOf(LiveSection(catalog.name.trim(), listOf(row)))
-        )
+    private val SEPARATORS = listOf(" › ", " > ")
+
+    /** Rows that live in the IPTV collection on Home (Today, Manchester United), not in Live TV. */
+    private val HOME_ONLY = setOf("fb_today", "fb_my")
+
+    /** "Sports channels › Sky Sports" -> ("Sports channels", "Sky Sports"); "4K Sports" -> ("4K Sports", null). */
+    fun split(name: String): Pair<String, String?> {
+        val trimmed = name.trim()
+        for (sep in SEPARATORS) {
+            val at = trimmed.indexOf(sep)
+            if (at > 0) {
+                val category = trimmed.substring(0, at).trim()
+                val group = trimmed.substring(at + sep.length).trim()
+                if (category.isNotEmpty() && group.isNotEmpty()) return category to group
+            }
+        }
+        return trimmed to null
+    }
+
+    fun build(rows: List<Pair<Addon, CatalogDescriptor>>): List<LiveGroup> {
+        // Category name -> its groups (name -> rows), both in the order the addon lists them.
+        val categories = LinkedHashMap<String, LinkedHashMap<String, MutableList<Pair<Addon, CatalogDescriptor>>>>()
+        rows.filterNot { it.second.id in HOME_ONLY }.forEach { row ->
+            val (category, group) = split(row.second.name)
+            categories.getOrPut(category) { LinkedHashMap() }
+                .getOrPut(group ?: category) { mutableListOf() }
+                .add(row)
+        }
+        return categories.map { (category, groups) ->
+            val first = groups.values.first().first()
+            LiveGroup(
+                // One row on its own keeps its old key, so the last group and saved lists carry over.
+                key = if (groups.size == 1 && groups.values.first().size == 1) {
+                    "${first.first.baseUrl}|${first.second.id}"
+                } else {
+                    "category|$category"
+                },
+                name = category,
+                kind = LiveGroup.Kind.CATALOG,
+                sections = groups.map { (group, sources) -> LiveSection(group, sources) }
+            )
+        }
     }
 }

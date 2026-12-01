@@ -43,6 +43,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -104,7 +107,11 @@ fun LiveScreen(
     viewModel: LiveViewModel = hiltViewModel(),
     onWatch: (LiveChannel) -> Unit,
     /** Noble fork: full screen straight onto the stream the preview is already playing (no second look-up). */
-    onWatchStream: ((LiveChannel, String, Map<String, String>) -> Unit)? = null
+    onWatchStream: ((LiveChannel, String, Map<String, String>) -> Unit)? = null,
+    /** Noble fork: start from the beginning: plays the provider's recording of the programme on now. */
+    onWatchRecording: ((LiveChannel, com.nuvio.tv.core.live.Programme, String) -> Unit)? = null,
+    /** For the layout previews (tests): open with the start-from-the-beginning card showing for this channel. */
+    previewRestartOffer: LiveChannel? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     // Noble fork: guides arrive one channel at a time; redraw the grid at most every 300 ms, not for each one (each
@@ -193,11 +200,20 @@ fun LiveScreen(
     var pageOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val fullScreenFocus = remember { FocusRequester() }
     var bannerKey by remember { mutableStateOf(0) }
-    val zoomSpec = androidx.compose.animation.core.tween<Float>(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    // Read through a derived state, so Live recomposes when the zoom starts and ends, not on every frame of it.
+    val zoomShowing by remember { androidx.compose.runtime.derivedStateOf { zoom.value > 0f } }
+    val zoomSpec = androidx.compose.animation.core.tween<Float>(
+        340,
+        easing = androidx.compose.animation.core.CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    )
     val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
     // The menu stays out of the picture while it's full screen.
     LaunchedEffect(fullScreen) { chrome?.immersive = fullScreen }
     DisposableEffect(Unit) { onDispose { chrome?.immersive = false } }
+
+    var restartOffer by remember {
+        mutableStateOf(previewRestartOffer?.let { c -> LiveGuide.nowAndNext(c.id).first?.let { c to it } })
+    }
 
     fun enterFullScreen(channel: LiveChannel) {
         LiveChannels.onChannelStarted(channel)
@@ -215,6 +231,13 @@ fun LiveScreen(
         val playing = viewModel.uiState.value.preview as? LivePreview.Playing
         // In the preview already (playing, tuning in, or failed: full screen tries again on OK).
         if (previewChannelId() == channel.id) {
+            // Noble fork (Virgin's Startover): a programme already under way on a channel the provider records asks
+            // first: Watch live or From the start.
+            val programme = LiveGuide.restartable(channel.id)
+            if (programme != null && onWatchRecording != null) {
+                restartOffer = channel to programme
+                return
+            }
             enterFullScreen(channel)
             return
         }
@@ -419,7 +442,7 @@ fun LiveScreen(
                     number = state.focused?.let { f -> state.channels.indexOfFirst { it.id == f.id }.takeIf { it >= 0 }?.plus(1) },
                     guideVersion = guideVersion,
                     live = live,
-                    previewShowsVideo = !fullScreen && zoom.value == 0f,
+                    previewShowsVideo = !fullScreen && !zoomShowing,
                     onPreviewPlaced = { previewBounds = it }
                 )
                 Spacer(Modifier.height(20.dp))
@@ -561,14 +584,14 @@ fun LiveScreen(
                 }
             }
         }
-        if (fullScreen || zoom.value > 0f) {
+        if (fullScreen || zoomShowing) {
             val shown = state.preview
             val shownId = (shown as? LivePreview.Playing)?.channel?.id ?: (shown as? LivePreview.Tuning)?.channel?.id
                 ?: (shown as? LivePreview.Failed)?.channel?.id
             LiveFullScreen(
                 live = live,
                 preview = shown,
-                zoom = zoom.value,
+                zoom = { zoom.value },
                 from = previewBounds,
                 origin = pageOrigin,
                 number = shownId?.let { id -> state.channels.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(1) },
@@ -600,6 +623,139 @@ fun LiveScreen(
                 }
             )
         }
+        restartOffer?.let { (channel, programme) ->
+            LiveRestartCard(
+                channel = channel,
+                programme = programme,
+                nowSec = nowSec,
+                onLive = {
+                    restartOffer = null
+                    enterFullScreen(channel)
+                },
+                onFromStart = {
+                    restartOffer = null
+                    val url = LiveGuide.restartUrl(channel, programme)
+                    if (url != null && onWatchRecording != null) {
+                        viewModel.onWatch(channel)
+                        onWatchRecording(channel, programme, url)
+                    } else {
+                        enterFullScreen(channel)
+                    }
+                },
+                onDismiss = {
+                    restartOffer = null
+                    focusChannels()
+                }
+            )
+        }
+    }
+}
+
+/**
+ * Noble fork: start from the beginning (Virgin's Startover). Shown on OK on a channel that's playing when its programme
+ * is already under way and the provider keeps a recording: Watch live (in focus) or From the start. Back closes it.
+ */
+@Composable
+private fun LiveRestartCard(
+    channel: LiveChannel,
+    programme: com.nuvio.tv.core.live.Programme,
+    nowSec: Long,
+    onLive: () -> Unit,
+    onFromStart: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val liveFocus = remember { FocusRequester() }
+    LaunchedEffect(programme) { runCatching { liveFocus.requestFocus() } }
+    BackHandler { onDismiss() }
+    val startedMin = ((nowSec - programme.start) / 60).coerceAtLeast(1)
+    val clock = remember(programme.start) {
+        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(programme.start * 1000))
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Color(0x99000000)),
+        contentAlignment = androidx.compose.ui.Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .width(520.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                .background(androidx.compose.ui.graphics.Color(0xF20E0F14))
+                .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                .padding(horizontal = 28.dp, vertical = 24.dp)
+        ) {
+            Text(
+                stringResource(R.string.noble_restart_started, clock, startedMin),
+                color = androidx.compose.ui.graphics.Color(0xFFFFC233),
+                fontSize = 14.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                programme.title,
+                color = androidx.compose.ui.graphics.Color.White,
+                fontSize = 24.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                maxLines = 2
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                com.nuvio.tv.ui.screens.player.liveDisplayName(channel.name),
+                color = androidx.compose.ui.graphics.Color(0xFFC9CEDA),
+                fontSize = 15.sp,
+                maxLines = 1
+            )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                RestartButton(
+                    text = stringResource(R.string.noble_restart_watch_live),
+                    icon = androidx.compose.material.icons.Icons.Filled.LiveTv,
+                    modifier = Modifier.focusRequester(liveFocus),
+                    onClick = onLive
+                )
+                RestartButton(
+                    text = stringResource(R.string.noble_restart_from_start),
+                    icon = androidx.compose.material.icons.Icons.Filled.Replay,
+                    onClick = onFromStart
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestartButton(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
+    Row(
+        modifier = modifier
+            .height(48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(if (focused) androidx.compose.ui.graphics.Color(0xFFE6E9F0) else androidx.compose.ui.graphics.Color(0x1FFFFFFF), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+    ) {
+        androidx.tv.material3.Icon(
+            icon,
+            contentDescription = null,
+            tint = if (focused) androidx.compose.ui.graphics.Color(0xFF0B0C12) else androidx.compose.ui.graphics.Color(0xFFE6E6E6),
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text,
+            color = if (focused) androidx.compose.ui.graphics.Color(0xFF0B0C12) else androidx.compose.ui.graphics.Color(0xFFE6E6E6),
+            fontSize = 17.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+        )
     }
 }
 
@@ -1040,7 +1196,7 @@ private fun GuideCell(
         }
         if (reminder) {
             Spacer(Modifier.width(4.dp))
-            androidx.compose.material3.Icon(
+            androidx.tv.material3.Icon(
                 androidx.compose.material.icons.Icons.Filled.NotificationsActive,
                 contentDescription = null,
                 tint = if (highlighted) OnHighlight else Yellow,
@@ -1074,7 +1230,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.LaterDetails(p: Progr
     }
     Spacer(Modifier.weight(1f))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Icon(
+        androidx.tv.material3.Icon(
             if (reminder) androidx.compose.material.icons.Icons.Filled.NotificationsActive
             else androidx.compose.material.icons.Icons.Outlined.NotificationsNone,
             contentDescription = null,
@@ -1224,7 +1380,7 @@ private fun LiveVideo(live: LivePlayer, active: Boolean, modifier: Modifier) {
 private fun LiveFullScreen(
     live: LivePlayer,
     preview: LivePreview,
-    zoom: Float,
+    zoom: () -> Float,
     from: androidx.compose.ui.geometry.Rect?,
     origin: androidx.compose.ui.geometry.Offset,
     number: Int?,
@@ -1236,28 +1392,39 @@ private fun LiveFullScreen(
 ) {
     // The window's own size (the configuration's screen size can leave a strip at the edge).
     val root = androidx.compose.ui.platform.LocalView.current.rootView
-    val fullW = root.width.toFloat()
-    val fullH = root.height.toFloat()
+    val fullW = root.width.toFloat().coerceAtLeast(1f)
+    val fullH = root.height.toFloat().coerceAtLeast(1f)
     val start = from ?: androidx.compose.ui.geometry.Rect(0f, 0f, fullW, fullH)
-    fun lerp(a: Float, b: Float) = a + (b - a) * zoom
-    val left = lerp(start.left, 0f)
-    val top = lerp(start.top, 0f)
-    val width = lerp(start.width, fullW)
-    val height = lerp(start.height, fullH)
-    val corner = 12.dp * (1f - zoom)
+    val cornerPx = with(androidx.compose.ui.platform.LocalDensity.current) { 12.dp.toPx() }
+    val zoomedIn by remember { androidx.compose.runtime.derivedStateOf { zoom() >= 1f } }
     val playing = preview as? LivePreview.Playing
     val channel = playing?.channel ?: (preview as? LivePreview.Tuning)?.channel ?: (preview as? LivePreview.Failed)?.channel
     Box(
         modifier = Modifier
+            // noble.20: laid out once at full size and grown with a layer (scale and move), read only while drawing.
+            // noble.19 resized it every frame, which redrew the video at each new size and made the zoom stutter.
             .layout { measurable, _ ->
                 val placeable = measurable.measure(
-                    androidx.compose.ui.unit.Constraints.fixed(width.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
+                    androidx.compose.ui.unit.Constraints.fixed(fullW.toInt(), fullH.toInt())
                 )
                 layout(placeable.width, placeable.height) {
-                    placeable.place((left - origin.x).toInt(), (top - origin.y).toInt())
+                    placeable.place(-origin.x.toInt(), -origin.y.toInt())
                 }
             }
-            .clip(RoundedCornerShape(corner))
+            .graphicsLayer {
+                val z = zoom()
+                fun lerp(a: Float, b: Float) = a + (b - a) * z
+                val sx = lerp(start.width, fullW) / fullW
+                val sy = lerp(start.height, fullH) / fullH
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                scaleX = sx
+                scaleY = sy
+                translationX = lerp(start.left, 0f)
+                translationY = lerp(start.top, 0f)
+                val r = cornerPx * (1f - z) / sx.coerceAtLeast(0.01f)
+                shape = RoundedCornerShape(r)
+                clip = true
+            }
             .background(Color.Black)
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
@@ -1315,7 +1482,7 @@ private fun LiveFullScreen(
             bannerShown = false
         }
         val bannerAlpha by androidx.compose.animation.core.animateFloatAsState(
-            if (bannerShown && zoom >= 1f) 1f else 0f,
+            if (bannerShown && zoomedIn) 1f else 0f,
             androidx.compose.animation.core.tween(220),
             label = "banner"
         )

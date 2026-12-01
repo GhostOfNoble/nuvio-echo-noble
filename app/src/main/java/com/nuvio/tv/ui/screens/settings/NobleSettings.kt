@@ -93,13 +93,7 @@ internal fun NobleSettingsContent(
                     }
                 }
             )
-        }
-
-        // Mum mode's Home rows (per profile).
-        SettingsGroupCard(
-            modifier = Modifier.fillMaxWidth(),
-            title = stringResource(R.string.noble_home_rows_label)
-        ) {
+            // Mum mode's Home rows (per profile), in the same group (noble.19 feedback: one Mum mode section).
             var showFavourites by remember { mutableStateOf(LiveChannels.showFavouritesRow) }
             SettingsToggleRow(
                 title = stringResource(R.string.noble_row_favourites),

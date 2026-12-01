@@ -547,19 +547,7 @@ private fun WatchlistHeader(
                     onClick = { onType(type) }
                 )
             }
-            if (state.watchGenres.isNotEmpty()) {
-                BinsTextPill(
-                    label = state.watchGenre ?: stringResource(R.string.noble_watchlist_all_categories),
-                    selected = state.watchGenre != null,
-                    requester = focus["pill:w_category"],
-                    onClick = onCategory,
-                    modifier = Modifier.boundsReporter(onCategoryBounds)
-                ) { color ->
-                    Text(state.watchGenre ?: stringResource(R.string.noble_watchlist_all_categories), color = color, fontSize = 15.sp, maxLines = 1)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-                }
-            }
+            // Noble fork (Nabil, 1 Dec): no genre filter on the Watchlist.
             BinsSortPill(
                 sortLabel, focus["pill:sort"], onClick = onSort, onBounds = onSortBounds,
                 modifier = Modifier.focusProperties { right = FocusRequester.Cancel }

@@ -61,6 +61,36 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## Mosaic rebrand (in the combined batch, 1 Dec)
+From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BRF27LfT5d1c (source /mnt/project-files/noble-brand/mosaic-brand-final.html).
+- Display name Noble becomes "Mosaic". App ID stays com.noble.nuviotv. (small)
+- Main colour: Majorelle deep (finalised 1 Dec 02:54; replaces Chefchaouen blue).
+- Icon tile: Majorelle deep with a soft glow from the top left (radial centred ~30%/20%: #2C50B4, #16307F at 50%, #0A1640), a very faint zellige line pattern, the gold line star (two squares locked into an 8-point star) and the white play button. No monochrome or gold-star-only variants (rejected). (small)
+- TV banner: same Majorelle deep background, "MOSAIC" in Marcellus carved capitals. (small)
+- App launch intro "Portal": Majorelle deep radial background (#20409A to #0A1640); the gold line draws two squares that lock into the star, the play button pops, MOSAIC fades in below the star (Marcellus), then the star opens to black. (medium)
+- First-play intro "Night Portal": on black, the star draws, fills Majorelle deep (#2C50B4, #16307F, #0A1640) and shows the play button, then closes like an iris to a gold spark and goes to black. (medium)
+- Rule: every intro ends on pure black.
+
+## Live TV categories + restart + IPTV match tiles (merged into the combined batch, 1 Dec)
+From the "Redesign Live TV categories and guide" thread. Doc: https://claude.ai/artifact/RrnQkmpvYTHENot4fjKpbR
+- Live categories redesign: 10 categories, provider groups as headings.
+- "Watch live / From the start" restart card (2-day archive on Sky Sports, TNT, BBC/ITV/C4/C5, Sky Cinema).
+- IPTV match tiles (Today, Man United) with kick-off, stadium and live score; OK sets a reminder.
+- Addon worker 1.11.0 deployed with his OK; his Nuvio IPTV collection has Today and Man United folders.
+Still open (backlog): hide/reorder categories in Settings; seeking inside a restarted programme.
+
+## From noble.19 test (1 Dec 02:03) - in the combined batch
+- Back from any section (Library, Search, Live, Settings...) must land on that section's menu icon. Still goes Home on the TV: fix.
+- Continue Watching hero: tops of every title cut. Cause: Home scrolls the page (hero included) up so the row shows whole. Fix: the hero picture moves back down by the scroll, so its top stays at the screen top. Also shows use the episode still (Nabil OK). Text now English: OK.
+- Live full-screen zoom works, no "Starting stream": smooth out the slight stutter.
+- Search box: drop the word "Search" (title already says it); make the box a near-circle just wide enough for the icon, so the pills sit closer to the genres.
+- Movies/Shows/Anime/All pills look greyed and inconsistent: make them clear like the search box.
+- Accessibility: "Mum mode" and "Home rows in Mum mode" should be one Mum mode group.
+- Refine the overlap between Home Back steps and section Back.
+- Home: on any row other than Continue Watching the hero fades out, leaving only the ambient colour (Nabil, 1 Dec 02:23).
+- Watchlist: remove the genre drop-down (genres looked dumped, not capitalised); keep everything else (Nabil, 1 Dec 02:54).
+- OK: Settings order, Library/Watchlist, keyboard, row Back steps, Home OK goes to top.
+
 ## From noble.18 test (30 Nov 23:50)
 Live
 - Preview label "OK: full screen" looks unclean: use a proper icon/button style (e.g. a full-screen icon in a pill, title case), consistent with the app.
@@ -203,6 +233,7 @@ App-wide consistency (he asked when this happens)
 - Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.
 
 ## Backlog
+- Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
 - **Production team of agents + master manual in Google Drive.** Separate thread, after Batch 1.

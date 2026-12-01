@@ -567,6 +567,13 @@ private fun FolderTabs(
     val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = restoreIndex)
     var gridHasFocus by remember { mutableStateOf(false) }
     var focusedArt by remember { mutableStateOf<String?>(null) }
+    // Noble fork: IPTV matches show their own panel (kick-off, stadium, live score) and OK sets a reminder.
+    var focusedMatch by remember { mutableStateOf<LiveMatch?>(null) }
+    var reminderVersion by remember { mutableIntStateOf(0) }
+    val reminderKeys = remember(reminderVersion) {
+        com.nuvio.tv.core.live.LiveGuide.reminders().map { it.channel.id to it.start }.toHashSet()
+    }
+    var focusedMatchId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(focusedArt, titles.firstOrNull()?.id) { onWash(focusedArt ?: titles.firstOrNull()?.backdropUrl) }
 
     // Another tab: its grid starts where it was left (the top for one not visited yet).
@@ -601,10 +608,19 @@ private fun FolderTabs(
         Row(modifier = Modifier.fillMaxSize().padding(start = FolderStart, end = FolderEnd, top = FolderTop)) {
             Column(modifier = Modifier.width(panelWidth).fillMaxHeight()) {
                 FolderTitle(folder = folder, collectionTitle = uiState.collectionTitle, modifier = Modifier.padding(bottom = 4.dp))
-                BrowseInfoPanel(
-                    details = viewModel.focusedDetails.details,
-                    modifier = Modifier.padding(bottom = 24.dp).fillMaxHeight()
-                )
+                val match = focusedMatch
+                if (match != null) {
+                    MatchInfoPanel(
+                        match = match,
+                        reminderSet = match.kickoff != null && (focusedMatchId to match.kickoff) in reminderKeys,
+                        modifier = Modifier.fillMaxHeight()
+                    )
+                } else {
+                    BrowseInfoPanel(
+                        details = viewModel.focusedDetails.details,
+                        modifier = Modifier.padding(bottom = 24.dp).fillMaxHeight()
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(gap))
             Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -659,15 +675,41 @@ private fun FolderTabs(
                     ) {
                         items(titles.size, key = { index -> "${titles[index].id}_$index" }) { index ->
                             val item = titles[index]
+                            val addonBase = tab.catalogRow?.addonBaseUrl.orEmpty()
+                            val itemMatch = remember(item) { LiveMatch.of(item, addonBase) }
                             FolderGridCard(
                                 item = item,
                                 width = cardWidth,
                                 watched = isItemWatched(item),
+                                match = itemMatch,
                                 modifier = Modifier.focusRequester(requester(index)),
-                                onClick = { onOpen(item, tab.catalogRow?.addonBaseUrl.orEmpty()) },
+                                onClick = {
+                                    val programme = itemMatch?.programme()
+                                    if (itemMatch != null && !itemMatch.live && programme != null &&
+                                        programme.start > com.nuvio.tv.core.live.LiveGuide.nowSec()
+                                    ) {
+                                        // Not on yet: OK sets (or clears) a reminder; at kick-off the app switches.
+                                        val set = com.nuvio.tv.core.live.LiveGuide.toggleReminder(
+                                            LiveMatch.channelOf(item, addonBase), programme
+                                        )
+                                        reminderVersion++
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            context.getString(
+                                                if (set) R.string.noble_reminder_set else R.string.noble_reminder_cleared,
+                                                itemMatch.title
+                                            ),
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        onOpen(item, addonBase)
+                                    }
+                                },
                                 onLongClick = { viewModel.posterOptions.show(item, tab.catalogRow?.addonBaseUrl.orEmpty()) },
                                 onFocused = {
                                     viewModel.tabFocusIndex[selected] = index
+                                    focusedMatch = itemMatch
+                                    focusedMatchId = item.id
                                     focusedArt = item.backdropUrl
                                     viewModel.focusedDetails.onFocused(item)
                                     viewModel.onItemFocused(item)
@@ -691,6 +733,7 @@ private fun FolderGridCard(
     item: MetaPreview,
     width: Dp,
     watched: Boolean,
+    match: LiveMatch? = null,
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -707,6 +750,8 @@ private fun FolderGridCard(
     ) {
         Artwork(item.poster ?: item.backdropUrl, Modifier.fillMaxSize(), fallbackTitle = item.name, fallbackUrl = item.rawPosterUrl)
         if (watched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
+        if (match != null && item.poster.isNullOrBlank()) MatchTileTitle(match, Modifier.align(Alignment.BottomCenter))
+        if (match != null) MatchBadge(match, Modifier.align(Alignment.TopStart).padding(10.dp))
     }
 }
 

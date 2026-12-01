@@ -854,10 +854,16 @@ internal fun NewLookHomeContent(
                     ?.let { other.heroPreview.backdrop?.takeIf { url -> url.isNotBlank() } }
             }
         }
+        // noble.20 (Nabil, 1 Dec): a show shows the still of the episode you're on (show artwork can cut heads off at
+        // the top); a film, which has none, keeps its wide backdrop.
+        fun String?.orNull() = this?.takeIf { it.isNotBlank() }
         val backdrop = when (cw) {
-            is ContinueWatchingItem.InProgress -> cw.progress.backdrop ?: preview.backdrop ?: fromRows ?: cw.episodeThumbnail
-            is ContinueWatchingItem.NextUp -> cw.info.backdrop ?: preview.backdrop ?: fromRows ?: cw.info.thumbnail
-        }?.takeIf { it.isNotBlank() } ?: return@run null
+            is ContinueWatchingItem.InProgress ->
+                (if (cw.progress.contentType.equals("movie", true)) null else cw.episodeThumbnail.orNull())
+                    ?: cw.progress.backdrop.orNull() ?: preview.backdrop.orNull() ?: fromRows ?: cw.episodeThumbnail.orNull()
+            is ContinueWatchingItem.NextUp ->
+                cw.info.thumbnail.orNull() ?: cw.info.backdrop.orNull() ?: preview.backdrop.orNull() ?: fromRows
+        } ?: return@run null
         HeroSlide(
             key = "cw:" + item.key,
             title = preview.title.ifBlank { item.title },
@@ -1138,7 +1144,14 @@ internal fun NewLookHomeContent(
                             { modifier -> chrome.TopBar(onDown = { focusHero(heroButton) }, modifier = modifier) }
                         } else null,
                         topBarVisible = !hideMenu || chrome?.topBarFocused == true,
-                        edgeToEdge = settings.heroEdgeToEdge
+                        edgeToEdge = settings.heroEdgeToEdge,
+                        // The page's scroll past the top while the hero is still on screen.
+                        backdropShift = {
+                            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 0f
+                        },
+                        // Noble fork (Nabil, 1 Dec): on any row but Continue Watching the hero goes, leaving the
+                        // page's ambient colour.
+                        shown = !(area == HomeArea.ROWS && focusedCard != null && cwHeroSlide == null)
                     )
                 }
                 itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.kind }) { rowIndex, row ->
@@ -1421,8 +1434,11 @@ private fun HeroBlock(
     onMoreInfo: () -> Unit,
     topBar: (@Composable (Modifier) -> Unit)?,
     topBarVisible: Boolean,
-    edgeToEdge: Boolean = false
+    edgeToEdge: Boolean = false,
+    backdropShift: () -> Float = { 0f },
+    shown: Boolean = true
 ) {
+    val heroAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "heroShown")
     val underBar = menuOnTop && !hideMenu
     val top = if (underBar) NewLookLayout.WindowTopUnderBar else NewLookLayout.WindowTop
     val height = if (underBar) NewLookLayout.WindowHeightUnderBar else NewLookLayout.WindowHeight
@@ -1447,6 +1463,7 @@ private fun HeroBlock(
             AmbientGlow(
                 color = tint,
                 modifier = Modifier
+                    .graphicsLayer { alpha = heroAlpha }
                     .offset { IntOffset(contentStart.roundToPx(), top.roundToPx()) }
                     .size(width, height)
             )
@@ -1482,13 +1499,16 @@ private fun HeroBlock(
                             layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, -dropPx) }
                         }
                         .onFocusChanged { if (!it.hasFocus) onHeroFocus(false, 0) }
+                        .graphicsLayer { alpha = heroAlpha }
                 } else {
                     Modifier
+                        .graphicsLayer { alpha = heroAlpha }
                         .offset(x = contentStart, y = top)
                         .size(width, height)
                         .onFocusChanged { if (!it.hasFocus) onHeroFocus(false, 0) }
                 },
                 edgeToEdge = edgeToEdge,
+                backdropShift = backdropShift,
                 textStart = if (edgeToEdge) contentStart else 24.dp,
                 textBottom = if (edgeToEdge) {
                     NewLookLayout.EdgeHeroHeight - NewLookLayout.RowsTop + NewLookLayout.EdgeHeroTextAboveRows
