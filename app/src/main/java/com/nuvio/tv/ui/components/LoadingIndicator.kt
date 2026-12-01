@@ -80,7 +80,7 @@ fun LoadingIndicator(
  * intro), then lets go from its start, over the same 2 s loop as the ring.
  */
 @Composable
-private fun MosaicStarLoader(frame: () -> Float, modifier: Modifier) {
+internal fun MosaicStarLoader(frame: () -> Float, modifier: Modifier) {
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Spacer(
             modifier = Modifier

@@ -427,7 +427,7 @@ fun SettingsScreen(
                 ?: com.nuvio.tv.ui.screens.home.HeroBackdropState.lastDisplayedUrl,
             modifier = Modifier.fillMaxSize().underSidebar()
         )
-        Box(modifier = Modifier.fillMaxSize().underSidebar().background(SettingsBackdropDim))
+        Box(modifier = Modifier.fillMaxSize().underSidebar().background(if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Night.copy(alpha = 0.35f) else SettingsBackdropDim))
         // Noble fork: under Mosaic, a very faint zellige lattice over the dimmed colours (draws nothing otherwise).
         Box(modifier = Modifier.fillMaxSize().underSidebar().zelligeWatermark())
         // Noble fork: the page title, as on every page.

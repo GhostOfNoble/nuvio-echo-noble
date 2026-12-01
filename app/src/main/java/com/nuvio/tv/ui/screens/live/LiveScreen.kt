@@ -85,7 +85,11 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private val PageColor = Color(0xFF0A0B10)
-private val Yellow = Color(0xFFFFC233)
+/** Live's accent: yellow, or the brand gold under Mosaic (Noble fork). */
+private val Yellow: Color
+    @androidx.compose.runtime.Composable
+    @androidx.compose.runtime.ReadOnlyComposable
+    get() = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color(0xFFFFC233)
 private val LiveRed = Color(0xFFFF5A5F)
 private val Muted = Color(0xFF9AA3B8)
 private val Soft = Color(0xFFC9CEDA)
@@ -694,8 +698,14 @@ private fun GroupItem(name: String, selected: Boolean, modifier: Modifier) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selected) {
-            Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(Yellow))
-            Spacer(Modifier.width(6.dp))
+            if (com.nuvio.tv.ui.theme.isMosaic) {
+                // Noble fork: Mosaic marks the current category with the small gold star.
+                com.nuvio.tv.ui.theme.MosaicStarMarker(size = 8.dp)
+                Spacer(Modifier.width(7.dp))
+            } else {
+                Box(Modifier.size(width = 3.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(Yellow))
+                Spacer(Modifier.width(6.dp))
+            }
         }
         Text(
             name,

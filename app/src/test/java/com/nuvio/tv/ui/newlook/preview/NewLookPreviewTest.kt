@@ -705,6 +705,26 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `mosaic star loader frames`() {
+        // Noble fork: Mosaic's loader held at four points of its 2 s loop (the test clock doesn't run its animation).
+        show(menuOnTop = false, hideMenu = false, route = Screen.Library.route) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxSize(),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(8f, 22f, 38f, 52f).forEach { f ->
+                    com.nuvio.tv.ui.components.MosaicStarLoader(
+                        frame = { f },
+                        modifier = Modifier.graphicsLayer { scaleX = 2.5f; scaleY = 2.5f }
+                    )
+                }
+            }
+        }
+        settle(500); shot("74-mosaic-loader-frames")
+    }
+
+    @Test
     fun `library bins`() {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->

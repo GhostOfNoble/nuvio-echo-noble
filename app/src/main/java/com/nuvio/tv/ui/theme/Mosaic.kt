@@ -63,6 +63,38 @@ object Mosaic {
     /** The tint on the menu's glass, in place of upstream's gray. */
     val MenuTint = Color(0xFF0E1636)
 
+    /**
+     * Whether Mosaic is the theme in use, for drawing code that can't read the composition (set by [NuvioTheme]).
+     * Composables use [isMosaic].
+     */
+    @Volatile
+    var active: Boolean = false
+        internal set
+
+    /** A page with no artwork behind it: deep Majorelle at the top, settling to Night where the rows sit. */
+    val PageGradient = androidx.compose.ui.graphics.Brush.verticalGradient(
+        0f to Color(0xFF15296A),
+        0.4f to Color(0xFF0D1A47),
+        0.75f to Color(0xFF09102E),
+        1f to Night
+    )
+
+    /**
+     * The quiet blue over an artwork wash: the artwork's colours still come through, pulled toward Majorelle, and
+     * a little deeper toward the bottom so rows stay readable.
+     */
+    fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMajorelleVeil() {
+        drawRect(
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                0f to Color(0xFF1C3D98).copy(alpha = 0.50f),
+                0.6f to Majorelle.copy(alpha = 0.55f),
+                1f to Color(0xFF0A1640).copy(alpha = 0.70f),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height)
+            )
+        )
+    }
+
     /** The carved capitals of the MOSAIC wordmark, used for page titles only. */
     val TitleFamily = FontFamily(Font(R.font.marcellus_regular))
 }

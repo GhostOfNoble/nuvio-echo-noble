@@ -70,7 +70,12 @@ internal fun Modifier.glassSurface(shape: Shape, glints: Boolean = true, shadow:
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         // A gray tint from the (near-black) page gradient, so the glass sits in the page.
-        val bodyBrush = Brush.verticalGradient(
+        // Noble fork: under Mosaic the glass is tinted deep ink blue instead of gray.
+        val bodyBrush = if (com.nuvio.tv.ui.theme.Mosaic.active) Brush.verticalGradient(
+            0f to Color(22, 38, 96, 96),
+            0.5f to Color(12, 22, 62, 80),
+            1f to Color(8, 14, 40, 90)
+        ) else Brush.verticalGradient(
             0f to Color(48, 48, 48, 82),
             0.5f to Color(30, 30, 30, 66),
             1f to Color(20, 20, 20, 77)

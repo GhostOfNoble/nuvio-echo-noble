@@ -65,6 +65,7 @@ fun NuvioTheme(
     val palette = androidx.compose.runtime.remember(appTheme, customThemeColors) {
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
+    Mosaic.active = appTheme == AppTheme.MOSAIC
     val focusRingStyle = createFocusRingStyle(palette)
     val colorScheme = NuvioColorScheme(
         palette = palette,
