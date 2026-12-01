@@ -61,7 +61,7 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
-## Next: Mosaic rebrand (signed off, awaiting "make the change")
+## Mosaic rebrand (in the combined batch, 1 Dec)
 From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BRF27LfT5d1c (source /mnt/project-files/noble-brand/mosaic-brand-final.html).
 - Display name Noble becomes "Mosaic". App ID stays com.noble.nuviotv. (small)
 - Main colour: Majorelle deep (finalised 1 Dec 02:54; replaces Chefchaouen blue).
@@ -71,14 +71,15 @@ From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BR
 - First-play intro "Night Portal": on black, the star draws, fills Majorelle deep (#2C50B4, #16307F, #0A1640) and shows the play button, then closes like an iris to a gold spark and goes to black. (medium)
 - Rule: every intro ends on pure black.
 
-## Backlog, Live categories batch (designed, awaiting "make the change")
-Owned by the "Redesign Live TV categories and guide" thread (branch live-categories). Doc: https://claude.ai/artifact/RrnQkmpvYTHENot4fjKpbR
+## Live TV categories + restart + IPTV match tiles (merged into the combined batch, 1 Dec)
+From the "Redesign Live TV categories and guide" thread. Doc: https://claude.ai/artifact/RrnQkmpvYTHENot4fjKpbR
 - Live categories redesign: 10 categories, provider groups as headings.
-- Today and Man United tiles on the Home IPTV collection.
-- IPTV collections use the standard collection UI.
-- Start from the beginning: 2-day archive on Sky Sports, TNT, BBC/ITV/C4/C5, Sky Cinema ("Watch live / From the start" card). Addon changes approved, also waiting for "make the change".
+- "Watch live / From the start" restart card (2-day archive on Sky Sports, TNT, BBC/ITV/C4/C5, Sky Cinema).
+- IPTV match tiles (Today, Man United) with kick-off, stadium and live score; OK sets a reminder.
+- Addon worker 1.11.0 deployed with his OK; his Nuvio IPTV collection has Today and Man United folders.
+Still open (backlog): hide/reorder categories in Settings; seeking inside a restarted programme.
 
-## From noble.19 test (1 Dec 02:03) - waiting for "make the change"
+## From noble.19 test (1 Dec 02:03) - in the combined batch
 - Back from any section (Library, Search, Live, Settings...) must land on that section's menu icon. Still goes Home on the TV: fix.
 - Continue Watching hero: tops of every title cut. Cause: Home scrolls the page (hero included) up so the row shows whole. Fix: the hero picture moves back down by the scroll, so its top stays at the screen top. Also shows use the episode still (Nabil OK). Text now English: OK.
 - Live full-screen zoom works, no "Starting stream": smooth out the slight stutter.
