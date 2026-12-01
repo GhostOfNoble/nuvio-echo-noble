@@ -1256,7 +1256,16 @@ private fun ProfileCard(
             modifier = Modifier.height(ProfileSelectionSpacing.MetaSlotHeight),
             contentAlignment = Alignment.TopCenter
         ) {
-            if (profile.isPrimary) {
+            if (profile.id == CurrentlyWatching.profileId) {
+                // Noble fork (noble.22 test): opened from the avatar, the picker shows who's already watching.
+                Text(
+                    text = stringResource(R.string.noble_profile_watching_now),
+                    color = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color(0xFFFFB300),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp
+                )
+            } else if (profile.isPrimary) {
                 Text(
                     text = stringResource(R.string.profile_selection_primary_badge),
                     color = Color(0xFFFFB300),
@@ -1267,6 +1276,11 @@ private fun ProfileCard(
             }
         }
     }
+}
+
+/** Noble fork: the profile already watching when Who's watching was opened from the avatar, else null. */
+object CurrentlyWatching {
+    var profileId by mutableStateOf<Int?>(null)
 }
 
 private fun parseProfileColor(colorHex: String): Color {

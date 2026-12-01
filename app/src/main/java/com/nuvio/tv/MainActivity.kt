@@ -721,7 +721,23 @@ open class MainActivity : ComponentActivity() {
                                     focusedSplashTheme = theme
                                 }
                             },
+                            // Noble fork (noble.22 test): opened from the avatar, Back returns to Home as the same profile
+                            // instead of leaving the app.
+                            onBackPress = com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId?.let {
+                                {
+                                    com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = null
+                                    focusedSplashColor = null
+                                    focusedSplashBgUrl = null
+                                    focusedSplashCacheKey = null
+                                    focusedSplashTheme = null
+                                    hasSelectedProfileThisSession = true
+                                }
+                            },
                             onProfileSelected = {
+                                if (profileManager.activeProfileId.value != com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId) {
+                                    com.nuvio.tv.ui.screens.home.HomeShownThisRun.shown = false
+                                }
+                                com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = null
                                 hasSelectedProfileThisSession = true
                                 if (authManager.authState.value is AuthState.FullAccount) {
                                     startupSyncService.requestSyncNow()
@@ -1096,7 +1112,7 @@ open class MainActivity : ComponentActivity() {
                         onFeedbackShown = updateViewModel::consumeFeedbackMessage
                     ) {
                         val handleSwitchProfile = {
-                            com.nuvio.tv.ui.screens.home.HomeShownThisRun.shown = false
+                            com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = activeProfileId
                             startupSession++
                             splashTriggered = false
                             profileSwitchedManually = true
