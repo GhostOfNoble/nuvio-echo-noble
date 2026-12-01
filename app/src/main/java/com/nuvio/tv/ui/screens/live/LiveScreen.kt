@@ -8,6 +8,12 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import com.nuvio.tv.core.live.LiveChannels
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,6 +43,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -66,6 +73,7 @@ import coil3.compose.AsyncImage
 import com.nuvio.tv.LocalContentFocusRequester
 import com.nuvio.tv.R
 import com.nuvio.tv.core.live.LiveChannel
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import com.nuvio.tv.core.live.LiveGuide
@@ -169,8 +177,47 @@ fun LiveScreen(
         return true
     }
 
+    /** The channel in the preview (playing or tuning in), if any. */
+    fun previewChannelId(): String? = when (val p = viewModel.uiState.value.preview) {
+        is LivePreview.Playing -> p.channel.id
+        is LivePreview.Tuning -> p.channel.id
+        is LivePreview.Failed -> p.channel.id
+        else -> null
+    }
+
+    // Noble fork: full screen is the preview zoomed out to fill the screen (no second tune-in), and back on Back.
+    val live = rememberLivePlayer(state.preview, onError = viewModel::onPreviewError)
+    var fullScreen by remember { mutableStateOf(false) }
+    val zoom = remember { androidx.compose.animation.core.Animatable(0f) }
+    var previewBounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var pageOrigin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val fullScreenFocus = remember { FocusRequester() }
+    var bannerKey by remember { mutableStateOf(0) }
+    val zoomSpec = androidx.compose.animation.core.tween<Float>(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+    val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
+    // The menu stays out of the picture while it's full screen.
+    LaunchedEffect(fullScreen) { chrome?.immersive = fullScreen }
+    DisposableEffect(Unit) { onDispose { chrome?.immersive = false } }
+
+    fun enterFullScreen(channel: LiveChannel) {
+        LiveChannels.onChannelStarted(channel)
+        LiveChannels.countWatched(channel)
+        fullScreen = true
+        bannerKey++
+        scope.launch {
+            withFrameNanos { }
+            runCatching { fullScreenFocus.requestFocus() }
+            zoom.animateTo(1f, zoomSpec)
+        }
+    }
+
     fun watch(channel: LiveChannel) {
         val playing = viewModel.uiState.value.preview as? LivePreview.Playing
+        // In the preview already (playing, tuning in, or failed: full screen tries again on OK).
+        if (previewChannelId() == channel.id) {
+            enterFullScreen(channel)
+            return
+        }
         viewModel.onWatch(channel)
         if (playing != null && playing.channel.id == channel.id && onWatchStream != null) {
             onWatchStream(channel, playing.url, playing.headers)
@@ -179,13 +226,6 @@ fun LiveScreen(
         }
     }
 
-    /** The channel in the preview (playing or tuning in), if any. */
-    fun previewChannelId(): String? = when (val p = viewModel.uiState.value.preview) {
-        is LivePreview.Playing -> p.channel.id
-        is LivePreview.Tuning -> p.channel.id
-        is LivePreview.Failed -> p.channel.id
-        else -> null
-    }
 
     // Noble fork (TiviMate style): moving through the guide leaves the preview on what you're watching. OK on another
     // channel plays it in the preview; OK on the channel already there goes full screen.
@@ -250,6 +290,14 @@ fun LiveScreen(
     BackHandler(enabled = inChannels) { focusGroups() }
     // Looking later in the guide: Back comes back to now first (declared after, so it goes first).
     BackHandler(enabled = inChannels && cursorSec != null) { cursorSec = null }
+    // Full screen: Back shrinks the picture into the guide, onto the channel that's playing.
+    BackHandler(enabled = fullScreen) {
+        fullScreen = false
+        scope.launch {
+            zoom.animateTo(0f, zoomSpec)
+            focusChannels()
+        }
+    }
 
     // Guides load for the rows on screen only, once the list rests (a few at a time; kept for 10 minutes).
     LaunchedEffect(channelListState, state.channels) {
@@ -266,6 +314,7 @@ fun LiveScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(PageColor)
+            .onGloballyPositioned { pageOrigin = it.positionInWindow() }
             .focusRequester(contentFocusRequester)
             .focusProperties {
                 onEnter = {
@@ -369,7 +418,9 @@ fun LiveScreen(
                     preview = state.preview,
                     number = state.focused?.let { f -> state.channels.indexOfFirst { it.id == f.id }.takeIf { it >= 0 }?.plus(1) },
                     guideVersion = guideVersion,
-                    onPreviewError = viewModel::onPreviewError
+                    live = live,
+                    previewShowsVideo = !fullScreen && zoom.value == 0f,
+                    onPreviewPlaced = { previewBounds = it }
                 )
                 Spacer(Modifier.height(20.dp))
                 val emptyText = when {
@@ -510,6 +561,45 @@ fun LiveScreen(
                 }
             }
         }
+        if (fullScreen || zoom.value > 0f) {
+            val shown = state.preview
+            val shownId = (shown as? LivePreview.Playing)?.channel?.id ?: (shown as? LivePreview.Tuning)?.channel?.id
+                ?: (shown as? LivePreview.Failed)?.channel?.id
+            LiveFullScreen(
+                live = live,
+                preview = shown,
+                zoom = zoom.value,
+                from = previewBounds,
+                origin = pageOrigin,
+                number = shownId?.let { id -> state.channels.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.plus(1) },
+                focusRequester = fullScreenFocus,
+                bannerKey = bannerKey,
+                onZap = { step ->
+                    val list = viewModel.uiState.value.channels
+                    val at = list.indexOfFirst { it.id == shownId }
+                    if (list.isNotEmpty()) {
+                        val next = list[Math.floorMod((if (at < 0) 0 else at) + step, list.size)]
+                        viewModel.previewChannel(next)
+                        LiveChannels.onChannelStarted(next)
+                        LiveChannels.countWatched(next)
+                    }
+                },
+                onOk = {
+                    bannerKey++
+                    (viewModel.uiState.value.preview as? LivePreview.Failed)?.let { viewModel.previewChannel(it.channel) }
+                },
+                onMenu = {
+                    // The full player (subtitles, audio tracks...), as before.
+                    val p = viewModel.uiState.value.preview as? LivePreview.Playing
+                    if (p != null && onWatchStream != null) {
+                        fullScreen = false
+                        scope.launch { zoom.snapTo(0f) }
+                        viewModel.onWatch(p.channel)
+                        onWatchStream(p.channel, p.url, p.headers)
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -635,13 +725,16 @@ private fun NowPanel(
     preview: LivePreview,
     number: Int?,
     guideVersion: Int,
-    onPreviewError: () -> Unit
+    live: LivePlayer,
+    previewShowsVideo: Boolean,
+    onPreviewPlaced: (androidx.compose.ui.geometry.Rect) -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth().height(135.dp)) {
         var previewFocused by remember { mutableStateOf(false) }
         Box(
             modifier = Modifier
                 .size(width = 240.dp, height = 135.dp)
+                .onGloballyPositioned { onPreviewPlaced(it.boundsInWindow()) }
                 .focusRequester(previewFocus)
                 .onFocusChanged { previewFocused = it.isFocused }
                 .onPreviewKeyEvent { event ->
@@ -662,21 +755,34 @@ private fun NowPanel(
                 }
                 .focusable()
         ) {
-            PreviewWindow(preview = preview, onError = onPreviewError, modifier = Modifier.fillMaxSize())
+            PreviewWindow(live = live, preview = preview, showVideo = previewShowsVideo, modifier = Modifier.fillMaxSize())
             if (previewFocused) {
                 Box(Modifier.fillMaxSize().border(3.dp, Highlight, RoundedCornerShape(12.dp)))
-                Text(
-                    stringResource(R.string.noble_live_preview_ok_full),
-                    color = OnHighlight,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
+                // Noble fork: a quiet pill, the full-screen mark and two words (noble.18's yellow "OK: full screen"
+                // read as clutter).
+                Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(Highlight)
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.Black.copy(alpha = 0.62f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    androidx.tv.material3.Icon(
+                        androidx.compose.material.icons.Icons.Default.Fullscreen,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        stringResource(R.string.noble_live_preview_ok_full),
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
             } else {
                 // What's playing, when it isn't the channel in focus.
                 val playingName = when (preview) {
@@ -763,79 +869,15 @@ private fun NowPanel(
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun PreviewWindow(preview: LivePreview, onError: () -> Unit, modifier: Modifier) {
-    val context = LocalContext.current
-    val dataSource = remember { DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true) }
-    val player = remember {
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
-            .build()
-            .apply {
-                volume = 1f
-                // The preview must never make the TV change mode (refresh rate or HDR): that showed as the panel
-                // flickering and the guide's lines coming and going while moving between channels.
-                videoChangeFrameRateStrategy = androidx.media3.common.C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
-            }
-    }
-    var buffering by remember { mutableStateOf(true) }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                onError()
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            runCatching { player.stop() }
-            runCatching { player.release() }
-        }
-    }
-    // Home button or screen off: the preview pauses, and carries on when the app comes back.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
+private fun PreviewWindow(live: LivePlayer, preview: LivePreview, showVideo: Boolean, modifier: Modifier) {
+    val buffering = live.buffering
     val playing = preview as? LivePreview.Playing
-    LaunchedEffect(playing?.url, playing?.channel?.id) {
-        if (playing == null) {
-            player.stop()
-            player.clearMediaItems()
-        } else {
-            dataSource.setDefaultRequestProperties(playing.headers)
-            player.setMediaItem(MediaItem.fromUri(playing.url))
-            player.prepare()
-            player.playWhenReady = true
-        }
-    }
-
     Box(modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color(0xFF14161D))) {
         if (playing != null) {
             // A TextureView, not a SurfaceView: the picture is drawn in with the rest of the screen, so the TV
-            // doesn't switch into HDR or another mode for a small preview.
-            AndroidView(
-                factory = { ctx ->
-                    android.view.TextureView(ctx).apply {
-                        isFocusable = false
-                        isFocusableInTouchMode = false
-                    }
-                },
-                update = { view -> player.setVideoTextureView(view) },
-                onRelease = { view -> player.clearVideoTextureView(view) },
-                modifier = Modifier.fillMaxSize().focusProperties { canFocus = false }
-            )
+            // doesn't switch into HDR or another mode for a small preview. While full screen has the picture, this
+            // one lets go of it.
+            LiveVideo(live = live, active = showVideo, modifier = Modifier.fillMaxSize())
         }
         val failed = preview is LivePreview.Failed
         val tuning = preview is LivePreview.Tuning || (playing != null && buffering)
@@ -1070,3 +1112,263 @@ private fun clockText(epochSec: Long): String =
 /** The channel's name without the addon's "LIVE ·" / "On now ·" lead-in. */
 private fun liveName(name: String): String = com.nuvio.tv.ui.screens.player.liveDisplayName(name)
 
+
+
+/**
+ * Noble fork: the preview's player, kept by the Live page rather than the preview window, so the same picture can
+ * zoom out to full screen and back without tuning in again.
+ */
+@Stable
+internal class LivePlayer(val player: ExoPlayer, val dataSource: DefaultHttpDataSource.Factory) {
+    var buffering by mutableStateOf(true)
+    /** The view the picture is going to now; set only when it changes (setting it again restarted the output). */
+    private var target: android.view.TextureView? = null
+
+    fun attach(view: android.view.TextureView) {
+        if (target === view) return
+        target = view
+        player.setVideoTextureView(view)
+    }
+
+    fun detach(view: android.view.TextureView) {
+        if (target !== view) return
+        target = null
+        player.clearVideoTextureView(view)
+    }
+}
+
+@Composable
+internal fun rememberLivePlayer(preview: LivePreview, onError: () -> Unit): LivePlayer {
+    val context = LocalContext.current
+    val latestOnError = androidx.compose.runtime.rememberUpdatedState(onError)
+    val live = remember {
+        val dataSource = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+        val player = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(dataSource))
+            .build()
+            .apply {
+                volume = 1f
+                // The preview must never make the TV change mode (refresh rate or HDR): that showed as the panel
+                // flickering and the guide's lines coming and going while moving between channels.
+                videoChangeFrameRateStrategy = androidx.media3.common.C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+            }
+        LivePlayer(player, dataSource)
+    }
+    val player = live.player
+    DisposableEffect(live) {
+        val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                live.buffering = playbackState == Player.STATE_BUFFERING || playbackState == Player.STATE_IDLE
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                latestOnError.value()
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            runCatching { player.stop() }
+            runCatching { player.release() }
+        }
+    }
+    // Home button or screen off: the preview pauses, and carries on when the app comes back.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, live) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> player.pause()
+                Lifecycle.Event.ON_START -> if (player.mediaItemCount > 0) player.play()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val playing = preview as? LivePreview.Playing
+    LaunchedEffect(playing?.url, playing?.channel?.id) {
+        if (playing == null) {
+            player.stop()
+            player.clearMediaItems()
+        } else {
+            live.dataSource.setDefaultRequestProperties(playing.headers)
+            player.setMediaItem(MediaItem.fromUri(playing.url))
+            player.prepare()
+            player.playWhenReady = true
+        }
+    }
+    return live
+}
+
+/** The picture, in a TextureView; [active] says whether this view has it now. */
+@Composable
+private fun LiveVideo(live: LivePlayer, active: Boolean, modifier: Modifier) {
+    AndroidView(
+        factory = { ctx ->
+            android.view.TextureView(ctx).apply {
+                isFocusable = false
+                isFocusableInTouchMode = false
+            }
+        },
+        update = { view -> if (active) live.attach(view) },
+        onRelease = { view -> live.detach(view) },
+        modifier = modifier.focusProperties { canFocus = false }
+    )
+}
+
+/**
+ * Noble fork (noble.18 feedback): full screen is the preview grown to fill the screen, playing on without a break.
+ * Up and Down change channel, OK shows what's on, Back shrinks it back into the guide.
+ */
+@Composable
+private fun LiveFullScreen(
+    live: LivePlayer,
+    preview: LivePreview,
+    zoom: Float,
+    from: androidx.compose.ui.geometry.Rect?,
+    origin: androidx.compose.ui.geometry.Offset,
+    number: Int?,
+    focusRequester: FocusRequester,
+    bannerKey: Int,
+    onZap: (Int) -> Unit,
+    onOk: () -> Unit,
+    onMenu: () -> Unit
+) {
+    // The window's own size (the configuration's screen size can leave a strip at the edge).
+    val root = androidx.compose.ui.platform.LocalView.current.rootView
+    val fullW = root.width.toFloat()
+    val fullH = root.height.toFloat()
+    val start = from ?: androidx.compose.ui.geometry.Rect(0f, 0f, fullW, fullH)
+    fun lerp(a: Float, b: Float) = a + (b - a) * zoom
+    val left = lerp(start.left, 0f)
+    val top = lerp(start.top, 0f)
+    val width = lerp(start.width, fullW)
+    val height = lerp(start.height, fullH)
+    val corner = 12.dp * (1f - zoom)
+    val playing = preview as? LivePreview.Playing
+    val channel = playing?.channel ?: (preview as? LivePreview.Tuning)?.channel ?: (preview as? LivePreview.Failed)?.channel
+    Box(
+        modifier = Modifier
+            .layout { measurable, _ ->
+                val placeable = measurable.measure(
+                    androidx.compose.ui.unit.Constraints.fixed(width.toInt().coerceAtLeast(1), height.toInt().coerceAtLeast(1))
+                )
+                layout(placeable.width, placeable.height) {
+                    placeable.place((left - origin.x).toInt(), (top - origin.y).toInt())
+                }
+            }
+            .clip(RoundedCornerShape(corner))
+            .background(Color.Black)
+            .focusRequester(focusRequester)
+            .onPreviewKeyEvent { event ->
+                val native = event.nativeKeyEvent
+                val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER || native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                when {
+                    isOk && native.action == AndroidKeyEvent.ACTION_UP -> {
+                        onOk()
+                        true
+                    }
+                    isOk -> true
+                    native.keyCode == AndroidKeyEvent.KEYCODE_MENU && native.action == AndroidKeyEvent.ACTION_UP -> {
+                        onMenu()
+                        true
+                    }
+                    native.keyCode == AndroidKeyEvent.KEYCODE_BACK -> false
+                    native.action != AndroidKeyEvent.ACTION_DOWN -> true
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP || native.keyCode == AndroidKeyEvent.KEYCODE_CHANNEL_UP -> {
+                        onZap(-1)
+                        true
+                    }
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_DOWN || native.keyCode == AndroidKeyEvent.KEYCODE_CHANNEL_DOWN -> {
+                        onZap(1)
+                        true
+                    }
+                    // Nothing else leaves full screen but Back.
+                    native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_LEFT || native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> true
+                    else -> false
+                }
+            }
+            .focusable()
+    ) {
+        if (playing != null) LiveVideo(live = live, active = true, modifier = Modifier.fillMaxSize())
+        val tuning = preview is LivePreview.Tuning || (playing != null && live.buffering)
+        if (tuning) {
+            androidx.compose.material3.CircularProgressIndicator(
+                color = Yellow,
+                trackColor = Color.White.copy(alpha = 0.18f),
+                strokeWidth = 3.dp,
+                modifier = Modifier.align(Alignment.Center).size(40.dp)
+            )
+        } else if (preview is LivePreview.Failed) {
+            Text(
+                stringResource(R.string.noble_live_preview_failed),
+                color = Soft,
+                fontSize = 16.sp,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        // What's on: for a few seconds on the way in, after a channel change, and on OK.
+        var bannerShown by remember { mutableStateOf(true) }
+        LaunchedEffect(bannerKey, channel?.id) {
+            bannerShown = true
+            delay(4_000)
+            bannerShown = false
+        }
+        val bannerAlpha by androidx.compose.animation.core.animateFloatAsState(
+            if (bannerShown && zoom >= 1f) 1f else 0f,
+            androidx.compose.animation.core.tween(220),
+            label = "banner"
+        )
+        if (channel != null && bannerAlpha > 0f) {
+            val (now, next) = remember(channel.id, bannerKey) { LiveGuide.nowAndNext(channel.id) }
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .graphicsLayer { alpha = bannerAlpha }
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.85f)
+                        )
+                    )
+                    .padding(start = 48.dp, end = 48.dp, top = 60.dp, bottom = 32.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (number != null) {
+                        Text("$number", color = Yellow, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.width(12.dp))
+                    }
+                    Text(
+                        liveName(channel.name),
+                        color = Color.White,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (now != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "${clockText(now.start)} - ${clockText(now.end)}  ${now.title}",
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (next != null) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${stringResource(R.string.noble_live_next)} ${clockText(next.start)}  ${next.title}",
+                        color = Soft,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}

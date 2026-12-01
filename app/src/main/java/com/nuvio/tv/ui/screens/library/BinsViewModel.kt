@@ -67,13 +67,30 @@ data class BinsUiState(
     val posterPattern: String = "",
     val posterCornerDp: Int = 12,
     val watchedMovieIds: Set<String> = emptySet(),
-    val watchedSeriesIds: Set<String> = emptySet()
+    val watchedSeriesIds: Set<String> = emptySet(),
+    /** Noble fork: the Watchlist's filters, and the categories its titles have. */
+    val watchType: WatchType = WatchType.ALL,
+    val watchGenre: String? = null,
+    val watchGenres: List<String> = emptyList(),
+    /** Every title in the Watchlist, before the filters. */
+    val watchTotal: Int = 0
 )
 
+/** Noble fork: what the Watchlist shows. */
+enum class WatchType { ALL, FILMS, SHOWS }
+
+/**
+ * Noble fork: the Library is one Watchlist, every title saved in any of the viewer's bins (the saved-items bin and
+ * any others), with nothing taken from them: bins stay as they are underneath, and so does what syncs.
+ */
+const val WATCHLIST_ID = "noble_watchlist"
+
 private data class Local(
-    val openBinId: String? = null,
+    val openBinId: String? = WATCHLIST_ID,
     val reordering: Boolean = false,
-    val picked: String? = null
+    val picked: String? = null,
+    val watchType: WatchType = WatchType.ALL,
+    val watchGenre: String? = null
 )
 
 @HiltViewModel
@@ -126,7 +143,26 @@ class BinsViewModel @Inject constructor(
         val (width, corner, pattern) = layout
         // The viewer's own bins in the chosen sort, then the trackers' lists in the trackers' order.
         val bins = BinsReducer.sortedBins(state.bins, state.sort) + lists
-        val open = local.openBinId?.let { id -> bins.firstOrNull { it.id == id } }
+        // The Watchlist: each saved title once (where it's in more than one bin, the latest it was added).
+        val saved = state.bins.flatMap { it.entries }
+            .groupBy { it.key }
+            .values
+            .map { copies -> copies.maxBy { it.addedAt } }
+        val watchGenres = saved.flatMap { it.genres }.map { it.trim() }.filter { it.isNotEmpty() }
+            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+        val watchlist = Bin(
+            id = WATCHLIST_ID,
+            name = context.getString(R.string.noble_watchlist),
+            entries = saved.filter { entry ->
+                val series = entry.type.equals("series", true) || entry.type.equals("tv", true)
+                when (local.watchType) {
+                    WatchType.ALL -> true
+                    WatchType.FILMS -> !series
+                    WatchType.SHOWS -> series
+                }
+            }.filter { entry -> local.watchGenre == null || entry.genres.any { it.trim() == local.watchGenre } }
+        )
+        val open = local.openBinId?.let { id -> if (id == WATCHLIST_ID) watchlist else bins.firstOrNull { it.id == id } }
         val titles = open?.let { bin ->
             val sorted = BinsReducer.sortedEntries(bin.entries, state.sort)
             val previews = sorted.map { it.toPreview() }.withCustomPosterUrls(pattern)
@@ -144,7 +180,11 @@ class BinsViewModel @Inject constructor(
             posterCornerDp = corner,
             posterPattern = pattern,
             watchedMovieIds = watched.first,
-            watchedSeriesIds = watched.second
+            watchedSeriesIds = watched.second,
+            watchType = local.watchType,
+            watchGenre = local.watchGenre,
+            watchGenres = watchGenres,
+            watchTotal = saved.size
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BinsUiState())
 
@@ -159,6 +199,14 @@ class BinsViewModel @Inject constructor(
         }
     }
 
+    fun setWatchType(type: WatchType) {
+        local.update { it.copy(watchType = type) }
+    }
+
+    fun setWatchGenre(genre: String?) {
+        local.update { it.copy(watchGenre = genre) }
+    }
+
     fun openBin(bin: Bin) {
         local.update { Local(openBinId = bin.id) }
         if (bin.source == null) {
@@ -168,6 +216,14 @@ class BinsViewModel @Inject constructor(
     }
 
     private val refreshedBins = HashSet<String>()
+
+    init {
+        // Noble fork: the Watchlist shows every bin's titles; bring their saved details up to date once per visit (the
+        // same refresh a bin had when opened).
+        viewModelScope.launch {
+            repository.state.first().bins.forEach { refreshDetails(it) }
+        }
+    }
 
     /**
      * Noble fork: titles in a bin show the details saved with them, which can be out of date (titles binned while
@@ -310,7 +366,9 @@ class BinsViewModel @Inject constructor(
     }
 
     fun onTitleOpened(bin: Bin, title: BinTitle) {
-        if (bin.source == null) viewModelScope.launch { repository.markEntryViewed(bin.id, title.entry.key) }
+        if (bin.source == null && bin.id != WATCHLIST_ID) {
+            viewModelScope.launch { repository.markEntryViewed(bin.id, title.entry.key) }
+        }
         prefetch(title.entry)
     }
 

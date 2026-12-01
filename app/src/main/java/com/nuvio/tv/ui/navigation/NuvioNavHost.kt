@@ -296,6 +296,12 @@ private fun androidx.navigation.NavGraphBuilder.rootScreen(
     content: @Composable androidx.compose.animation.AnimatedContentScope.(androidx.navigation.NavBackStackEntry) -> Unit
 ) = composable(route) { entry ->
     val scope = this
+    // Noble fork: Back from a section goes to its menu icon, not Home. Registered before the screen's content, so the
+    // screen's own Back steps (grid to list, guide to now...) still come first.
+    val chrome = com.nuvio.tv.ui.newlook.LocalNewLookChrome.current
+    androidx.activity.compose.BackHandler(
+        enabled = route != Screen.Home.route && chrome != null && chrome.backOpensMenu
+    ) { chrome?.openMenu() }
     com.nuvio.tv.ui.newlook.RootScreenInset(route) { scope.content(entry) }
 }
 

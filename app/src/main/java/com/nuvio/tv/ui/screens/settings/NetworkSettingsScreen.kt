@@ -414,7 +414,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "experience_mode_settings") {
+        if (!NobleTrimSettings) item(key = "experience_mode_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.experience_mode_group_title)
@@ -433,7 +433,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "performance_settings") {
+        if (!NobleTrimSettings) item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_performance)
@@ -478,7 +478,7 @@ fun AdvancedSettingsContent(
             }
         }
 
-        item(key = "startup_settings") {
+        if (!NobleTrimSettings) item(key = "startup_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
                 title = stringResource(R.string.advanced_section_startup)
@@ -535,8 +535,15 @@ fun AdvancedSettingsContent(
                     title = stringResource(R.string.advanced_sentry_reports),
                     subtitle = stringResource(R.string.advanced_sentry_reports_subtitle),
                     checked = uiState.sentryEnabled,
-                    onToggle = { showSentryDialog = true }
+                    onToggle = { showSentryDialog = true },
+                    // Noble fork: the first row now (the sections above are left out).
+                    modifier = if (NobleTrimSettings && initialFocusRequester != null) {
+                        Modifier.focusRequester(initialFocusRequester)
+                    } else {
+                        Modifier
+                    }
                 )
+                if (!NobleTrimSettings) {
                 SettingsToggleRow(
                     title = stringResource(R.string.advanced_playback_issue_reports),
                     subtitle = stringResource(R.string.advanced_playback_issue_reports_subtitle),
@@ -561,6 +568,7 @@ fun AdvancedSettingsContent(
                         )
                     }
                 )
+                }
                 SpeedTestRow()
             }
         }
@@ -765,8 +773,8 @@ fun AdvancedSettingsContent(
             }
         }
 
-        if (dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER ||
-            dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO) {
+        if (!NobleTrimSettings && (dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.EXOPLAYER ||
+            dvPlayerSettings.internalPlayerEngine == InternalPlayerEngine.AUTO)) {
             item(key = "dv_conversion_mode") {
                 val overrideEnabled = dvPlayerSettings.dv7HandlingMode == Dv7HandlingMode.DV81_LIBDOVI
                 var showModeDialog by remember { mutableStateOf(false) }

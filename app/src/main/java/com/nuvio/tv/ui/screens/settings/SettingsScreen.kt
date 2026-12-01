@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Extension
@@ -162,6 +163,7 @@ private sealed interface ExperienceModeLoadState {
 
 @Composable
 private fun settingsSectionSpec(category: SettingsCategory): SettingsSectionSpec = when (category) {
+    SettingsCategory.ACCESSIBILITY -> SettingsSectionSpec(category, stringResource(R.string.noble_accessibility_title), Icons.Default.Accessibility, destination = SettingsSectionDestination.Inline)
     SettingsCategory.NOBLE -> SettingsSectionSpec(category, stringResource(R.string.noble_settings_title), Icons.Default.LiveTv, destination = SettingsSectionDestination.Inline)
     SettingsCategory.ACCOUNT -> SettingsSectionSpec(category, stringResource(R.string.settings_account), Icons.Default.Person, destination = SettingsSectionDestination.Inline)
     SettingsCategory.PROFILES -> SettingsSectionSpec(category, stringResource(R.string.settings_profiles), Icons.Default.People, destination = SettingsSectionDestination.Inline)
@@ -190,7 +192,9 @@ fun SettingsScreen(
     onNavigateToSupportersContributors: () -> Unit = {},
     onNavigateToLicensesAttributions: () -> Unit = {},
     profileViewModel: ProfileSettingsViewModel = hiltViewModel(),
-    experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel()
+    experienceModeViewModel: ExperienceModeSettingsViewModel = hiltViewModel(),
+    /** Noble fork: the layout previews open on a section that needs no app services (by its name). */
+    previewStartCategory: String? = null
 ) {
     val isPrimaryProfileActive by profileViewModel.isPrimaryProfileActive.collectAsStateWithLifecycle()
     val experienceModeState by remember(experienceModeViewModel) {
@@ -225,7 +229,8 @@ fun SettingsScreen(
     val isHorizonStyle = NuvioTheme.settingsUiStyle == SettingsUiStyle.HORIZON
     var selectedCategory by rememberSaveable {
         mutableStateOf(
-            visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
+            visibleSections.firstOrNull { it.category.name == previewStartCategory }?.category
+                ?: visibleSections.firstOrNull()?.category ?: SettingsCategory.APPEARANCE
         )
     }
     val railFocusRequesters = remember(visibleSections) {
@@ -233,6 +238,7 @@ fun SettingsScreen(
     }
     val contentFocusRequesters = remember {
         mapOf(
+            SettingsCategory.ACCESSIBILITY to FocusRequester(),
             SettingsCategory.NOBLE to FocusRequester(),
             SettingsCategory.APPEARANCE to FocusRequester(),
             SettingsCategory.EXPERIENCE to FocusRequester(),
@@ -872,6 +878,10 @@ private fun SettingsDetailPane(
     onNavigateToLicensesAttributions: () -> Unit
 ) {
     when (selectedCategory) {
+        SettingsCategory.ACCESSIBILITY -> NobleSettingsContent(
+            initialFocusRequester = if (allowDetailAutofocus) contentFocusRequesters[SettingsCategory.ACCESSIBILITY] else null,
+            accessibility = true
+        )
         SettingsCategory.NOBLE -> NobleSettingsContent(
             initialFocusRequester = if (allowDetailAutofocus) {
                 contentFocusRequesters[SettingsCategory.NOBLE]
@@ -1036,7 +1046,7 @@ private fun ContentDiscoverySettingsContent(
                     Modifier
                 }
             )
-            if (showPlugins) {
+            if (showPlugins && !NobleTrimSettings) {
                 SettingsActionRow(
                     title = stringResource(R.string.plugin_title),
                     subtitle = stringResource(R.string.settings_content_discovery_plugins_subtitle),
@@ -1055,7 +1065,7 @@ private fun ContentDiscoverySettingsContent(
                     onClick = onNavigateToCatalogOrder,
                     leadingIcon = Icons.Default.SwapVert
                 )
-                SettingsActionRow(
+                if (!NobleTrimSettings) SettingsActionRow(
                     title = stringResource(R.string.collections_card_title),
                     subtitle = stringResource(R.string.settings_collections_subtitle),
                     onClick = onNavigateToCollections,
@@ -1189,7 +1199,7 @@ private fun IntegrationSettingsContent(
                             state = integrationHubState,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            item(key = "integration_hub_debrid") {
+                            if (!NobleTrimSettings) item(key = "integration_hub_debrid") {
                                 SettingsActionRow(
                                     title = stringResource(R.string.debrid_title),
                                     subtitle = stringResource(R.string.settings_debrid_subtitle),
@@ -1203,7 +1213,9 @@ private fun IntegrationSettingsContent(
                                     title = "TMDB",
                                     subtitle = stringResource(R.string.settings_tmdb_subtitle),
                                     leadingRawIconRes = R.raw.mdblist_tmdb,
-                                    onClick = { onSelectSection(IntegrationSettingsSection.Tmdb) }
+                                    onClick = { onSelectSection(IntegrationSettingsSection.Tmdb) },
+                                    // Noble fork: the first row now that Connected Services is left out.
+                                    modifier = if (NobleTrimSettings) Modifier.focusRequester(hubEntryFocusRequester) else Modifier
                                 )
                             }
                             item(key = "integration_hub_mdblist") {
@@ -1214,7 +1226,7 @@ private fun IntegrationSettingsContent(
                                     onClick = { onSelectSection(IntegrationSettingsSection.MdbList) }
                                 )
                             }
-                            item(key = "integration_hub_animeskip") {
+                            if (!NobleTrimSettings) item(key = "integration_hub_animeskip") {
                                 SettingsActionRow(
                                     title = "Anime-Skip",
                                     subtitle = stringResource(R.string.settings_animeskip_subtitle),

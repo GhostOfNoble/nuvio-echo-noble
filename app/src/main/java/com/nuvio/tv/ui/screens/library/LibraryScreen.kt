@@ -28,6 +28,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.tv.material3.Icon
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +75,8 @@ private enum class LibraryTab { Bins, Cloud }
 
 private sealed interface LibraryOverlay {
     data class Sort(val anchor: Rect) : LibraryOverlay
+    /** Noble fork: the Watchlist's category menu. */
+    data class Category(val anchor: Rect) : LibraryOverlay
     data class BinOptions(val bin: Bin, val anchor: Rect) : LibraryOverlay
     data class TitleOptions(val bin: Bin, val title: BinTitle, val anchor: Rect) : LibraryOverlay
     data object Create : LibraryOverlay
@@ -123,7 +128,10 @@ fun LibraryScreen(
         if (returnTo != null) pendingFocus = returnTo
     }
 
-    BackHandler(enabled = overlay == null && tab == LibraryTab.Bins && (state.reordering || state.openBin != null)) {
+    // Noble fork: the Library is the Watchlist; Back from it goes on to the menu.
+    val inWatchlist = state.openBin?.id == WATCHLIST_ID
+    var categoryBounds by remember { mutableStateOf(Rect.Zero) }
+    BackHandler(enabled = overlay == null && tab == LibraryTab.Bins && (state.reordering || (state.openBin != null && !inWatchlist))) {
         if (!binsViewModel.backInReorder()) {
             val closing = state.openBin
             binsViewModel.closeBin()
@@ -137,7 +145,7 @@ fun LibraryScreen(
         pendingFocus = lastFocused?.takeIf { tab == LibraryTab.Bins }
             ?: when {
                 tab == LibraryTab.Cloud -> "pill:cloud"
-                state.openBin != null -> state.openTitles.firstOrNull()?.let { "title:${it.entry.key}" } ?: "pill:sort"
+                state.openBin != null -> state.openTitles.firstOrNull()?.let { "title:${it.entry.key}" } ?: if (inWatchlist) "pill:w_all" else "pill:sort"
                 else -> state.bins.firstOrNull()?.let { "bin:${it.id}" } ?: "pill:plus"
             }
     }
@@ -172,7 +180,21 @@ fun LibraryScreen(
     }
 
     val sortLabel = sortLabel(state.sort)
-    val header: @Composable () -> Unit = {
+    val header: @Composable () -> Unit = if (inWatchlist) {
+        {
+            WatchlistHeader(
+                state = state,
+                sortLabel = sortLabel,
+                focus = focus,
+                onType = { binsViewModel.setWatchType(it) },
+                onCategoryBounds = { categoryBounds = it },
+                onCategory = { overlay = LibraryOverlay.Category(local(categoryBounds)) },
+                onSortBounds = { sortBounds = it },
+                onSort = { overlay = LibraryOverlay.Sort(local(sortBounds)) }
+            )
+        }
+    } else {
+        {
         LibraryHeader(
             tab = tab,
             state = state,
@@ -196,6 +218,7 @@ fun LibraryScreen(
             onRefresh = cloudViewModel::refresh,
             onFocused = { lastFocused = it }
         )
+        }
     }
 
     Box(
@@ -236,7 +259,7 @@ fun LibraryScreen(
                     onEnter = {
                         val key = pendingFocus ?: lastFocused?.takeIf { tab == LibraryTab.Bins } ?: when {
                             tab == LibraryTab.Cloud -> "pill:cloud"
-                            state.openBin != null -> state.openTitles.firstOrNull()?.let { "title:${it.entry.key}" } ?: "pill:sort"
+                            state.openBin != null -> state.openTitles.firstOrNull()?.let { "title:${it.entry.key}" } ?: if (inWatchlist) "pill:w_all" else "pill:sort"
                             else -> state.bins.firstOrNull()?.let { "bin:${it.id}" } ?: "pill:plus"
                         }
                         runCatching { focus[key].requestFocus() }
@@ -274,7 +297,8 @@ fun LibraryScreen(
                             }
                         },
                         onLongClick = { title, anchor ->
-                            if (!state.reordering) overlay = LibraryOverlay.TitleOptions(bin, title, local(anchor))
+                            // The Watchlist only shows what's saved; changes stay with the title's own page for now.
+                            if (!state.reordering && !inWatchlist) overlay = LibraryOverlay.TitleOptions(bin, title, local(anchor))
                         },
                         onPrefetch = { binsViewModel.prefetch(it.entry) }
                     )
@@ -307,6 +331,22 @@ fun LibraryScreen(
         }
 
         when (val current = overlay) {
+            is LibraryOverlay.Category -> {
+                val options = listOf<String?>(null) + state.watchGenres
+                BinPillMenu(
+                    anchor = current.anchor,
+                    title = null,
+                    items = options.map { genre ->
+                        BinMenuItem(genre ?: stringResource(R.string.noble_watchlist_all_categories), checked = genre == state.watchGenre) {
+                            binsViewModel.setWatchGenre(genre)
+                            dismissOverlay("pill:w_category")
+                        }
+                    },
+                    initialIndex = options.indexOf(state.watchGenre).coerceAtLeast(0),
+                    openedByHold = false,
+                    onDismiss = { dismissOverlay("pill:w_category") }
+                )
+            }
             is LibraryOverlay.Sort -> BinPillMenu(
                 anchor = current.anchor,
                 title = null,
@@ -466,6 +506,63 @@ private fun LibraryHeader(
                     }
                 ),
                 color = BinsMuted, fontSize = 12.sp
+            )
+        }
+    }
+}
+
+/** Noble fork: the Watchlist's title and filters: All, Films, Shows, a category, and the order. */
+@Composable
+private fun WatchlistHeader(
+    state: BinsUiState,
+    sortLabel: String,
+    focus: FocusKeys,
+    onType: (WatchType) -> Unit,
+    onCategoryBounds: (Rect) -> Unit,
+    onCategory: () -> Unit,
+    onSortBounds: (Rect) -> Unit,
+    onSort: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            com.nuvio.tv.ui.newlook.NoblePageTitle(
+                stringResource(R.string.noble_watchlist),
+                modifier = Modifier.height(com.nuvio.tv.ui.newlook.NoblePage.TitleHeight)
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(
+                pluralStringResource(R.plurals.bins_title_count, state.watchTotal, state.watchTotal),
+                color = BinsMuted, fontSize = 13.sp
+            )
+        }
+        Spacer(Modifier.height(com.nuvio.tv.ui.newlook.NoblePage.ContentTop - com.nuvio.tv.ui.newlook.NoblePage.TitleTop - com.nuvio.tv.ui.newlook.NoblePage.TitleHeight))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf(
+                Triple(WatchType.ALL, R.string.browse_mode_all, "pill:w_all"),
+                Triple(WatchType.FILMS, R.string.browse_mode_movies, "pill:w_films"),
+                Triple(WatchType.SHOWS, R.string.browse_mode_shows, "pill:w_shows")
+            ).forEach { (type, label, key) ->
+                BinsTextPill(
+                    stringResource(label), selected = state.watchType == type, requester = focus[key],
+                    onClick = { onType(type) }
+                )
+            }
+            if (state.watchGenres.isNotEmpty()) {
+                BinsTextPill(
+                    label = state.watchGenre ?: stringResource(R.string.noble_watchlist_all_categories),
+                    selected = state.watchGenre != null,
+                    requester = focus["pill:w_category"],
+                    onClick = onCategory,
+                    modifier = Modifier.boundsReporter(onCategoryBounds)
+                ) { color ->
+                    Text(state.watchGenre ?: stringResource(R.string.noble_watchlist_all_categories), color = color, fontSize = 15.sp, maxLines = 1)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+                }
+            }
+            BinsSortPill(
+                sortLabel, focus["pill:sort"], onClick = onSort, onBounds = onSortBounds,
+                modifier = Modifier.focusProperties { right = FocusRequester.Cancel }
             )
         }
     }

@@ -38,7 +38,9 @@ internal enum class PlaybackSection(
 
 internal fun visiblePlaybackSections(settings: PlayerSettings): List<PlaybackSection> =
     PlaybackSection.entries.filter { section ->
-        section != PlaybackSection.BUFFER_NETWORK || settings.usesExoPlayerEngine
+        (section != PlaybackSection.BUFFER_NETWORK || settings.usesExoPlayerEngine) &&
+            // Noble fork: no P2P, and no player choice (Noble's own player, engine left on its setting) (Nabil, 1 Dec).
+            !(NobleTrimSettings && (section == PlaybackSection.P2P || section == PlaybackSection.PLAYER))
     }
 
 internal val PlayerSettings.usesExoPlayerEngine: Boolean

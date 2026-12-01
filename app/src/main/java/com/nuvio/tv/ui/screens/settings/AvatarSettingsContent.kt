@@ -140,6 +140,8 @@ internal fun AvatarSettingsContent(
                         modifier = Modifier.focusRequester(addFocus)
                     )
                 }
+                // Noble fork: no avatar packs (Nabil, 1 Dec).
+                if (!NobleTrimSettings) {
                 item(key = "import") {
                     AvatarTile(
                         label = stringResource(R.string.profile_avatars_import),
@@ -148,7 +150,8 @@ internal fun AvatarSettingsContent(
                         onClick = { showImportDialog = true }
                     )
                 }
-                if (state.custom.isNotEmpty()) {
+                }
+                if (!NobleTrimSettings && state.custom.isNotEmpty()) {
                     item(key = "export") {
                         AvatarTile(
                             label = stringResource(R.string.profile_avatars_export),

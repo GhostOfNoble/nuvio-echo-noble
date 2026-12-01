@@ -528,7 +528,7 @@ internal fun TrackingSettingsOverview(
                                     .focusRequester(traktFocusRequester)
                                     .testTag(TrackingSettingsTestTags.TRAKT_PROVIDER)
                             )
-                            SettingsActionRow(
+                            if (!NobleTrimSettings) SettingsActionRow(
                                 title = stringResource(R.string.simkl_name),
                                 subtitle = simklPresentation.subtitle,
                                 value = simklPresentation.value,

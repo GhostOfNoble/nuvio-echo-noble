@@ -242,7 +242,7 @@ internal fun LayoutCustomPosterSection(
                 .padding(horizontal = 14.dp, vertical = NuvioTheme.spacing.md)
         )
     }
-    SettingsActionRow(
+    if (!NobleTrimSettings) SettingsActionRow(
         title = stringResource(R.string.layout_custom_poster_qr),
         subtitle = if (isActive) stringResource(R.string.layout_custom_poster_active) else null,
         onClick = onConfigureViaPhone
@@ -373,7 +373,7 @@ private fun CardDepthStyleControls(
                 options = coverageOptions,
                 onSelected = onEdgeCoverageChange
             )
-            SettingsActionRow(
+            if (!NobleTrimSettings) SettingsActionRow(
                 title = stringResource(R.string.settings_card_depth_fine_tune),
                 subtitle = stringResource(R.string.settings_card_depth_fine_tune_hint_tv),
                 onClick = onFineTune,

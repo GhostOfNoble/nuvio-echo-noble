@@ -24,8 +24,18 @@ import com.nuvio.tv.core.live.LiveChannels
 import com.nuvio.tv.core.mum.SimpleMode
 import com.nuvio.tv.ui.theme.NuvioTheme
 
+/**
+ * Noble fork (1 Dec, Nabil's picks): options he doesn't use are left out of Settings. Their saved values stay as they
+ * are; false brings them all back.
+ */
+internal const val NobleTrimSettings = true
+
 @Composable
-internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
+internal fun NobleSettingsContent(
+    initialFocusRequester: FocusRequester?,
+    /** Noble fork (1 Dec): Mum mode and her Home rows sit in Accessibility; Live TV and the speed check in Live TV. */
+    accessibility: Boolean = false
+) {
     val context = LocalContext.current
     Column(
         modifier = Modifier
@@ -34,9 +44,10 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
         SettingsDetailHeader(
-            title = stringResource(R.string.noble_settings_title),
-            subtitle = stringResource(R.string.noble_settings_subtitle)
+            title = stringResource(if (accessibility) R.string.noble_accessibility_title else R.string.noble_settings_title),
+            subtitle = stringResource(if (accessibility) R.string.noble_accessibility_subtitle else R.string.noble_settings_subtitle)
         )
+        if (accessibility) {
 
         // Mum mode, for the profile on screen (kept on this TV). Everything below is per profile except open on boot.
         val simpleProfiles by SimpleMode.profiles.collectAsState()
@@ -111,6 +122,7 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
             )
         }
 
+        } else {
         // Live TV options (per profile).
         SettingsGroupCard(
             modifier = Modifier.fillMaxWidth(),
@@ -121,6 +133,7 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
                 title = stringResource(R.string.noble_start_in_last_channel),
                 subtitle = stringResource(R.string.noble_start_in_last_channel_sub),
                 checked = startInLast,
+                modifier = if (initialFocusRequester != null) Modifier.focusRequester(initialFocusRequester) else Modifier,
                 onToggle = {
                     startInLast = !startInLast
                     LiveChannels.startInLastChannel = startInLast
@@ -153,6 +166,7 @@ internal fun NobleSettingsContent(initialFocusRequester: FocusRequester?) {
                     com.nuvio.tv.core.noble.PlayTimer.enabled = timerOn
                 }
             )
+        }
         }
     }
 }
