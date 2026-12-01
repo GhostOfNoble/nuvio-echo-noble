@@ -106,13 +106,14 @@ internal fun SettingsSectionLabel(
             text = text.uppercase(),
             style = MaterialTheme.typography.labelMedium,
             letterSpacing = 1.2.sp,
-            color = NuvioTheme.colors.TextTertiary
+            // Noble fork (noble.22 test): section labels read clearly, not faint grey.
+            color = NuvioTheme.colors.TextSecondary
         )
         if (!description.isNullOrBlank()) {
             Text(
                 text = description,
                 style = MaterialTheme.typography.bodySmall,
-                color = NuvioTheme.colors.TextTertiary
+                color = NuvioTheme.colors.TextSecondary
             )
         }
     }
@@ -150,7 +151,8 @@ internal fun SettingsRailDivider() {
             .fillMaxWidth()
             .padding(start = SettingsRowContentInset, end = SettingsRowContentInset, bottom = 10.dp)
             .height(NuvioTheme.spacing.hairline)
-            .background(NuvioTheme.colors.Border)
+            // Noble fork (noble.22 test): a faint white line between groups, not a black one.
+            .background(Color.White.copy(alpha = 0.12f))
     )
 }
 

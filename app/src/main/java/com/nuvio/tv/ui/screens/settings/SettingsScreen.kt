@@ -1026,16 +1026,21 @@ private fun ContentDiscoverySettingsContent(
     showHomeLayout: Boolean,
     initialFocusRequester: FocusRequester?
 ) {
+    // Noble fork (noble.22 test): the section title and description stay put; only the rows scroll.
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
         SettingsDetailHeader(
             title = stringResource(R.string.settings_content_discovery),
             subtitle = stringResource(R.string.settings_content_discovery_subtitle)
         )
+        val scroll = rememberScrollState()
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+        ) {
         SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
             SettingsActionRow(
                 title = stringResource(R.string.addon_title),
@@ -1077,6 +1082,9 @@ private fun ContentDiscoverySettingsContent(
         }
         HighlightedRowsSettingsGroup()
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxl))
+        }
+        SettingsVerticalScrollIndicators(state = scroll)
+        }
     }
 }
 

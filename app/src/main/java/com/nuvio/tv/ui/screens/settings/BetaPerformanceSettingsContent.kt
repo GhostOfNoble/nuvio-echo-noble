@@ -385,7 +385,11 @@ internal fun HighlightSettingsGroup(viewModel: BetaPerformanceSettingsViewModel 
                 checked = settings.customEnrichment,
                 onToggle = { viewModel.setCustomEnrichment(!settings.customEnrichment) }
             )
-            SettingsSectionLabel(text = stringResource(R.string.enrichment_exclusions_title))
+            // Noble fork (noble.22 test): a one-line explanation under the label, like the toggles have.
+            SettingsSectionLabel(
+                text = stringResource(R.string.enrichment_exclusions_title),
+                description = stringResource(R.string.noble_enrichment_exclusions_sub)
+            )
             val exclusionOptions = (com.nuvio.tv.core.home.EnrichmentExclusion.types +
                 com.nuvio.tv.core.home.EnrichmentExclusion.genres).map { it.key to stringResource(it.labelRes) }
             SettingsChipRow(

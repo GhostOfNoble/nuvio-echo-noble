@@ -12,6 +12,9 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -28,42 +31,69 @@ private const val INDICATOR_FADE_MS = 150
 private val IndicatorIconSize = NuvioTheme.spacing.xxl
 private val IndicatorEdgeInset = NuvioTheme.spacing.xxs
 
+/**
+ * Noble fork (noble.22 test): a thin scroll bar on the right edge instead of up/down arrows, which sat over the text.
+ * Drawn only (read in the draw phase), so scrolling doesn't recompose it.
+ */
 @Composable
 internal fun BoxScope.SettingsVerticalScrollIndicators(
     state: ScrollableState,
     modifier: Modifier = Modifier
 ) {
-    AnimatedVisibility(
-        visible = state.canScrollBackward,
-        modifier = modifier
-            .align(Alignment.TopCenter)
-            .padding(top = IndicatorEdgeInset),
-        enter = fadeIn(animationSpec = tween(INDICATOR_FADE_MS)),
-        exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
+    val thumbColor = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold.copy(alpha = 0.7f)
+        else Color.White.copy(alpha = 0.45f)
+    val trackColor = Color.White.copy(alpha = 0.08f)
+    androidx.compose.foundation.Canvas(
+        modifier
+            .align(Alignment.TopEnd)
+            .fillMaxHeight()
+            .width(ScrollBarWidth)
+            .padding(vertical = ScrollBarInset)
     ) {
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowUp,
-            contentDescription = null,
-            tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
-            modifier = Modifier.size(IndicatorIconSize)
-        )
-    }
-    AnimatedVisibility(
-        visible = state.canScrollForward,
-        modifier = modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = IndicatorEdgeInset),
-        enter = fadeIn(animationSpec = tween(INDICATOR_FADE_MS)),
-        exit = fadeOut(animationSpec = tween(INDICATOR_FADE_MS))
-    ) {
-        Icon(
-            imageVector = Icons.Default.KeyboardArrowDown,
-            contentDescription = null,
-            tint = NuvioTheme.colors.TextSecondary.copy(alpha = 0.55f),
-            modifier = Modifier.size(IndicatorIconSize)
+        val (start, length) = scrollThumb(state) ?: return@Canvas
+        val radius = androidx.compose.ui.geometry.CornerRadius(size.width / 2f)
+        drawRoundRect(trackColor, cornerRadius = radius)
+        val minThumb = size.width * 6f
+        val h = (size.height * length).coerceAtLeast(minThumb).coerceAtMost(size.height)
+        val top = (size.height - h) * start
+        drawRoundRect(
+            thumbColor,
+            topLeft = androidx.compose.ui.geometry.Offset(0f, top),
+            size = androidx.compose.ui.geometry.Size(size.width, h),
+            cornerRadius = radius
         )
     }
 }
+
+/** Where the thumb sits (0 top..1 bottom) and how much of the bar it fills, or null when nothing scrolls. */
+private fun scrollThumb(state: ScrollableState): Pair<Float, Float>? {
+    if (!state.canScrollBackward && !state.canScrollForward) return null
+    return when (state) {
+        is androidx.compose.foundation.ScrollState -> {
+            val max = state.maxValue.toFloat()
+            val viewport = state.viewportSize.toFloat()
+            if (max <= 0f || viewport <= 0f) null
+            else (state.value / max) to (viewport / (viewport + max))
+        }
+        is androidx.compose.foundation.lazy.LazyListState -> {
+            val info = state.layoutInfo
+            val total = info.totalItemsCount
+            val visible = info.visibleItemsInfo
+            if (total <= 0 || visible.isEmpty()) null
+            else {
+                val shown = visible.size.toFloat()
+                val first = state.firstVisibleItemIndex +
+                    state.firstVisibleItemScrollOffset / (visible.first().size.coerceAtLeast(1)).toFloat()
+                val span = (total - shown).coerceAtLeast(1f)
+                (first / span).coerceIn(0f, 1f) to (shown / total).coerceIn(0f, 1f)
+            }
+        }
+        else -> (if (state.canScrollBackward) 1f else 0f) to 0.3f
+    }
+}
+
+private val ScrollBarWidth = 3.dp
+private val ScrollBarInset = 12.dp
 
 @Composable
 internal fun BoxScope.SettingsHorizontalScrollIndicators(

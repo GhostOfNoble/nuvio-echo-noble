@@ -184,17 +184,19 @@ fun ThemeSettingsContent(
             initialFocusRequester?.requestFocusAfterFrames()
         }
     }
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Noble fork (noble.22 test): the section title and description stay put; only the rows scroll.
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    SettingsDetailHeader(
+        title = stringResource(R.string.appearance_title),
+        subtitle = stringResource(R.string.appearance_subtitle)
+    )
+    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(themeScrollState),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SettingsDetailHeader(
-                title = stringResource(R.string.appearance_title),
-                subtitle = stringResource(R.string.appearance_subtitle)
-            )
 
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -336,6 +338,7 @@ fun ThemeSettingsContent(
             LookAndFeelSettingsGroup()
         }
         SettingsVerticalScrollIndicators(state = themeScrollState)
+    }
     }
 
     themePendingRemoval?.let { theme ->

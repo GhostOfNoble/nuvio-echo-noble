@@ -37,16 +37,21 @@ internal fun NobleSettingsContent(
     accessibility: Boolean = false
 ) {
     val context = LocalContext.current
+    // Noble fork (noble.22 test): the section title and description stay put; only the rows scroll.
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
     ) {
         SettingsDetailHeader(
             title = stringResource(if (accessibility) R.string.noble_accessibility_title else R.string.noble_settings_title),
             subtitle = stringResource(if (accessibility) R.string.noble_accessibility_subtitle else R.string.noble_settings_subtitle)
         )
+        val scroll = rememberScrollState()
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().weight(1f)) {
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
+        ) {
         if (accessibility) {
 
         // Mum mode, for the profile on screen (kept on this TV). Everything below is per profile except open on boot.
@@ -161,6 +166,9 @@ internal fun NobleSettingsContent(
                 }
             )
         }
+        }
+        }
+        SettingsVerticalScrollIndicators(state = scroll)
         }
     }
 }

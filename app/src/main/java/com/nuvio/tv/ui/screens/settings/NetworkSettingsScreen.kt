@@ -387,13 +387,8 @@ fun AdvancedSettingsContent(
     val networkListState = rememberLazyListState()
     var showExperienceModeConfirmation by remember { mutableStateOf(false) }
     var showSentryDialog by remember { mutableStateOf(false) }
-    Box(modifier = Modifier.fillMaxSize()) {
-    LazyColumn(
-        state = networkListState,
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item(key = "header") {
+    // Noble fork (noble.22 test): the section title and description stay put; only the rows scroll.
+    Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -412,7 +407,12 @@ fun AdvancedSettingsContent(
                     ConnectionStatusBadge(type = connectionType)
                 }
             }
-        }
+    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+    LazyColumn(
+        state = networkListState,
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
 
         if (!NobleTrimSettings) item(key = "experience_mode_settings") {
             SettingsGroupCard(
@@ -829,6 +829,7 @@ fun AdvancedSettingsContent(
         }
     }
         SettingsVerticalScrollIndicators(state = networkListState)
+    }
     }
 
     if (showExperienceModeConfirmation) {
