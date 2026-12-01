@@ -129,7 +129,12 @@ internal fun HeroWindow(
      */
     edgeToEdge: Boolean = false,
     textStart: androidx.compose.ui.unit.Dp = 24.dp,
-    textBottom: androidx.compose.ui.unit.Dp = 20.dp
+    textBottom: androidx.compose.ui.unit.Dp = 20.dp,
+    /**
+     * Noble fork (noble.19 feedback): how far Home's page has scrolled the window up, in px. The picture moves back down
+     * by as much, so its top stays at the top of the screen while a row is in focus (every title's top was cut off).
+     */
+    backdropShift: () -> Float = { 0f }
 ) {
     val shape = if (edgeToEdge) androidx.compose.ui.graphics.RectangleShape else RoundedCornerShape(cornerRadius)
     val slide = slides.getOrNull(index)
@@ -208,7 +213,7 @@ internal fun HeroWindow(
                     // Noble fork: crop from the bottom, so heads and titles at the top of the art stay in frame.
                     alignment = Alignment.TopCenter,
                     onSuccess = { backdropShown = true },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().graphicsLayer { translationY = backdropShift() }
                 )
             }
         }

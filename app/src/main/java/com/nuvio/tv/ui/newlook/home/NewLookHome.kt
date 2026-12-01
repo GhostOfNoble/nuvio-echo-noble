@@ -1144,7 +1144,11 @@ internal fun NewLookHomeContent(
                             { modifier -> chrome.TopBar(onDown = { focusHero(heroButton) }, modifier = modifier) }
                         } else null,
                         topBarVisible = !hideMenu || chrome?.topBarFocused == true,
-                        edgeToEdge = settings.heroEdgeToEdge
+                        edgeToEdge = settings.heroEdgeToEdge,
+                        // The page's scroll past the top while the hero is still on screen.
+                        backdropShift = {
+                            if (listState.firstVisibleItemIndex == 0) listState.firstVisibleItemScrollOffset.toFloat() else 0f
+                        }
                     )
                 }
                 itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.kind }) { rowIndex, row ->
@@ -1427,7 +1431,8 @@ private fun HeroBlock(
     onMoreInfo: () -> Unit,
     topBar: (@Composable (Modifier) -> Unit)?,
     topBarVisible: Boolean,
-    edgeToEdge: Boolean = false
+    edgeToEdge: Boolean = false,
+    backdropShift: () -> Float = { 0f }
 ) {
     val underBar = menuOnTop && !hideMenu
     val top = if (underBar) NewLookLayout.WindowTopUnderBar else NewLookLayout.WindowTop
@@ -1495,6 +1500,7 @@ private fun HeroBlock(
                         .onFocusChanged { if (!it.hasFocus) onHeroFocus(false, 0) }
                 },
                 edgeToEdge = edgeToEdge,
+                backdropShift = backdropShift,
                 textStart = if (edgeToEdge) contentStart else 24.dp,
                 textBottom = if (edgeToEdge) {
                     NewLookLayout.EdgeHeroHeight - NewLookLayout.RowsTop + NewLookLayout.EdgeHeroTextAboveRows

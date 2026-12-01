@@ -63,7 +63,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 
 ## From noble.19 test (1 Dec 02:03) - waiting for "make the change"
 - Back from any section (Library, Search, Live, Settings...) must land on that section's menu icon. Still goes Home on the TV: fix.
-- Continue Watching hero picture: faces cut at the top (Silo; the artwork itself). Decided: shows use the episode still, films keep the wide backdrop. Text now English: OK.
+- Continue Watching hero: tops of every title cut. Cause: Home scrolls the page (hero included) up so the row shows whole. Fix: the hero picture moves back down by the scroll, so its top stays at the screen top. Also shows use the episode still (Nabil OK). Text now English: OK.
 - Live full-screen zoom works, no "Starting stream": smooth out the slight stutter.
 - Search box: drop the word "Search" (title already says it); make the box a near-circle just wide enough for the icon, so the pills sit closer to the genres.
 - Movies/Shows/Anime/All pills look greyed and inconsistent: make them clear like the search box.
