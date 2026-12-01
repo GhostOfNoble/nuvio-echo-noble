@@ -134,7 +134,10 @@ data class LiveMatch(
             "borussia dortmund" to "Dortmund", "bayer leverkusen" to "Leverkusen", "atlético madrid" to "Atlético",
             "atletico madrid" to "Atlético", "internazionale" to "Inter", "inter milan" to "Inter", "ac milan" to "Milan",
             "real sociedad" to "Sociedad", "athletic club" to "Athletic", "wycombe wanderers" to "Wycombe",
-            "huddersfield town" to "Huddersfield", "milton keynes dons" to "MK Dons"
+            "huddersfield town" to "Huddersfield", "milton keynes dons" to "MK Dons",
+            "coventry city" to "Coventry", "ipswich town" to "Ipswich", "norwich city" to "Norwich", "stoke city" to "Stoke",
+            "hull city" to "Hull", "swansea city" to "Swansea", "cardiff city" to "Cardiff", "luton town" to "Luton",
+            "derby county" to "Derby", "blackburn rovers" to "Blackburn", "preston north end" to "Preston"
         )
 
         /** The short name a club goes by on TV (Man United, Spurs); the name as given when it has no common short form. */
@@ -218,20 +221,23 @@ internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
             else Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
         }
         Spacer(Modifier.height(18.dp))
+        val size = teamNameSize(names)
         names.forEachIndexed { i, team ->
             if (i > 0) Text("v", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
-            TeamName(team, 15.sp, Modifier.fillMaxWidth())
+            TeamName(team, size, Modifier.fillMaxWidth())
         }
     }
 }
 
-/** One line at [size]; a longer name steps down a little rather than wrapping, so every tile keeps the same shape. */
+/** One text size for every club name; only a name too long even when shortened brings its tile down a step. */
+private fun teamNameSize(names: List<String>) = if (names.any { it.length > 15 }) 12.sp else 14.sp
+
+/** One line, never wrapping, so every tile keeps the same shape. */
 @Composable
-private fun TeamName(name: String, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
-    val fit = if (name.length > 12) size * 0.85f else size
+private fun TeamName(name: String, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier, lines: Int = 1) {
     Text(
-        name, color = Color.White, fontSize = fit, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier
+        name, color = Color.White, fontSize = size, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        maxLines = lines, softWrap = lines > 1, overflow = TextOverflow.Ellipsis, modifier = modifier
     )
 }
 
@@ -267,10 +273,11 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             // Home and away side by side: crest over the short name, like a scoreboard.
             val names = match.teams.map { LiveMatch.shortName(it) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                names.getOrNull(0)?.let { PanelTeam(it, match.homeCrest, Modifier.weight(1f)) }
+                val size = teamNameSize(names)
+                names.getOrNull(0)?.let { PanelTeam(it, match.homeCrest, size, Modifier.weight(1f)) }
                 if (names.size > 1) {
                     Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, start = 4.dp, end = 4.dp))
-                    PanelTeam(names[1], match.awayCrest, Modifier.weight(1f))
+                    PanelTeam(names[1], match.awayCrest, size, Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -331,7 +338,7 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
 
 /** One side of the match in the panel: the club's crest (or its initials) over its short name. */
 @Composable
-private fun PanelTeam(name: String, crest: String?, modifier: Modifier = Modifier) {
+private fun PanelTeam(name: String, crest: String?, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
@@ -341,7 +348,10 @@ private fun PanelTeam(name: String, crest: String?, modifier: Modifier = Modifie
             else Text(name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        TeamName(name, 15.sp, Modifier.fillMaxWidth())
+        // Room for two lines on both sides, so the two names always start on the same line.
+        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.TopCenter) {
+            TeamName(name, size, Modifier.fillMaxWidth(), lines = 2)
+        }
     }
 }
 

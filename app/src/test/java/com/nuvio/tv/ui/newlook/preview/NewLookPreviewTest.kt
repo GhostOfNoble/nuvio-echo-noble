@@ -1683,9 +1683,21 @@ private object EspnArt {
     private val crests: Map<String, String> by lazy {
         listOf("eng.1", "eng.2", "esp.1", "ger.1", "fra.1", "ita.1").flatMap { code ->
             val json = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$code/teams")?.toString(Charsets.UTF_8).orEmpty()
-            Regex("\"displayName\":\"([^\"]+)\"[^\\[]*?\"logos\":\\[\\{\"href\":\"(https://[^\"]+)\"")
-                .findAll(json).map { it.groupValues[1].lowercase() to it.groupValues[2] }.toList()
-        }.toMap()
+            Regex("\"displayName\":\"([^\"]+)\"((?!\"displayName\").)*?\"logos\":\\[\\{[^}]*?\"href\":\"(https://[^\"]+)\"")
+                .findAll(json).map { it.groupValues[1].lowercase() to it.groupValues[3] }.toList()
+                .also { debug += "$code: ${json.length} bytes, ${it.size} crests" }
+        }.toMap().also { saveDebug() }
+    }
+    private val debug = mutableListOf<String>()
+
+    /** What the crest lookup found, as a picture next to the screenshots (the workflow only keeps pictures). */
+    private fun saveDebug() = runCatching {
+        val bmp = Bitmap.createBitmap(900, 40 + 36 * debug.size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp); c.drawColor(android.graphics.Color.BLACK)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 26f }
+        debug.forEachIndexed { i, line -> c.drawText(line, 16f, 40f + 36 * i, p) }
+        val out = java.io.ByteArrayOutputStream(); bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        save("debug-crests", out.toByteArray())
     }
 
     /** A club's crest URL from ESPN's team lists, by the name the provider uses. */
