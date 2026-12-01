@@ -64,8 +64,8 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 ## From noble.21 test (1 Dec 11:42) - next batch (noble.22)
 OK: sharper hero pictures; Night Portal plays at its own length.
 Look
-- Settings' deep Majorelle background with the faint zellige pattern on every page.
-- Live TV and Genres use a lighter Majorelle: use the same dark one as Settings.
+- DONE (noble-22-batch): Settings' deep Majorelle background with the faint zellige pattern on every page.
+- DONE: Live TV and Genres use a lighter Majorelle: use the same dark one as Settings.
 IPTV collection (Live TV thread owns the code and addon)
 - Today and Man United tiles have no image: give them a picture/icon. Rename "Man United" to "Manchester United" (two lines OK) and "Today" to "Today's Games".
 - First open of a tile: the big panel on the left is empty until you leave and come back.
@@ -74,9 +74,10 @@ IPTV collection (Live TV thread owns the code and addon)
 Live TV
 - The "Watch live / From the start" card on every channel breaks one-click watching. Find another way into catch-up (e.g. hold OK, like favourites). Research first.
 Playback
-- Night Portal should play once the stream is starting, not before the loading screen ("loading, buffering, starting stream"), so it feels part of the show.
+- DONE (armed on open, plays on the player's first play): Night Portal should play once the stream is starting, not before the loading screen ("loading, buffering, starting stream"), so it feels part of the show.
 Startup
 - Long wait from app start, through picking the profile, to Home. Find out what's happening and whether it's needed.
+  - By design Home stays behind the splash until every catalog and Continue Watching are in (5 s limit), then until its rows stop moving (4.5 s limit). Up to ~9.5 s after the pick, plus the 4.2 s Portal. Which part is slow on his TV is not known yet: StartupTimer (play timer on) will show it.
 Later
 - The Mosaic jingle (sound thread) should also play at app launch.
 
