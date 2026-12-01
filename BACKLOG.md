@@ -61,6 +61,25 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.21 test (1 Dec 11:42) - next batch (noble.22)
+OK: sharper hero pictures; Night Portal plays at its own length.
+Look
+- Settings' deep Majorelle background with the faint zellige pattern on every page.
+- Live TV and Genres use a lighter Majorelle: use the same dark one as Settings.
+IPTV collection (Live TV thread owns the code and addon)
+- Today and Man United tiles have no image: give them a picture/icon. Rename "Man United" to "Manchester United" (two lines OK) and "Today" to "Today's Games".
+- First open of a tile: the big panel on the left is empty until you leave and come back.
+- Panel: competition logo (Premier League, FA Cup, Champions League, Carabao Cup, internationals...), for Today too.
+- Match tiles: pitch background themed in the competition's colours; the panel branded to match.
+Live TV
+- The "Watch live / From the start" card on every channel breaks one-click watching. Find another way into catch-up (e.g. hold OK, like favourites). Research first.
+Playback
+- Night Portal should play once the stream is starting, not before the loading screen ("loading, buffering, starting stream"), so it feels part of the show.
+Startup
+- Long wait from app start, through picking the profile, to Home. Find out what's happening and whether it's needed.
+Later
+- The Mosaic jingle (sound thread) should also play at app launch.
+
 ## From noble.20 test (1 Dec 10:45) - goes in noble.21 with the Mosaic reskin
 - OK: icon, banner, Portal intro; Night Portal plays on first play; CW hero top no longer cut, hero fades on other rows; search icon and pills; Mum mode one group; Watchlist without genres.
 - Red loading spinner after the Portal logo at launch: make it on-brand.
