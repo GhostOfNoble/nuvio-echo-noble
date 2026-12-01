@@ -17,6 +17,12 @@ internal object LiveCategories {
     /** Rows that live in the IPTV collection on Home (Today, Manchester United), not in Live TV. */
     private val HOME_ONLY = setOf("fb_today", "fb_my")
 
+    /** Noble fork (noble.22 test): categories left out of Live TV (football matches live in Today's Games on Home). */
+    private val HIDDEN = setOf("football")
+
+    /** Categories that go to the bottom of the list (rarely used). */
+    private val LAST = setOf("events & ppv")
+
     /** "Sports channels › Sky Sports" -> ("Sports channels", "Sky Sports"); "4K Sports" -> ("4K Sports", null). */
     fun split(name: String): Pair<String, String?> {
         val trimmed = name.trim()
@@ -40,7 +46,10 @@ internal object LiveCategories {
                 .getOrPut(group ?: category) { mutableListOf() }
                 .add(row)
         }
-        return categories.map { (category, groups) ->
+        val ordered = categories.entries
+            .filterNot { it.key.lowercase() in HIDDEN }
+            .sortedBy { if (it.key.lowercase() in LAST) 1 else 0 } // stable: the addon's order otherwise
+        return ordered.map { (category, groups) ->
             val first = groups.values.first().first()
             LiveGroup(
                 // One row on its own keeps its old key, so the last group and saved lists carry over.

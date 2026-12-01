@@ -1677,7 +1677,7 @@ private object EspnArt {
         Regex("\"team\":\\{[^{}]*?\"displayName\":\"([^\"]+)\"[^{}]*?\"logo\":\"(https://[^\"]+)\"")
             .findAll(json).take(8).forEach { m -> get(m.groupValues[2])?.let { save("team-" + m.groupValues[1], it) } }
         Regex("\"logos\":\\[\\{[^}]*?\"href\":\"(https://[^\"]+)\"").find(json)?.groupValues?.get(1)
-            ?.also { url -> get(url)?.let { save("league-$code", it) } }
+            ?.also { url -> get(url)?.let { save("league-$code", it) }; debug += "$code ${url.substringAfter("espncdn.com")}"; saveDebug() }
     }
 
     private val crests: Map<String, String> by lazy {

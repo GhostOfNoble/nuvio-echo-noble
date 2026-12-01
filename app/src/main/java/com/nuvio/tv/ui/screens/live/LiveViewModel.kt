@@ -207,9 +207,9 @@ class LiveViewModel @Inject constructor(
         _uiState.update { it.copy(channels = channels, headings = emptyList(), channelsLoading = loading) }
     }
 
+    /** Noble fork (noble.22 test): the last 10 channels played, newest first (older installs start from last/previous). */
     private fun recentChannels(): List<LiveChannel> =
-        (listOfNotNull(LiveChannels.lastChannel(), LiveChannels.previousChannel()) + LiveChannels.mostWatched(20))
-            .distinctBy { it.id }
+        LiveChannels.recent().ifEmpty { listOfNotNull(LiveChannels.lastChannel(), LiveChannels.previousChannel()) }
 
     /** All of one addon row's channels (a few pages at most); null if the first page failed. */
     private suspend fun fetchRow(addon: Addon, catalog: CatalogDescriptor): List<LiveChannel>? {
@@ -261,6 +261,7 @@ class LiveViewModel @Inject constructor(
     /** OK on a channel that isn't in the preview: it plays there. */
     fun previewChannel(channel: LiveChannel) {
         _uiState.update { it.copy(focused = channel) }
+        LiveChannels.addRecent(channel)
         startPreview(channel, delayMs = 0)
     }
 

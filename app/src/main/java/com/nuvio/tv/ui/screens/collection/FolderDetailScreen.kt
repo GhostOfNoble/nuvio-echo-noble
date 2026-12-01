@@ -558,7 +558,20 @@ private fun FolderTabs(
     val tabs = uiState.tabs
     val selected = uiState.selectedTabIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
     val tab = tabs.getOrNull(selected)
-    val titles = tab?.catalogRow?.items.orEmpty()
+    val allTitles = tab?.catalogRow?.items.orEmpty()
+    // Noble fork (noble.22 test): a list of matches gets a competition picker on top (All, Premier League, La Liga...),
+    // like Discover's tabs, made from the competitions in the list.
+    val matchBase = tab?.catalogRow?.addonBaseUrl.orEmpty()
+    val competitions = remember(allTitles) {
+        allTitles.mapNotNull { LiveMatch.of(it, matchBase)?.competition?.takeIf { c -> c.isNotBlank() } }.distinct()
+    }
+    var competition by remember(selected) { mutableStateOf<String?>(null) }
+    val titles = remember(allTitles, competition) {
+        if (competition == null) allTitles
+        else allTitles.filter { LiveMatch.of(it, matchBase)?.competition == competition }
+    }
+    val showCompetitions = tabs.size <= 1 && competitions.size > 1
+    val competitionRequesters = remember(competitions) { List(competitions.size + 1) { FocusRequester() } }
 
     val tabRequesters = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
     val itemRequesters = remember(selected) { HashMap<Int, FocusRequester>() }
@@ -609,6 +622,10 @@ private fun FolderTabs(
     // Back from the grid goes to the tabs first, then leaves.
     BackHandler(enabled = gridHasFocus && tabs.size > 1) {
         runCatching { tabRequesters.getOrNull(selected)?.requestFocus() }
+    }
+    // With the competition picker, Back from the grid goes to the picker first.
+    BackHandler(enabled = gridHasFocus && showCompetitions) {
+        runCatching { competitionRequesters[(competitions.indexOf(competition) + 1).coerceAtLeast(0)].requestFocus() }
     }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -666,6 +683,42 @@ private fun FolderTabs(
                                     viewModel.tabFocusIndex[index] = 0
                                     scope.launch {
                                         gridState.scrollToItem(0)
+                                        withFrameNanos { }
+                                        runCatching { requester(0).requestFocus() }
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+                if (showCompetitions) {
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = gridWidth)
+                            .glassSurface(RoundedCornerShape(18.dp), glints = false, shadow = false)
+                            .padding(3.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .focusRestorer(competitionRequesters[(competitions.indexOf(competition) + 1).coerceAtLeast(0)]),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        (listOf<String?>(null) + competitions).forEachIndexed { index, c ->
+                            BrowsePill(
+                                text = c ?: stringResource(R.string.collections_tab_all),
+                                selected = c == competition,
+                                outlined = false,
+                                modifier = Modifier.focusRequester(competitionRequesters[index]),
+                                // Resting on a pill shows its matches, as the tab row does.
+                                onFocused = {
+                                    if (competition != c) {
+                                        competition = c
+                                        focusedMatch = null
+                                        viewModel.tabFocusIndex[selected] = 0
+                                        scope.launch { gridState.scrollToItem(0) }
+                                    }
+                                },
+                                onClick = {
+                                    scope.launch {
                                         withFrameNanos { }
                                         runCatching { requester(0).requestFocus() }
                                     }
