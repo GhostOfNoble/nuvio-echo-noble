@@ -73,7 +73,13 @@ fun PlaybackIntroHost() {
     val hostView = LocalView.current
     DisposableEffect(Unit) {
         val content = hostView.rootView.findViewById<ViewGroup>(android.R.id.content)
-        val intro = IntroSurfaceView(hostView.context, timeline) { PlaybackIntroState.finish() }
+        // Noble fork (1 Dec 2026): Mosaic's "Night Portal", stretched to the chosen length, with its sound.
+        val intro = IntroSurfaceView(
+            context = hostView.context,
+            totalMs = timeline.totalMs,
+            soundRes = timeline.soundRes,
+            makeRenderer = { PortalRenderer(it, night = true, totalMs = timeline.totalMs) }
+        ) { PlaybackIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onDispose { content?.removeView(intro) }
     }
@@ -91,10 +97,18 @@ private const val ECHO_GAP = 0.12f
  * thread is busy while a stream starts (creating the player, the decoder, the UI), and a
  * main-thread animation stuttered whenever it stalled; this one doesn't wait on it.
  */
+/** One frame of an intro at time t (ms). */
+internal fun interface IntroFrame {
+    fun draw(canvas: Canvas, t: Float)
+}
+
 @SuppressLint("ViewConstructor")
-private class IntroSurfaceView(
+internal class IntroSurfaceView(
     context: Context,
-    private val timeline: IntroTimeline,
+    private val totalMs: Float,
+    /** The intro's sound, or null for none. */
+    private val soundRes: Int?,
+    private val makeRenderer: (Resources) -> IntroFrame,
     private val onFinished: () -> Unit
 ) : SurfaceView(context), SurfaceHolder.Callback {
 
@@ -102,7 +116,7 @@ private class IntroSurfaceView(
     private val lock = Any()
     private var thread: HandlerThread? = null
     private var renderHandler: Handler? = null
-    private var renderer: IntroRenderer? = null
+    private var renderer: IntroFrame? = null
     private var sound: MediaPlayer? = null
     private var startNanos = 0L
 
@@ -140,7 +154,7 @@ private class IntroSurfaceView(
             frames++
             val t = (frameTimeNanos - startNanos) / 1_000_000f
             drawFrame(t)
-            if (t >= timeline.totalMs) {
+            if (t >= totalMs) {
                 running = false
                 finishedNaturally = true
                 Log.i(TAG, "finished: frames=$frames late=$lateFrames worstGapMs=${worstGapNanos / 1_000_000}")
@@ -167,7 +181,7 @@ private class IntroSurfaceView(
                     player?.release()
                     return@post
                 }
-                renderer = IntroRenderer(resources, timeline)
+                renderer = makeRenderer(resources)
                 Log.i(TAG, "rendering (sound ${if (player != null) "ready" else "unavailable"})")
                 synchronized(lock) { sound = player }
                 running = true
@@ -179,9 +193,10 @@ private class IntroSurfaceView(
     }
 
     private fun createSound(): MediaPlayer? = runCatching {
+        val res = soundRes ?: return@runCatching null
         MediaPlayer.create(
             context,
-            timeline.soundRes,
+            res,
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -266,7 +281,8 @@ internal class IntroTimeline(val seconds: Int) {
 }
 
 /** Draws one frame of the intro at time [t] (ms). Positions are fractional: nothing snaps. */
-private class IntroRenderer(resources: Resources, private val timeline: IntroTimeline) {
+@Suppress("unused")
+private class IntroRenderer(resources: Resources, private val timeline: IntroTimeline) : IntroFrame {
     private val density = resources.displayMetrics.density
     private val mark = decode(resources, R.drawable.intro_logo_mark)
     private val word = decode(resources, R.drawable.nuvio_text)
@@ -315,7 +331,7 @@ private class IntroRenderer(resources: Resources, private val timeline: IntroTim
     private val gapPx = 18f * density
     private val shrunk = 0.72f
 
-    fun draw(canvas: Canvas, t: Float) {
+    override fun draw(canvas: Canvas, t: Float) {
         canvas.drawColor(android.graphics.Color.BLACK)
         val cx = canvas.width / 2f
         val cy = canvas.height / 2f

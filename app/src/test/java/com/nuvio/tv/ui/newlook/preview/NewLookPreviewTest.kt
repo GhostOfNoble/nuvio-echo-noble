@@ -133,6 +133,22 @@ class NewLookPreviewTest {
 
     private val out = File("build/newlook-preview").apply { mkdirs() }
 
+    /** Noble fork (1 Dec 2026): Mosaic's intros, drawn by the app's own renderer at key moments. */
+    @Test
+    fun mosaicIntros() {
+        val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
+        fun frames(night: Boolean, prefix: String, times: List<Int>) {
+            val renderer = com.nuvio.tv.ui.screens.player.PortalRenderer(resources, night = night)
+            times.forEach { t ->
+                val bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
+                renderer.draw(Canvas(bitmap), t.toFloat())
+                File(out, "$prefix-${t}ms.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+        frames(false, "90-portal", listOf(500, 1000, 1400, 2000, 2600, 3300, 3600, 4150))
+        frames(true, "91-night-portal", listOf(600, 1300, 1800, 2300, 2800, 3300, 3700))
+    }
+
     @Test
     fun `sidebar layout - walk through Home`() {
         show(menuOnTop = false, hideMenu = false)
