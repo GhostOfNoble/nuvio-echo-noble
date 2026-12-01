@@ -105,16 +105,10 @@ fun CalendarReminderHost(navController: NavHostController) {
             )
         }
         withContext(NonCancellable) { repository.markNotified(found) }
+        // Noble fork (noble.22 test): episodes out today put a gold dot on the Calendar icon instead of a pop-up that
+        // can't be acted on; opening Calendar clears it for the day.
         val today = runCatching { repository.airingToday() }.getOrDefault(emptyList())
-        today.firstOrNull()?.let { first ->
-            val code = episodeCode(context, first)
-            NewLookNotifications.post(
-                NewLookNotifications.Kind.CALENDAR,
-                context.getString(R.string.notif_new_episode_title),
-                if (today.size == 1) context.getString(R.string.notif_new_episode_text, first.show.title, code)
-                else context.resources.getQuantityString(R.plurals.notif_new_episode_more, today.size - 1, first.show.title, code, today.size - 1)
-            )
-        }
+        CalendarBadge.show(context, today.size)
     }
 
     if (due.isEmpty() || !onHome) return
@@ -192,5 +186,25 @@ private fun DueDialog(
             title = stringResource(R.string.calendar_due_dismiss),
             onClick = onDismiss
         )
+    }
+}
+
+/** Noble fork: the Calendar menu icon's dot for episodes out today, until Calendar is opened that day. */
+object CalendarBadge {
+    private const val PREFS = "noble_calendar_badge"
+    private const val KEY_SEEN = "seen_day"
+    var visible by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun show(context: android.content.Context, count: Int) {
+        val seen = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getLong(KEY_SEEN, -1L)
+        visible = count > 0 && seen != java.time.LocalDate.now().toEpochDay()
+    }
+
+    fun seen(context: android.content.Context) {
+        if (!visible) return
+        visible = false
+        context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putLong(KEY_SEEN, java.time.LocalDate.now().toEpochDay()).apply()
     }
 }

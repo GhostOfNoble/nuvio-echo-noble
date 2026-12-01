@@ -124,6 +124,8 @@ fun CalendarScreen(
     val state by viewModel.uiState.collectAsState()
     val scope = rememberCoroutineScope()
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val badgeContext = LocalContext.current
+    LaunchedEffect(Unit) { CalendarBadge.seen(badgeContext) }
 
     var view by rememberSaveable { mutableStateOf(CalendarView.LIST) }
     var monthOffset by rememberSaveable { mutableIntStateOf(0) }

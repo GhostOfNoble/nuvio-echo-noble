@@ -761,6 +761,15 @@ internal fun GlassPill(
                         contentAlignment = Alignment.Center
                     ) {
                         drawerIcon(item, tint, Modifier.size(IconSize))
+                        if (item.route == Screen.Calendar.route && com.nuvio.tv.ui.screens.calendar.CalendarBadge.visible) {
+                            // Noble fork: a new episode is out today.
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(com.nuvio.tv.ui.theme.Mosaic.Gold, androidx.compose.foundation.shape.CircleShape)
+                            )
+                        }
                     }
                 }
             }
