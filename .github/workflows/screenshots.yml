@@ -4,6 +4,11 @@ name: Layout screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      theme:
+        description: "Theme to draw the screens in (e.g. MOSAIC); empty for the default"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths:
@@ -15,7 +20,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: screenshots
+  # Per branch, so a preview run on one branch never cancels another branch's run.
+  group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,24 +52,29 @@ jobs:
           PROPS
 
       - name: Draw and check the screens
+        env:
+          PREVIEW_THEME: ${{ inputs.theme }}
         run: ./gradlew :app:testFullDebugUnitTest --tests '*NewLookPreviewTest*' --stacktrace
 
       - name: Publish the screenshots to the "screenshots" branch
+        # A themed preview run publishes to its own branch (screenshots-<theme>), so it never replaces the shared one.
         if: always()
+        env:
+          SHOTS_BRANCH: ${{ inputs.theme != '' && format('screenshots-{0}', inputs.theme) || 'screenshots' }}
         run: |
           set -e
           dir=$(mktemp -d)
           mkdir -p "$dir/shots"
           cp app/build/newlook-preview/*.png "$dir/shots/" 2>/dev/null || true
           cd "$dir"
-          git init -q -b screenshots
+          git init -q -b "$SHOTS_BRANCH"
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           printf '# Layout screenshots\n\nFrom %s (%s). Checked against docs/LAYOUT_SPEC.md on main.\n' "$GITHUB_SHA" "$(date -u)" > README.md
           for f in shots/*.png; do [ -e "$f" ] && printf '\n### %s\n![](%s)\n' "$(basename "$f" .png)" "$f" >> README.md; done
           git add -A
           git commit -q -m "Screenshots for $GITHUB_SHA"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$SHOTS_BRANCH"
 
       - name: Keep the screenshots
         if: always()

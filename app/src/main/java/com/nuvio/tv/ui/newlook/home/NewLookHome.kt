@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.newlook.home
 
+import com.nuvio.tv.ui.theme.mosaicSpotlight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -983,7 +984,14 @@ internal fun NewLookHomeContent(
                 val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
                 layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-extra, 0) }
             }
-            .then(if (settings.homeAmbientBackground) Modifier.background(PageBase) else Modifier.background(PageGradient))
+            .then(
+                when {
+                    // Noble fork: Mosaic's page is the Majorelle spotlight rather than near-black.
+                    com.nuvio.tv.ui.theme.isMosaic -> Modifier.mosaicSpotlight()
+                    settings.homeAmbientBackground -> Modifier.background(PageBase)
+                    else -> Modifier.background(PageGradient)
+                }
+            )
             .focusRequester(contentFocusRequester)
             // Coming back into Home (from the menu, a dialog or another screen's return): to the card or button
             // Home was on, from its own memory. A focusRestorer here brought focus back one row up (seen
