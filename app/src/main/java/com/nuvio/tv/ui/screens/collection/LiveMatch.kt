@@ -256,12 +256,12 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 .clip(shape)
                 // Noble fork: the competition's own colour at the top, fading into the glass.
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(theme.base.copy(alpha = 0.92f), Color.Black.copy(alpha = 0.30f))))
-                .padding(horizontal = 20.dp, vertical = 26.dp),
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (match.competitionLogo != null) {
-                CompetitionBadge(match.competitionLogo, match.competition, 56.dp)
-                Spacer(Modifier.height(10.dp))
+                CompetitionBadge(match.competitionLogo, match.competition, 48.dp)
+                Spacer(Modifier.height(8.dp))
             }
             match.competition?.let {
                 Text(
@@ -269,18 +269,18 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                     letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(16.dp))
             // Home and away side by side: crest over the short name, like a scoreboard.
             val names = match.teams.map { LiveMatch.shortName(it) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                 val size = teamNameSize(names)
                 names.getOrNull(0)?.let { PanelTeam(it, match.homeCrest, size, Modifier.weight(1f)) }
                 if (names.size > 1) {
-                    Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, start = 4.dp, end = 4.dp))
+                    Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 13.dp, start = 4.dp, end = 4.dp))
                     PanelTeam(names[1], match.awayCrest, size, Modifier.weight(1f))
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(20.dp))
             when {
                 match.live -> {
                     Box(
@@ -290,8 +290,8 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                         Text("LIVE" + (match.minute?.let { "  $it" } ?: ""), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     match.score?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(6.dp))
+                        Text(it, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 match.finished -> {
@@ -305,11 +305,14 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 }
             }
             match.venue?.let {
-                Spacer(Modifier.height(22.dp))
-                Icon(Icons.Filled.Stadium, contentDescription = null, tint = Soft, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.height(4.dp))
-                Text(it, color = Soft, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.Stadium, contentDescription = null, tint = Soft, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(it, color = Soft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            Spacer(Modifier.height(12.dp))
             Spacer(Modifier.weight(1f))
             val (icon, hint) = when {
                 match.live -> Icons.Filled.PlayArrow to "OK  Watch now"
@@ -341,17 +344,14 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
 private fun PanelTeam(name: String, crest: String?, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
+            Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
             contentAlignment = Alignment.Center
         ) {
-            if (crest != null) coil3.compose.AsyncImage(model = crest, contentDescription = null, modifier = Modifier.size(38.dp))
+            if (crest != null) coil3.compose.AsyncImage(model = crest, contentDescription = null, modifier = Modifier.size(34.dp))
             else Text(name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        // Room for two lines on both sides, so the two names always start on the same line.
-        Box(Modifier.fillMaxWidth().height(40.dp), contentAlignment = Alignment.TopCenter) {
-            TeamName(name, size, Modifier.fillMaxWidth(), lines = 2)
-        }
+        TeamName(name, size, Modifier.fillMaxWidth())
     }
 }
 
