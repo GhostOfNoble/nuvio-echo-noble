@@ -7,12 +7,20 @@ import com.nuvio.tv.data.remote.dto.StreamResponseDto
 import com.nuvio.tv.data.remote.dto.SubtitleResponseDto
 import retrofit2.Response
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Url
 
 interface AddonApi {
 
     @GET
     suspend fun getManifest(@Url manifestUrl: String): Response<AddonManifestDto>
+
+    /** Noble fork: the manifest straight from the addon, past the HTTP cache (Live TV checks for new rows). */
+    @GET
+    suspend fun getManifestFresh(
+        @Url manifestUrl: String,
+        @Header("Cache-Control") cacheControl: String
+    ): Response<AddonManifestDto>
 
     @GET
     suspend fun getCatalog(@Url catalogUrl: String): Response<CatalogResponseDto>
