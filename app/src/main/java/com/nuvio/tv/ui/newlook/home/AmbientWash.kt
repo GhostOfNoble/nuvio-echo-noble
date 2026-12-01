@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.nuvio.tv.ui.theme.zelligeWatermark
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -112,7 +113,7 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
             shown?.let {
                 drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = alpha, filterQuality = FilterQuality.Low)
             }
-        }
+        }.then(if (mosaic) Modifier.zelligeWatermark() else Modifier)
     )
 }
 
@@ -148,7 +149,7 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
                     1f to Color.Black.copy(alpha = 0.82f)
                 )
             )
-        }
+        }.then(if (mosaic) Modifier.zelligeWatermark() else Modifier)
     )
 }
 

@@ -698,11 +698,20 @@ private fun PlayerScreenContent(
     LaunchedEffect(betaSettings.playbackIntro) {
         viewModel.controller.playbackIntroEnabled = betaSettings.playbackIntro
     }
-    LaunchedEffect(introActive) {
-        if (introActive) viewModel.controller.startIntroHold() else viewModel.controller.releaseIntroHold()
+    // Noble fork (noble.21): the intro waits, armed, while the stream loads; playback is held from then on, so the
+    // first play (the stream really starting) is paused at once and the Night Portal plays over it.
+    val introArmed by PlaybackIntroState.armed.collectAsState()
+    LaunchedEffect(introActive || introArmed) {
+        if (introActive || introArmed) viewModel.controller.startIntroHold() else viewModel.controller.releaseIntroHold()
+    }
+    LaunchedEffect(introArmed, uiState.isPlaying) {
+        if (introArmed && uiState.isPlaying) PlaybackIntroState.startIfArmed()
     }
     DisposableEffect(Unit) {
-        onDispose { viewModel.controller.releaseIntroHold() }
+        onDispose {
+            PlaybackIntroState.disarm()
+            viewModel.controller.releaseIntroHold()
+        }
     }
     // Beta "Seek thumbnails": while it's off no engine exists and seeking is untouched.
     val seekThumbnails = rememberSeekThumbnailEngine(

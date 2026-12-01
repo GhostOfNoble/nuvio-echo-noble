@@ -26,12 +26,31 @@ object PlaybackIntroState {
     }
 
     /**
-     * Starts the intro for a title that's about to open in the player (the source screen
-     * auto-playing it), so the player opening next doesn't play it a second time.
+     * Noble fork (noble.21 feedback): the Night Portal waits for the stream. Opening a title only arms it; it plays
+     * when the picture is ready (the player's first play), so it sits between the loading screen and the film.
+     */
+    private val _armed = MutableStateFlow(false)
+    val armed: StateFlow<Boolean> = _armed.asStateFlow()
+
+    /** The stream has started: plays the intro if one is waiting for it. */
+    fun startIfArmed() {
+        if (!_armed.value) return
+        // Active first, so the player's hold never sees neither (it would let go of playback for a moment).
+        start()
+        _armed.value = false
+    }
+
+    fun disarm() {
+        _armed.value = false
+    }
+
+    /**
+     * Arms the intro for a title that's about to open in the player (the source screen
+     * auto-playing it), so the player opening next doesn't arm it a second time.
      */
     fun startBeforePlayer() {
         handedOffAtMs = SystemClock.elapsedRealtime()
-        start()
+        _armed.value = true
     }
 
     /** Noble fork: whether the next player opening may play the intro (a first-time film or show start). */
@@ -42,15 +61,18 @@ object PlaybackIntroState {
         nextOpenAllowed = allowed
     }
 
-    /** For the player opening: starts the intro unless the screen that opened it already did. */
+    /** For the player opening: arms the intro (it plays once the stream starts) unless the screen that opened it did. */
     fun startOnPlayerOpen() {
         val allowed = nextOpenAllowed
         nextOpenAllowed = false
         val handedOff = handedOffAtMs
         handedOffAtMs = 0L
-        if (!allowed) return
         if (handedOff != 0L && SystemClock.elapsedRealtime() - handedOff < HANDOFF_WINDOW_MS) return
-        start()
+        if (!allowed) {
+            _armed.value = false
+            return
+        }
+        _armed.value = true
     }
 
     fun finish() {

@@ -95,6 +95,8 @@ object Mosaic {
                 radius = reach
             )
         )
+        // Noble fork: the deep Majorelle Settings had, now on every page (Nabil, noble.21).
+        drawRect(Night.copy(alpha = 0.35f))
     }
 
     /** The carved capitals of the MOSAIC wordmark, used for page titles only. */
@@ -171,7 +173,8 @@ fun Modifier.zelligeWatermark(spacing: Dp = 72.dp, alpha: Float = 0.045f): Modif
     }
 }
 
-/** A page background in the Majorelle spotlight (see [Mosaic.drawMajorelleSpotlight]). */
+/** A page background in the deep Majorelle spotlight with the faint zellige lattice over it. */
+@Composable
 fun Modifier.mosaicSpotlight(): Modifier = this.then(
     Modifier.drawBehind { with(Mosaic) { drawMajorelleSpotlight() } }
-)
+).zelligeWatermark()

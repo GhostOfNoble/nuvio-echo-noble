@@ -403,12 +403,8 @@ fun StreamScreen(
             PlaybackIntroState.startBeforePlayer()
         }
     }
-    val blackForIntro = (introWanted && (!uiState.autoPlayDecided || uiState.showDirectAutoPlayOverlay)) ||
-        (introActive && uiState.showDirectAutoPlayOverlay)
-    if (blackForIntro) {
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
-        return
-    }
+    // Noble fork (noble.21): the intro now waits for the stream to start in the player, so the loading screen shows
+    // here as usual instead of black.
 
     Box(
         modifier = Modifier.fillMaxSize()
