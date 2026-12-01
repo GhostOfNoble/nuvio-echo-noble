@@ -18,7 +18,7 @@ enum class AppTheme(val displayName: String) {
     MOSAIC("Majorelle"),
     /** Noble fork: the rest of the Mosaic family (see MosaicVariant). */
     MOSAIC_NIGHT("Night"),
-    MOSAIC_FEZ("Fez"),
+    MOSAIC_CASABLANCA("Casablanca"),
     MOSAIC_CHEFCHAOUEN("Chefchaouen"),
-    MOSAIC_BURGUNDY("Burgundy")
+    MOSAIC_FEZ("Fez")
 }

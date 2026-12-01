@@ -8,7 +8,7 @@ private val supporterThemes = linkedMapOf(
     AppTheme.GRAPHITE to CosmeticEntitlement.GRAPHITE_THEME
 )
 
-private val mosaicThemes = listOf(AppTheme.MOSAIC, AppTheme.MOSAIC_NIGHT, AppTheme.MOSAIC_FEZ, AppTheme.MOSAIC_CHEFCHAOUEN, AppTheme.MOSAIC_BURGUNDY)
+private val mosaicThemes = listOf(AppTheme.MOSAIC, AppTheme.MOSAIC_NIGHT, AppTheme.MOSAIC_CASABLANCA, AppTheme.MOSAIC_CHEFCHAOUEN, AppTheme.MOSAIC_FEZ)
 
 private val standardThemes = mosaicThemes + AppTheme.WHITE + AppTheme.entries.filterNot {
     it in mosaicThemes || it == AppTheme.WHITE || it == AppTheme.CUSTOM || it in supporterThemes

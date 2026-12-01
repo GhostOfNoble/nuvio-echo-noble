@@ -154,8 +154,8 @@ enum class MosaicVariant(
         card = Color(0xFF151820), surface = Color(0xFF111319), surfaceVariant = Color(0xFF1B1F2A),
         elevated = Color(0xFF0D0F14), field = Color(0xFF171A23), focusBackground = Color(0xFF262A36)
     ),
-    /** Fez: the deep green of zellige tiles. */
-    FEZ(
+    /** Casablanca: deep zellige green. */
+    CASABLANCA(
         light = Color(0xFF1F7A62), ground = Color(0xFF0F4A3C), deep = Color(0xFF072620),
         menuTint = Color(0xFF0B2A23), glow = Color(0xFF2FA383),
         glassTop = Color(20, 82, 66, 96), glassMid = Color(11, 52, 42, 80), glassBottom = Color(6, 32, 26, 90),
@@ -170,8 +170,8 @@ enum class MosaicVariant(
         card = Color(0xFF10304F), surface = Color(0xFF0D2842), surfaceVariant = Color(0xFF163A5E),
         elevated = Color(0xFF0A2138), field = Color(0xFF12334F), focusBackground = Color(0xFF1D4C78)
     ),
-    /** Burgundy: a regal Moroccan red that sits with the gold. Kept red, never purple. */
-    BURGUNDY(
+    /** Fez: the crimson of the fez hat, a regal red that sits with the gold. Kept red, never purple. */
+    FEZ(
         light = Color(0xFF8A2338), ground = Color(0xFF561424), deep = Color(0xFF2A0810),
         menuTint = Color(0xFF2A0C14), glow = Color(0xFFC0485E),
         glassTop = Color(98, 30, 44, 96), glassMid = Color(64, 18, 30, 80), glassBottom = Color(38, 10, 18, 90),
@@ -205,9 +205,9 @@ val AppTheme.mosaicVariant: MosaicVariant?
     get() = when (this) {
         AppTheme.MOSAIC -> MosaicVariant.MAJORELLE
         AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT
-        AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ
+        AppTheme.MOSAIC_CASABLANCA -> MosaicVariant.CASABLANCA
         AppTheme.MOSAIC_CHEFCHAOUEN -> MosaicVariant.CHEFCHAOUEN
-        AppTheme.MOSAIC_BURGUNDY -> MosaicVariant.BURGUNDY
+        AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ
         else -> null
     }
 
