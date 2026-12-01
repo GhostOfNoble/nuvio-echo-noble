@@ -86,7 +86,8 @@ Calendar
 Startup
 - Timer on his TV: Start 13.7 s = Portal 5.9 s (4.2 s animation + ~1.7 s app opening), Who's watching 1.6 s (his pick), catalogs 1.7 s, rows 4.5 s (rows settling, not the cap), draw 0.0 s. Biggest avoidable: the 4.5 s waiting for Home rows to settle.
 Design (Mosaic design thread; code on claude/project-thread-35slfl: 034d938 themes, 25b108f fonts, 5140383 Marrakech removed)
-- Colour themes in Settings > Appearance: Majorelle (default), Night and Fez, listed first. Marrakech rejected by Nabil and removed.
+- Colour themes in Settings > Appearance, in this order: Majorelle (default, blue), Night (black), Casablanca (green), Chefchaouen (sky blue), Fez (burgundy, as in the Fez hat). Marrakech rejected. Code: claude/project-thread-35slfl up to 5d6b56c (merged with noble-22-batch 00aa85f).
+- The launcher icon, TV banner and in-app wordmark follow the chosen Mosaic theme: 5 Mosaic activity-alias slots switched automatically on theme change (Echo's launcher/AppIconManager.kt + ThemeBranding.kt); assets via /mnt/project-files/noble-mosaic-reskin/recolor_icons.py. Test on TV: an alias swap may move or drop the app in Projectivy favourites.
 - Settings type: Marcellus for page and section titles, Inter for everything else, Inter forced under Mosaic. Waiting on Nabil's confirmation of the font rule.
 Live TV and IPTV (Live TV thread)
 - Hold OK menu: letting go of OK picks "From the start" straight away. Letting go must leave the menu open to choose.
