@@ -90,6 +90,7 @@ Design (Mosaic design thread; code on claude/project-thread-35slfl: 034d938 them
 - The launcher icon, TV banner and in-app wordmark follow the chosen Mosaic theme: 5 Mosaic activity-alias slots switched automatically on theme change (Echo's launcher/AppIconManager.kt + ThemeBranding.kt); assets via /mnt/project-files/noble-mosaic-reskin/recolor_icons.py. Test on TV: an alias swap may move or drop the app in Projectivy favourites.
 - Type (confirmed by Nabil 1 Dec 23:35): under any Mosaic theme, page and section titles in Marcellus, everything else in Jost (new AppFont.JOST, res/font/jost_variable.ttf, OFL, credited in FONTS.md). Replaces Inter.
 Live TV and IPTV (Live TV thread)
+- MERGED into noble-22-batch (Live branch f439273), Nabil said build all 8: hold-OK menu waits for a fresh OK; Back from full screen lands on the preview; small live dot instead of the LIVE badge; competition/league picker (All + each) on match lists; Football category hidden, Events & PPV last; Recent = last 10 per profile; live tiles refresh every 5 min. Tile art and competition logos ship in addon 1.13.0 (Live thread deploys).
 - Hold OK menu: letting go of OK picks "From the start" straight away. Letting go must leave the menu open to choose.
 - IPTV tiles: drop the overlay title (the card already says it); position and font like Movies/Series/Sports channels tiles (at the bottom). Rename Man United tile "My Club"; the card shows the next match; opening it lists all fixtures.
 - Champions League badge missing (Man United v Leipzig). Check Europa League too.
