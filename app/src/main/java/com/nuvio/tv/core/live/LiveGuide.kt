@@ -95,7 +95,7 @@ object LiveGuide {
 
     /**
      * The addon's link to the recording of [programme] on [channel], from its start: `<addon>/restart/<streamId>/
-     * <start epoch s>/<minutes>.m3u8`. The addon turns it into the provider's catch-up link, so the login stays there.
+     * <start epoch s>/<minutes>.ts`. The addon turns it into the provider's catch-up link, so the login stays there.
      */
     fun restartUrl(channel: LiveChannel, programme: Programme): String? {
         val sid = streamIdOf(channel.id) ?: return null
@@ -103,7 +103,7 @@ object LiveGuide {
             .map { it.trim().removeSuffix("/manifest.json").trimEnd('/') }
             .firstOrNull { it.startsWith("http") } ?: return null
         val minutes = ((programme.end - programme.start + 59) / 60).coerceAtLeast(1)
-        return "$base/restart/$sid/${programme.start}/$minutes.m3u8"
+        return "$base/restart/$sid/${programme.start}/$minutes.ts"
     }
 
     /** For the layout previews (tests): mark a channel as kept by the provider for [days]. */

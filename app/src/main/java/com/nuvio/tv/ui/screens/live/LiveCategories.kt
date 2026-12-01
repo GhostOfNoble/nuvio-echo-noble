@@ -14,6 +14,9 @@ import com.nuvio.tv.domain.model.CatalogDescriptor
 internal object LiveCategories {
     private val SEPARATORS = listOf(" › ", " > ")
 
+    /** Rows that live in the IPTV collection on Home (Today, Manchester United), not in Live TV. */
+    private val HOME_ONLY = setOf("fb_today", "fb_my")
+
     /** "Sports channels › Sky Sports" -> ("Sports channels", "Sky Sports"); "4K Sports" -> ("4K Sports", null). */
     fun split(name: String): Pair<String, String?> {
         val trimmed = name.trim()
@@ -31,7 +34,7 @@ internal object LiveCategories {
     fun build(rows: List<Pair<Addon, CatalogDescriptor>>): List<LiveGroup> {
         // Category name -> its groups (name -> rows), both in the order the addon lists them.
         val categories = LinkedHashMap<String, LinkedHashMap<String, MutableList<Pair<Addon, CatalogDescriptor>>>>()
-        rows.forEach { row ->
+        rows.filterNot { it.second.id in HOME_ONLY }.forEach { row ->
             val (category, group) = split(row.second.name)
             categories.getOrPut(category) { LinkedHashMap() }
                 .getOrPut(group ?: category) { mutableListOf() }

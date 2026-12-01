@@ -45,7 +45,8 @@ import java.util.Locale
  * Noble fork: a football match from the IPTV addon, as the Discover-style collection shows it.
  *
  * What the addon sends for a match (a catalog item):
- *  - `name`: "Coventry City vs Ipswich Town" (a " · 20:00" on the end is dropped)
+ *  - `name`: "Coventry City vs Ipswich Town · 20:00", or "🔴 1–0 · 63' · Coventry City vs Ipswich Town" while it's on
+ *    (the teams are the part with "vs" in it; the rest is for apps that only show the name)
  *  - `description`: "Premier League · Coventry Building Society Arena" (competition, then the stadium)
  *  - `released`: kick-off, ISO 8601 ("2026-12-01T20:00:00Z")
  *  - `status`: "LIVE 63' · 1–0" while it's on, "FT · 2–1" when it's over, empty before kick-off
@@ -70,6 +71,7 @@ data class LiveMatch(
     companion object {
         private val UK = ZoneId.of("Europe/London")
         private val TRAILING_TIME = Regex("""\s*·\s*\d{1,2}:\d{2}\s*$""")
+        private val VERSUS = Regex("""\s(vs?\.?|v)\s""", RegexOption.IGNORE_CASE)
         private val OLD_KICKOFF = Regex("""kick-off\s+(\d{1,2}):(\d{2})""", RegexOption.IGNORE_CASE)
 
         /** A match, if [item] is a live item from the IPTV addon; null for anything else. */
@@ -84,12 +86,14 @@ data class LiveMatch(
                     LocalDate.now(UK).atTime(m.groupValues[1].toInt(), m.groupValues[2].toInt()).atZone(UK).toEpochSecond()
                 }
             val status = item.status.orEmpty().trim()
-            val live = status.startsWith("LIVE", ignoreCase = true) || item.name.startsWith("LIVE", ignoreCase = true)
+            val live = status.startsWith("LIVE", ignoreCase = true) ||
+                item.name.startsWith("LIVE", ignoreCase = true) || item.name.startsWith("🔴")
             val finished = status.startsWith("FT", ignoreCase = true)
             val statusParts = status.split("·").map { it.trim() }
             val score = statusParts.getOrNull(1)?.takeIf { it.isNotEmpty() }
             val minute = statusParts.getOrNull(0)?.removePrefix("LIVE")?.removePrefix("live")?.trim()?.takeIf { live && it.isNotEmpty() }
-            val title = item.name.removePrefix("LIVE · ").replace(TRAILING_TIME, "").trim()
+            val title = item.name.split(" · ").map { it.trim() }.firstOrNull { VERSUS.containsMatchIn(it) }
+                ?: item.name.removePrefix("LIVE · ").replace(TRAILING_TIME, "").trim()
             return LiveMatch(title, competition, venue, kickoff, live, score, minute, finished)
         }
 
