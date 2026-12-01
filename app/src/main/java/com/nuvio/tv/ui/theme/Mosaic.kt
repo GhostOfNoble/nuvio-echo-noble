@@ -161,6 +161,22 @@ enum class MosaicVariant(
         glassTop = Color(20, 82, 66, 96), glassMid = Color(11, 52, 42, 80), glassBottom = Color(6, 32, 26, 90),
         card = Color(0xFF0F2F27), surface = Color(0xFF0C2620), surfaceVariant = Color(0xFF14392F),
         elevated = Color(0xFF09201A), field = Color(0xFF113329), focusBackground = Color(0xFF184B3D)
+    ),
+    /** Chefchaouen: the sky blue of the blue city's walls. */
+    CHEFCHAOUEN(
+        light = Color(0xFF4A8FD0), ground = Color(0xFF1E5A94), deep = Color(0xFF0B2A4A),
+        menuTint = Color(0xFF0E2740), glow = Color(0xFF6FA6E8),
+        glassTop = Color(34, 86, 140, 96), glassMid = Color(20, 56, 96, 80), glassBottom = Color(10, 34, 60, 90),
+        card = Color(0xFF10304F), surface = Color(0xFF0D2842), surfaceVariant = Color(0xFF163A5E),
+        elevated = Color(0xFF0A2138), field = Color(0xFF12334F), focusBackground = Color(0xFF1D4C78)
+    ),
+    /** Burgundy: a regal Moroccan red that sits with the gold. Kept red, never purple. */
+    BURGUNDY(
+        light = Color(0xFF8A2338), ground = Color(0xFF561424), deep = Color(0xFF2A0810),
+        menuTint = Color(0xFF2A0C14), glow = Color(0xFFC0485E),
+        glassTop = Color(98, 30, 44, 96), glassMid = Color(64, 18, 30, 80), glassBottom = Color(38, 10, 18, 90),
+        card = Color(0xFF3A1119), surface = Color(0xFF2F0E15), surfaceVariant = Color(0xFF461722),
+        elevated = Color(0xFF260A10), field = Color(0xFF3B121B), focusBackground = Color(0xFF5C1C2B)
     );
 
     val palette: ThemeColorPalette by lazy {
@@ -190,6 +206,8 @@ val AppTheme.mosaicVariant: MosaicVariant?
         AppTheme.MOSAIC -> MosaicVariant.MAJORELLE
         AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT
         AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ
+        AppTheme.MOSAIC_CHEFCHAOUEN -> MosaicVariant.CHEFCHAOUEN
+        AppTheme.MOSAIC_BURGUNDY -> MosaicVariant.BURGUNDY
         else -> null
     }
 
