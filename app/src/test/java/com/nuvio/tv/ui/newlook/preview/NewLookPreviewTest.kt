@@ -1011,6 +1011,36 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `settings section content_discovery`() = settingsSection("CONTENT_DISCOVERY", "71d-settings-content-discovery")
+
+    @Test
+    fun `settings section appearance`() = settingsSection("APPEARANCE", "71e-settings-appearance")
+
+    @Test
+    fun `settings section advanced`() = settingsSection("ADVANCED", "71f-settings-advanced")
+
+    @Test
+    fun `settings section integration`() = settingsSection("INTEGRATION", "71g-settings-integrations")
+
+    /** Noble fork: one Settings section, for checking its fonts and colours (theme reviews). */
+    private fun settingsSection(category: String, name: String) {
+        val profiles = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ProfileSettingsViewModel>(relaxed = true)
+        io.mockk.every { profiles.isPrimaryProfileActive } returns MutableStateFlow(true)
+        val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
+        io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
+            com.nuvio.tv.ui.screens.settings.SettingsScreen(
+                showBuiltInHeader = false,
+                profileViewModel = profiles,
+                experienceModeViewModel = experience,
+                previewStartCategory = category
+            )
+        }
+        settle(2500)
+        shot(name)
+    }
+
+    @Test
     fun `library bins`() {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->

@@ -15,5 +15,9 @@ enum class AppTheme(val displayName: String) {
     ROSE("Rose"),
     WHITE("White"),
     /** Noble fork: the Mosaic brand theme. */
-    MOSAIC("Mosaic")
+    MOSAIC("Majorelle"),
+    /** Noble fork: the rest of the Mosaic family (see MosaicVariant). */
+    MOSAIC_NIGHT("Night"),
+    MOSAIC_FEZ("Fez"),
+    MOSAIC_MARRAKECH("Marrakech")
 }

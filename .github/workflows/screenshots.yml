@@ -21,7 +21,7 @@ permissions:
 
 concurrency:
   # Per branch, so a preview run on one branch never cancels another branch's run.
-  group: screenshots-${{ github.ref }}
+  group: screenshots-${{ github.ref }}-${{ inputs.theme }}
   cancel-in-progress: true
 
 jobs:

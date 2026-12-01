@@ -109,7 +109,10 @@ object ThemeColors {
             AppTheme.AMBER -> Amber
             AppTheme.ROSE -> Rose
             AppTheme.WHITE -> White
-            AppTheme.MOSAIC -> Mosaic.Palette
+            AppTheme.MOSAIC -> MosaicVariant.MAJORELLE.palette
+            AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT.palette
+            AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ.palette
+            AppTheme.MOSAIC_MARRAKECH -> MosaicVariant.MARRAKECH.palette
         }
     }
 }

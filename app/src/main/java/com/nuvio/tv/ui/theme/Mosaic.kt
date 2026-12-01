@@ -43,26 +43,22 @@ object Mosaic {
     private val GoldLight = Color(0xFFFFD887)
     private val GoldDeep = Color(0xFFC98E1A)
 
-    val Palette = ThemeColorPalette(
-        secondary = Glow,
-        secondaryVariant = Majorelle,
-        accentGradient = listOf(Gold),
-        focusRing = Gold,
-        focusRingGradient = listOf(GoldLight, Gold, GoldDeep),
-        focusBackground = Color(0xFF1C2A5E),
-        background = Night,
-        backgroundElevated = Color(0xFF0B1024),
-        backgroundCard = Color(0xFF111A3C),
-        surface = Color(0xFF0E1531),
-        surfaceVariant = Color(0xFF17224C),
-        panel = Color(0xFF0B1024),
-        field = Color(0xFF131D44),
-        menu = Color(0xFF0E1531),
-        modal = Color(0xFF0B1024)
-    )
+    /** The Majorelle theme's palette (the default Mosaic theme). */
+    val Palette: ThemeColorPalette get() = MosaicVariant.MAJORELLE.palette
 
-    /** The tint on the menu's glass, in place of upstream's gray. */
-    val MenuTint = Color(0xFF0E1636)
+    internal val GoldRing = listOf(GoldLight, Gold, GoldDeep)
+
+    /** The tint on the menu's glass, in place of upstream's gray: the current Mosaic theme's ink. */
+    val MenuTint: Color get() = variant.menuTint
+
+    private val variantState = androidx.compose.runtime.mutableStateOf(MosaicVariant.MAJORELLE)
+
+    /** Which Mosaic theme is in use (Majorelle when none is), for drawing code; set by [NuvioTheme]. */
+    var variant: MosaicVariant
+        get() = variantState.value
+        internal set(value) {
+            variantState.value = value
+        }
 
     /**
      * Whether Mosaic is the theme in use, for drawing code that can't read the composition (set by [NuvioTheme]).
@@ -88,9 +84,9 @@ object Mosaic {
         val reach = kotlin.math.hypot(size.width, size.height) * 0.95f
         drawRect(
             androidx.compose.ui.graphics.Brush.radialGradient(
-                0f to Color(0xFF2C50B4),
-                0.5f to Majorelle,
-                1f to Color(0xFF0A1640),
+                0f to variant.light,
+                0.5f to variant.ground,
+                1f to variant.deep,
                 center = Offset(size.width * 0.15f, size.height * 0.05f),
                 radius = reach
             )
@@ -109,7 +105,102 @@ object Mosaic {
 val isMosaic: Boolean
     @Composable
     @ReadOnlyComposable
-    get() = LocalAppTheme.current == AppTheme.MOSAIC
+    get() = LocalAppTheme.current.mosaicVariant != null
+
+/** The Mosaic theme in use, or Majorelle. */
+val mosaicVariant: MosaicVariant
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalAppTheme.current.mosaicVariant ?: MosaicVariant.MAJORELLE
+
+/**
+ * Noble fork: the Mosaic family of themes. Each one is the same brand (gold star line and focus, cream titles in
+ * Marcellus, the zellige touches, the icon's top-left spotlight); only the ground colour changes.
+ */
+enum class MosaicVariant(
+    /** The spotlight's lit corner, its main colour, and where it settles. */
+    val light: Color,
+    val ground: Color,
+    val deep: Color,
+    /** Ink for the menu glass and list selection. */
+    val menuTint: Color,
+    /** The faint selection glow on list rows. */
+    val glow: Color,
+    /** The glass panels' body, top to bottom. */
+    val glassTop: Color,
+    val glassMid: Color,
+    val glassBottom: Color,
+    /** Cards and surfaces. */
+    val card: Color,
+    val surface: Color,
+    val surfaceVariant: Color,
+    val elevated: Color,
+    val field: Color,
+    val focusBackground: Color
+) {
+    /** The icon's blue: Majorelle deep lit from the top left. The default. */
+    MAJORELLE(
+        light = Color(0xFF2C50B4), ground = Color(0xFF16307F), deep = Color(0xFF0A1640),
+        menuTint = Color(0xFF0E1636), glow = Color(0xFF3D6FD1),
+        glassTop = Color(22, 38, 96, 96), glassMid = Color(12, 22, 62, 80), glassBottom = Color(8, 14, 40, 90),
+        card = Color(0xFF111A3C), surface = Color(0xFF0E1531), surfaceVariant = Color(0xFF17224C),
+        elevated = Color(0xFF0B1024), field = Color(0xFF131D44), focusBackground = Color(0xFF1C2A5E)
+    ),
+    /** Night: the intros' black, barely lit, so the gold does all the talking. For a dark room. */
+    NIGHT(
+        light = Color(0xFF1E2333), ground = Color(0xFF10131C), deep = Color(0xFF06070B),
+        menuTint = Color(0xFF12141C), glow = Color(0xFF8C94AA),
+        glassTop = Color(44, 48, 62, 96), glassMid = Color(26, 28, 38, 80), glassBottom = Color(14, 15, 22, 90),
+        card = Color(0xFF151820), surface = Color(0xFF111319), surfaceVariant = Color(0xFF1B1F2A),
+        elevated = Color(0xFF0D0F14), field = Color(0xFF171A23), focusBackground = Color(0xFF262A36)
+    ),
+    /** Fez: the deep green of zellige tiles. */
+    FEZ(
+        light = Color(0xFF1F7A62), ground = Color(0xFF0F4A3C), deep = Color(0xFF072620),
+        menuTint = Color(0xFF0B2A23), glow = Color(0xFF2FA383),
+        glassTop = Color(20, 82, 66, 96), glassMid = Color(11, 52, 42, 80), glassBottom = Color(6, 32, 26, 90),
+        card = Color(0xFF0F2F27), surface = Color(0xFF0C2620), surfaceVariant = Color(0xFF14392F),
+        elevated = Color(0xFF09201A), field = Color(0xFF113329), focusBackground = Color(0xFF184B3D)
+    ),
+    /** Marrakech: the red clay of the old city walls. */
+    MARRAKECH(
+        light = Color(0xFFA34A2E), ground = Color(0xFF66281A), deep = Color(0xFF34130B),
+        menuTint = Color(0xFF341710), glow = Color(0xFFC9673F),
+        glassTop = Color(112, 46, 28, 96), glassMid = Color(72, 28, 17, 80), glassBottom = Color(44, 17, 10, 90),
+        card = Color(0xFF3A1A12), surface = Color(0xFF30150E), surfaceVariant = Color(0xFF472218),
+        elevated = Color(0xFF28110B), field = Color(0xFF3D1C13), focusBackground = Color(0xFF5A2A1C)
+    );
+
+    val palette: ThemeColorPalette by lazy {
+        ThemeColorPalette(
+            secondary = glow,
+            secondaryVariant = ground,
+            accentGradient = listOf(Mosaic.Gold),
+            focusRing = Mosaic.Gold,
+            focusRingGradient = Mosaic.GoldRing,
+            focusBackground = focusBackground,
+            background = Mosaic.Night,
+            backgroundElevated = elevated,
+            backgroundCard = card,
+            surface = surface,
+            surfaceVariant = surfaceVariant,
+            panel = elevated,
+            field = field,
+            menu = surface,
+            modal = elevated
+        )
+    }
+}
+
+/** The Mosaic theme this app theme is, or null for the other themes. */
+val AppTheme.mosaicVariant: MosaicVariant?
+    get() = when (this) {
+        AppTheme.MOSAIC -> MosaicVariant.MAJORELLE
+        AppTheme.MOSAIC_NIGHT -> MosaicVariant.NIGHT
+        AppTheme.MOSAIC_FEZ -> MosaicVariant.FEZ
+        AppTheme.MOSAIC_MARRAKECH -> MosaicVariant.MARRAKECH
+        else -> null
+    }
 
 /** One square of the zellige star: [turn] 0 for the straight one, π/4 for the one turned 45°. */
 internal fun zelligeSquare(center: Offset, radius: Float, turn: Double): Path = Path().apply {
