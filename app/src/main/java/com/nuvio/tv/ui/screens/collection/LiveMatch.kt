@@ -63,7 +63,9 @@ data class LiveMatch(
     val score: String?,
     /** "63'" while live. */
     val minute: String?,
-    val finished: Boolean
+    val finished: Boolean,
+    /** The competition's logo, from the addon (ESPN's league logo); null if it has none. */
+    val competitionLogo: String? = null
 ) {
     /** The reminder's programme: kick-off for two hours. */
     fun programme(): Programme? = kickoff?.let { Programme(title, competition.orEmpty(), it, it + 2 * 3600) }
@@ -94,7 +96,7 @@ data class LiveMatch(
             val minute = statusParts.getOrNull(0)?.removePrefix("LIVE")?.removePrefix("live")?.trim()?.takeIf { live && it.isNotEmpty() }
             val title = item.name.split(" · ").map { it.trim() }.firstOrNull { VERSUS.containsMatchIn(it) }
                 ?: item.name.removePrefix("LIVE · ").replace(TRAILING_TIME, "").trim()
-            return LiveMatch(title, competition, venue, kickoff, live, score, minute, finished)
+            return LiveMatch(title, competition, venue, kickoff, live, score, minute, finished, item.logo?.takeIf { it.isNotBlank() })
         }
 
         fun channelOf(item: MetaPreview, addonBaseUrl: String?): LiveChannel =
@@ -112,6 +114,33 @@ data class LiveMatch(
 
         fun timeLabel(epochSec: Long): String =
             Instant.ofEpochSecond(epochSec).atZone(UK).format(DateTimeFormatter.ofPattern("HH:mm", Locale.UK))
+    }
+}
+
+/**
+ * Noble fork: each competition's own colours, for the pitch behind a match and the panel. Taken from the competitions'
+ * brand colours (signed off on screenshots); anything not listed gets a neutral night-pitch green.
+ */
+internal data class CompetitionTheme(val base: Color, val accent: Color) {
+    companion object {
+        private val NEUTRAL = CompetitionTheme(Color(0xFF123B2A), Color(0xFF3DDC84))
+        private val THEMES = listOf(
+            Regex("champions league", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF0A1A4F), Color(0xFFC9D3E6)),
+            Regex("europa conference|conference league", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF0B3D1E), Color(0xFF00BE14)),
+            Regex("europa league", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF2A1400), Color(0xFFFF6900)),
+            Regex("premier league|^epl$|english premier", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF37003C), Color(0xFF00FF85)),
+            Regex("fa cup", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF0B1F4B), Color(0xFFE4002B)),
+            Regex("carabao|league cup|efl cup", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF00281A), Color(0xFF00A651)),
+            Regex("championship|league one|league two|efl", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF15204A), Color(0xFF00B2A9)),
+            Regex("la ?liga|laliga", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF2B0B10), Color(0xFFFF4B44)),
+            Regex("serie a", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF06204A), Color(0xFF1E8FFF)),
+            Regex("bundesliga", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF2A0306), Color(0xFFD20515)),
+            Regex("ligue 1", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF091C3E), Color(0xFFDAE025)),
+            Regex("world cup|nations league|euro(pean)? championship|qualif|friendl", RegexOption.IGNORE_CASE) to CompetitionTheme(Color(0xFF101B33), Color(0xFFD4AF37)),
+        )
+
+        fun of(competition: String?): CompetitionTheme =
+            competition?.let { c -> THEMES.firstOrNull { it.first.containsMatchIn(c) }?.second } ?: NEUTRAL
     }
 }
 
@@ -138,16 +167,29 @@ internal fun MatchBadge(match: LiveMatch, modifier: Modifier = Modifier) {
     }
 }
 
-/** On a match tile with no picture from the addon: the teams, so the tile still says what it is. */
+/** On a match tile with no picture from the addon: the competition's colours and the teams. */
 @Composable
 internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
+    val theme = CompetitionTheme.of(match.competition)
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+            .fillMaxSize()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(theme.base, Color(0xFF05060A))))
             .padding(horizontal = 12.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
+        if (match.competitionLogo != null) {
+            coil3.compose.AsyncImage(
+                model = match.competitionLogo,
+                contentDescription = null,
+                modifier = Modifier.size(46.dp)
+            )
+            Spacer(Modifier.height(10.dp))
+        } else {
+            Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
+            Spacer(Modifier.height(12.dp))
+        }
         match.title.split(Regex("""\s+(vs|v)\s+""", RegexOption.IGNORE_CASE)).forEachIndexed { i, team ->
             if (i > 0) Text("v", color = Soft, fontSize = 11.sp)
             Text(team, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
@@ -159,6 +201,7 @@ internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
 @Composable
 internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(20.dp)
+    val theme = CompetitionTheme.of(match.competition)
     Column(modifier = modifier.width(230.dp)) {
         Spacer(Modifier.height(16.dp))
         Column(
@@ -167,12 +210,21 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 .weight(1f)
                 .glassSurface(shape, glints = false, shadow = false)
                 .clip(shape)
-                .background(Color.Black.copy(alpha = 0.28f))
+                // Noble fork: the competition's own colour at the top, fading into the glass.
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(theme.base.copy(alpha = 0.92f), Color.Black.copy(alpha = 0.30f))))
                 .padding(horizontal = 18.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (match.competitionLogo != null) {
+                coil3.compose.AsyncImage(
+                    model = match.competitionLogo,
+                    contentDescription = match.competition,
+                    modifier = Modifier.size(56.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+            }
             match.competition?.let {
-                Text(it.uppercase(), color = Gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(it.uppercase(), color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 Spacer(Modifier.height(10.dp))
             }
             val teams = match.title.split(Regex("""\s+(vs|v)\s+""", RegexOption.IGNORE_CASE))

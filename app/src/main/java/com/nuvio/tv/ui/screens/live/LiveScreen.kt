@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -215,9 +217,9 @@ fun LiveScreen(
     LaunchedEffect(fullScreen) { chrome?.immersive = fullScreen }
     DisposableEffect(Unit) { onDispose { chrome?.immersive = false } }
 
-    var restartOffer by remember {
-        mutableStateOf(previewRestartOffer?.let { c -> LiveGuide.nowAndNext(c.id).first?.let { c to it } })
-    }
+    // Noble fork: hold OK on a channel opens a small menu (From the start, when the provider keeps a recording, and
+    // Favourites). OK itself always plays live.
+    var holdMenu by remember { mutableStateOf(previewRestartOffer) }
 
     fun enterFullScreen(channel: LiveChannel) {
         LiveChannels.onChannelStarted(channel)
@@ -235,13 +237,6 @@ fun LiveScreen(
         val playing = viewModel.uiState.value.preview as? LivePreview.Playing
         // In the preview already (playing, tuning in, or failed: full screen tries again on OK).
         if (previewChannelId() == channel.id) {
-            // Noble fork (Virgin's Startover): a programme already under way on a channel the provider records asks
-            // first: Watch live or From the start.
-            val programme = LiveGuide.restartable(channel.id)
-            if (programme != null && onWatchRecording != null) {
-                restartOffer = channel to programme
-                return
-            }
             enterFullScreen(channel)
             return
         }
@@ -516,18 +511,10 @@ fun LiveScreen(
                                             native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
                                         when {
                                             isOk && native.action == AndroidKeyEvent.ACTION_DOWN -> {
-                                                // Hold OK: add to (or take off) Favourites.
+                                                // Hold OK: the menu (From the start, Favourites).
                                                 if (native.repeatCount > 0 && !longPressed) {
                                                     longPressed = true
-                                                    val added = viewModel.toggleFavourite(channel)
-                                                    Toast.makeText(
-                                                        context,
-                                                        context.getString(
-                                                            if (added) R.string.noble_favourite_added else R.string.noble_favourite_removed,
-                                                            channel.name
-                                                        ),
-                                                        Toast.LENGTH_SHORT
-                                                    ).show()
+                                                    holdMenu = channel
                                                 }
                                                 true
                                             }
@@ -627,27 +614,37 @@ fun LiveScreen(
                 }
             )
         }
-        restartOffer?.let { (channel, programme) ->
-            LiveRestartCard(
+        holdMenu?.let { channel ->
+            val programme = remember(channel.id, guideVersion) { LiveGuide.restartable(channel.id) }
+                ?.takeIf { onWatchRecording != null }
+            LiveHoldMenu(
                 channel = channel,
                 programme = programme,
+                favourite = remember(channel.id) { com.nuvio.tv.core.live.LiveChannels.isFavourite(channel.id) },
                 nowSec = nowSec,
-                onLive = {
-                    restartOffer = null
-                    enterFullScreen(channel)
-                },
                 onFromStart = {
-                    restartOffer = null
-                    val url = LiveGuide.restartUrl(channel, programme)
-                    if (url != null && onWatchRecording != null) {
+                    holdMenu = null
+                    val url = programme?.let { LiveGuide.restartUrl(channel, it) }
+                    if (programme != null && url != null && onWatchRecording != null) {
                         viewModel.onWatch(channel)
                         onWatchRecording(channel, programme, url)
-                    } else {
-                        enterFullScreen(channel)
                     }
                 },
+                onFavourite = {
+                    holdMenu = null
+                    val added = viewModel.toggleFavourite(channel)
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (added) R.string.noble_favourite_added else R.string.noble_favourite_removed,
+                            channel.name
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    focusChannels()
+                },
                 onDismiss = {
-                    restartOffer = null
+                    holdMenu = null
                     focusChannels()
                 }
             )
@@ -656,25 +653,22 @@ fun LiveScreen(
 }
 
 /**
- * Noble fork: start from the beginning (Virgin's Startover). Shown on OK on a channel that's playing when its programme
- * is already under way and the provider keeps a recording: Watch live (in focus) or From the start. Back closes it.
+ * Noble fork: hold OK on a channel. From the start (focused) when the programme on now is under way and the provider
+ * keeps a recording of it (Virgin's Startover), and Add to / Remove from Favourites. Back closes it.
  */
 @Composable
-private fun LiveRestartCard(
+private fun LiveHoldMenu(
     channel: LiveChannel,
-    programme: com.nuvio.tv.core.live.Programme,
+    programme: com.nuvio.tv.core.live.Programme?,
+    favourite: Boolean,
     nowSec: Long,
-    onLive: () -> Unit,
     onFromStart: () -> Unit,
+    onFavourite: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val liveFocus = remember { FocusRequester() }
-    LaunchedEffect(programme) { runCatching { liveFocus.requestFocus() } }
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(channel.id) { runCatching { firstFocus.requestFocus() } }
     BackHandler { onDismiss() }
-    val startedMin = ((nowSec - programme.start) / 60).coerceAtLeast(1)
-    val clock = remember(programme.start) {
-        java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(programme.start * 1000))
-    }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -683,45 +677,56 @@ private fun LiveRestartCard(
     ) {
         Column(
             modifier = Modifier
-                .width(520.dp)
+                .width(540.dp)
                 .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                 .background(androidx.compose.ui.graphics.Color(0xF20E0F14))
                 .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.16f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                 .padding(horizontal = 28.dp, vertical = 24.dp)
         ) {
+            if (programme != null) {
+                val startedMin = ((nowSec - programme.start) / 60).coerceAtLeast(1)
+                val clock = remember(programme.start) {
+                    java.text.SimpleDateFormat("HH:mm", java.util.Locale.UK).format(java.util.Date(programme.start * 1000))
+                }
+                Text(
+                    stringResource(R.string.noble_restart_started, clock, startedMin),
+                    color = androidx.compose.ui.graphics.Color(0xFFFFC233),
+                    fontSize = 14.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(6.dp))
+            }
             Text(
-                stringResource(R.string.noble_restart_started, clock, startedMin),
-                color = androidx.compose.ui.graphics.Color(0xFFFFC233),
-                fontSize = 14.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                programme.title,
+                programme?.title ?: com.nuvio.tv.ui.screens.player.liveDisplayName(channel.name),
                 color = androidx.compose.ui.graphics.Color.White,
                 fontSize = 24.sp,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                 maxLines = 2
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                com.nuvio.tv.ui.screens.player.liveDisplayName(channel.name),
-                color = androidx.compose.ui.graphics.Color(0xFFC9CEDA),
-                fontSize = 15.sp,
-                maxLines = 1
-            )
+            if (programme != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    com.nuvio.tv.ui.screens.player.liveDisplayName(channel.name),
+                    color = androidx.compose.ui.graphics.Color(0xFFC9CEDA),
+                    fontSize = 15.sp,
+                    maxLines = 1
+                )
+            }
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (programme != null) {
+                    RestartButton(
+                        text = stringResource(R.string.noble_restart_from_start),
+                        icon = androidx.compose.material.icons.Icons.Filled.Replay,
+                        modifier = Modifier.focusRequester(firstFocus),
+                        onClick = onFromStart
+                    )
+                }
                 RestartButton(
-                    text = stringResource(R.string.noble_restart_watch_live),
-                    icon = androidx.compose.material.icons.Icons.Filled.LiveTv,
-                    modifier = Modifier.focusRequester(liveFocus),
-                    onClick = onLive
-                )
-                RestartButton(
-                    text = stringResource(R.string.noble_restart_from_start),
-                    icon = androidx.compose.material.icons.Icons.Filled.Replay,
-                    onClick = onFromStart
+                    text = stringResource(if (favourite) R.string.noble_hold_favourite_remove else R.string.noble_hold_favourite_add),
+                    icon = if (favourite) androidx.compose.material.icons.Icons.Filled.Star else androidx.compose.material.icons.Icons.Outlined.StarOutline,
+                    modifier = if (programme == null) Modifier.focusRequester(firstFocus) else Modifier,
+                    onClick = onFavourite
                 )
             }
         }
@@ -1008,9 +1013,30 @@ private fun NowPanel(
                     Spacer(Modifier.width(10.dp))
                     Text(stringResource(R.string.noble_live_left, minutesLeft(now)), color = Muted, fontSize = 12.sp)
                 }
+                val restart = remember(channel.id, guideVersion) { LiveGuide.restartable(channel.id) }
+                if (restart != null) {
+                    // Noble fork: says that hold OK starts it from the beginning, only when the provider has the recording.
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        androidx.tv.material3.Icon(
+                            androidx.compose.material.icons.Icons.Filled.Replay,
+                            contentDescription = null,
+                            tint = Yellow,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            stringResource(R.string.noble_restart_hint, ((LiveGuide.nowSec() - restart.start) / 60).coerceAtLeast(1)),
+                            color = Yellow,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
                 if (now.description.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Text(now.description, color = Soft, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(now.description, color = Soft, fontSize = 12.sp, maxLines = if (restart != null) 1 else 2, overflow = TextOverflow.Ellipsis)
                 }
             } else {
                 Text(stringResource(R.string.noble_live_no_guide), color = Muted, fontSize = 12.sp)
@@ -1102,6 +1128,7 @@ private fun ChannelRow(
         LiveGuide.upcoming(channel.id).filter { it.end > windowStart && it.start < windowEnd }
     }
     val at = cursorSec ?: nowSec
+    val restartable = remember(channel.id, guideVersion, nowSec / 60) { LiveGuide.restartable(channel.id) }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -1154,6 +1181,7 @@ private fun ChannelRow(
                     live = isNow && playing,
                     dim = !isNow && !p.isOnAt(at),
                     reminder = (channel.id to p.start) in reminderKeys,
+                    restart = isNow && restartable?.start == p.start,
                     modifier = Modifier
                         .padding(start = cellStart + dpPerSec * (from - windowStart).toFloat())
                         .width((dpPerSec * (to - from).toFloat() - CellGap).coerceAtLeast(4.dp))
@@ -1171,7 +1199,8 @@ private fun GuideCell(
     live: Boolean,
     modifier: Modifier,
     dim: Boolean = false,
-    reminder: Boolean = false
+    reminder: Boolean = false,
+    restart: Boolean = false
 ) {
     Row(
         modifier = modifier
@@ -1202,6 +1231,16 @@ private fun GuideCell(
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (restart) {
+            // Noble fork: this programme can be watched from the start (hold OK).
+            Spacer(Modifier.width(4.dp))
+            androidx.tv.material3.Icon(
+                androidx.compose.material.icons.Icons.Filled.Replay,
+                contentDescription = null,
+                tint = if (highlighted) OnHighlight else Yellow,
+                modifier = Modifier.size(14.dp)
             )
         }
         if (reminder) {

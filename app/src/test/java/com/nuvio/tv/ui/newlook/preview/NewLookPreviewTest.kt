@@ -817,11 +817,17 @@ class NewLookPreviewTest {
         repeat(3) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
         settle(1500)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
-        // OK on the channel that's playing: the programme started 41 minutes ago, so it asks Live or From the start.
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
-        shot("84-live-restart-watch-live-or-from-start")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
-        shot("85-live-restart-from-start-focused")
+        // The programme on Sky Sports Premier League started 41 minutes ago and the provider keeps it: a rewind mark in
+        // the guide and "Hold OK · Watch from the start" in the panel. OK alone plays live.
+        shot("84-live-rewind-mark-and-hold-ok-hint")
+        // Hold OK: the small menu, From the start (in focus) and Add to Favourites.
+        rule.onRoot().performKeyInput {
+            keyDown(Key(KeyEvent.KEYCODE_DPAD_CENTER))
+            advanceEventTime(900)
+            keyUp(Key(KeyEvent.KEYCODE_DPAD_CENTER))
+        }
+        settle(1200)
+        shot("85-live-hold-ok-menu")
     }
     @Test
     fun `iptv collection - match tiles, kick-off, stadium and live score`() {
@@ -853,11 +859,14 @@ class NewLookPreviewTest {
             match(0, "Newcastle United vs Manchester United", "Premier League", "St James' Park",
                 now.minusSeconds(63 * 60).toString(), "LIVE 63' · 1–1"),
             match(1, "Coventry City vs Ipswich Town", "Premier League", "Coventry Building Society Arena", at(0, 20, 0)),
-            match(2, "Bologna vs AS Roma", "Serie A", "Stadio Renato Dall'Ara", at(0, 19, 45)),
-            match(3, "Benfica vs Famalicão", "Liga Portugal", "Estádio da Luz", at(0, 20, 15)),
+            match(2, "Real Madrid vs Manchester City", "UEFA Champions League", "Santiago Bernabéu", at(0, 20, 0)),
+            match(3, "Arsenal vs Crystal Palace", "Carabao Cup", "Emirates Stadium", at(0, 19, 45)),
             match(4, "Espanyol vs Getafe", "La Liga", "RCDE Stadium", at(0, 20, 0)),
             match(5, "Brentford vs Arsenal", "Premier League", "Gtech Community Stadium", at(1, 19, 30)),
-            match(6, "Liverpool vs Sunderland", "Premier League", "Anfield", at(1, 20, 0))
+            match(6, "Liverpool vs Sunderland", "Premier League", "Anfield", at(1, 20, 0)),
+            match(10, "Chelsea vs Aston Villa", "FA Cup", "Stamford Bridge", at(1, 20, 0)),
+            match(11, "Bayern Munich vs Dortmund", "Bundesliga", "Allianz Arena", at(1, 17, 30)),
+            match(12, "Aston Villa vs Lyon", "UEFA Europa League", "Villa Park", at(1, 20, 0))
         )
         val manUtd = listOf(
             todayItems[0],
@@ -869,14 +878,13 @@ class NewLookPreviewTest {
             addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = id, catalogName = name,
             type = ContentType.TV, items = items, hasMore = false
         )
+        // Today's Games is a folder with one source, as on the TV: the list arrives a moment after the screen opens.
         val tabs = listOf(
-            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Today", rawType = "tv", catalogRow = row("fb_today", "Today", todayItems), isLoading = false),
-            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Manchester United", rawType = "tv", catalogRow = row("fb_my", "Manchester United", manUtd), isLoading = false),
-            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Premier League", rawType = "tv", catalogRow = row("fb_pl", "Premier League", todayItems.filter { it.description!!.startsWith("Premier") }), isLoading = false)
+            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Today's Games", rawType = "tv", catalogRow = null, isLoading = true)
         )
         val state = MutableStateFlow(
             com.nuvio.tv.ui.screens.collection.FolderDetailUiState(
-                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "football", title = "Live Football", coverEmoji = "⚽"),
+                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "today", title = "Today's Games", coverEmoji = "📅"),
                 collectionTitle = "IPTV",
                 viewMode = com.nuvio.tv.domain.model.FolderViewMode.TABBED_GRID,
                 catalogTypeSuffixEnabled = false,
@@ -903,21 +911,25 @@ class NewLookPreviewTest {
                 onBack = {}
             )
         }
+        settle(800)
+        // The matches arrive after the screen has opened (the first-open case that left the panel empty).
+        state.value = state.value.copy(
+            tabs = listOf(state.value.tabs[0].copy(catalogRow = row("fb_today", "Today's Games", todayItems), isLoading = false))
+        )
         settle(2500)
-        // Opens on the first match: Newcastle v Man United, live, with the score.
-        shot("86-iptv-today-live-match")
-        // Right: tonight's Coventry v Ipswich, kick-off and stadium.
+        // Opens on the first match, panel filled: Newcastle v Man United, live, in Premier League colours.
+        shot("86-iptv-first-open-panel-filled")
+        // Right twice: Real Madrid v Man City, Champions League colours.
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
-        shot("87-iptv-today-kick-off-and-stadium")
-        // OK sets a reminder (the app switches over at kick-off).
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
-        shot("88-iptv-reminder-set")
-        // The Manchester United tab: the live game first, then what's coming.
-        // (Up from the second tile lands on the tab above it, Manchester United.)
-        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        shot("87-iptv-champions-league")
+        // Right: Arsenal v Crystal Palace, Carabao Cup colours.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        shot("88-iptv-carabao-cup")
+        // Down a row: the rest of the competitions (FA Cup, Bundesliga, Europa League).
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
-        shot("89-iptv-man-united-upcoming")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("89-iptv-more-competitions")
     }
     @Test
     fun `calendar page title`() {

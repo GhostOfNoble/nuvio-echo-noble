@@ -77,4 +77,7 @@
     <string name="noble_restart_started">Started at %1$s · %2$d min ago</string>
     <string name="noble_restart_watch_live">Watch live</string>
     <string name="noble_restart_from_start">From the start</string>
+    <string name="noble_restart_hint">Hold OK · Watch from the start (started %1$d min ago)</string>
+    <string name="noble_hold_favourite_add">Add to Favourites</string>
+    <string name="noble_hold_favourite_remove">Remove from Favourites</string>
 </resources>

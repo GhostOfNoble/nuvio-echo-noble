@@ -594,6 +594,18 @@ private fun FolderTabs(
         }
     }
 
+    // Noble fork: a folder with one source (Today's Games, Manchester United) has no tab row to hold focus while its list
+    // loads, so focus was lost and the panel stayed empty until you left and came back. Once the list is in, the poster
+    // last focused (the first one) takes focus.
+    LaunchedEffect(selected, titles.isNotEmpty()) {
+        if (titles.isEmpty() || tabs.size > 1 || gridHasFocus) return@LaunchedEffect
+        repeat(20) {
+            withFrameNanos { }
+            if (gridHasFocus) return@LaunchedEffect
+            if (runCatching { requester(restoreIndex.coerceIn(0, titles.size - 1)).requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+
     // Back from the grid goes to the tabs first, then leaves.
     BackHandler(enabled = gridHasFocus && tabs.size > 1) {
         runCatching { tabRequesters.getOrNull(selected)?.requestFocus() }
@@ -608,11 +620,16 @@ private fun FolderTabs(
         Row(modifier = Modifier.fillMaxSize().padding(start = FolderStart, end = FolderEnd, top = FolderTop)) {
             Column(modifier = Modifier.width(panelWidth).fillMaxHeight()) {
                 FolderTitle(folder = folder, collectionTitle = uiState.collectionTitle, modifier = Modifier.padding(bottom = 4.dp))
-                val match = focusedMatch
+                // Nothing focused yet in a list of matches: the first match fills the panel.
+                val addonBaseForPanel = tab?.catalogRow?.addonBaseUrl.orEmpty()
+                val firstMatch = remember(titles.firstOrNull()?.id) {
+                    titles.firstOrNull()?.let { LiveMatch.of(it, addonBaseForPanel) }
+                }
+                val match = focusedMatch ?: firstMatch
                 if (match != null) {
                     MatchInfoPanel(
                         match = match,
-                        reminderSet = match.kickoff != null && (focusedMatchId to match.kickoff) in reminderKeys,
+                        reminderSet = match.kickoff != null && ((focusedMatchId ?: titles.firstOrNull()?.id) to match.kickoff) in reminderKeys,
                         modifier = Modifier.fillMaxHeight()
                     )
                 } else {
@@ -750,7 +767,7 @@ private fun FolderGridCard(
     ) {
         Artwork(item.poster ?: item.backdropUrl, Modifier.fillMaxSize(), fallbackTitle = item.name, fallbackUrl = item.rawPosterUrl)
         if (watched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        if (match != null && item.poster.isNullOrBlank()) MatchTileTitle(match, Modifier.align(Alignment.BottomCenter))
+        if (match != null && item.poster.isNullOrBlank()) MatchTileTitle(match, Modifier.fillMaxSize())
         if (match != null) MatchBadge(match, Modifier.align(Alignment.TopStart).padding(10.dp))
     }
 }
