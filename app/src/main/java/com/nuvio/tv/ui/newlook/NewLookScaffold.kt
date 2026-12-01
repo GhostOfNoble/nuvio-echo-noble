@@ -366,7 +366,8 @@ internal fun NewLookScaffold(
     }
     BackHandler(enabled = showMenu && focusState.any) {
         if (longPressBackHeld.value) return@BackHandler
-        onExitApp()
+        // Noble fork: on a section's icon Back goes to Home's icon; on Home's, out of the app.
+        if (onHome) onExitApp() else click(Screen.Home.route)
     }
 
     val topBar: @Composable (() -> Unit, Modifier) -> Unit = { onDown, modifier ->

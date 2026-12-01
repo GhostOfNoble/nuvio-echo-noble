@@ -533,7 +533,7 @@ internal fun NewLookHomeContent(
                     key = item.id,
                     title = item.name,
                     // Noble fork: TMDB's landscape backdrop (w1280) first; an addon's "background" can be a portrait poster.
-                    backdrop = d?.backdrop ?: item.backdropUrl,
+                    backdrop = (d?.backdrop ?: item.backdropUrl)?.let(::heroSizedArt),
                     logo = item.logo ?: d?.logo,
                     // Noble fork: a live match or channel says Live, not Movie.
                     typeLabel = when {
@@ -868,7 +868,7 @@ internal fun NewLookHomeContent(
         HeroSlide(
             key = "cw:" + item.key,
             title = preview.title.ifBlank { item.title },
-            backdrop = backdrop,
+            backdrop = heroSizedArt(backdrop),
             logo = preview.logo,
             // Next up is always a show; in progress says which it is.
             typeLabel = when (cw) {
@@ -1952,3 +1952,10 @@ internal fun expansionPrefetchTarget(
 
 /** Noble fork: the gap above Mum mode's first row (there's no hero). */
 private val SIMPLE_MODE_HEADER = 72.dp
+
+/**
+ * Noble fork (noble.20 feedback): the hero fills the screen, so TMDB art is asked for at 1280 wide. Episode stills
+ * come at 500 wide (fine on a card), which looked soft blown up in the hero.
+ */
+internal fun heroSizedArt(url: String): String =
+    url.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w1280/")

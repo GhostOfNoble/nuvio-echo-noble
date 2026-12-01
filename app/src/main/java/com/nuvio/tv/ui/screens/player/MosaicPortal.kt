@@ -353,3 +353,4 @@ fun LaunchIntroHost() {
 }
 
 internal const val PortalLaunchMs = 4200f
+internal const val NightPortalMs = 3800f

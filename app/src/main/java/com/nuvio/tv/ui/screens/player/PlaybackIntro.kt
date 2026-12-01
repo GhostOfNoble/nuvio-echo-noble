@@ -54,14 +54,15 @@ import kotlinx.coroutines.delay
 @Composable
 fun PlaybackIntroHost() {
     val active by PlaybackIntroState.active.collectAsState()
-    val betaSettings by rememberBetaPerformanceSettings()
     if (!active) return
     // The length chosen in Beta speed-ups, fixed for this intro.
-    val timeline = remember { IntroTimeline(betaSettings.introLengthSeconds) }
+    // Noble fork (noble.20 feedback): Mosaic's Night Portal plays at its own length (3.8 s) with the 4-second sound;
+    // the length setting is gone.
+    val timeline = remember { IntroTimeline(4) }
     // Never left up: if the intro can't draw or finish for any reason, it goes shortly after
     // its own length and the app carries on (the loading screen follows, as usual).
     LaunchedEffect(Unit) {
-        delay(timeline.totalMs.toLong() + WATCHDOG_EXTRA_MS)
+        delay(NightPortalMs.toLong() + WATCHDOG_EXTRA_MS)
         Log.w(INTRO_TAG, "intro didn't finish by itself; closing it")
         PlaybackIntroState.finish()
     }
@@ -76,9 +77,9 @@ fun PlaybackIntroHost() {
         // Noble fork (1 Dec 2026): Mosaic's "Night Portal", stretched to the chosen length, with its sound.
         val intro = IntroSurfaceView(
             context = hostView.context,
-            totalMs = timeline.totalMs,
+            totalMs = NightPortalMs,
             soundRes = timeline.soundRes,
-            makeRenderer = { PortalRenderer(it, night = true, totalMs = timeline.totalMs) }
+            makeRenderer = { PortalRenderer(it, night = true, totalMs = NightPortalMs) }
         ) { PlaybackIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onDispose { content?.removeView(intro) }
