@@ -704,9 +704,6 @@ private fun PlayerScreenContent(
     LaunchedEffect(introActive || introArmed) {
         if (introActive || introArmed) viewModel.controller.startIntroHold() else viewModel.controller.releaseIntroHold()
     }
-    LaunchedEffect(introArmed, uiState.isPlaying) {
-        if (introArmed && uiState.isPlaying) PlaybackIntroState.startIfArmed()
-    }
     DisposableEffect(Unit) {
         onDispose {
             PlaybackIntroState.disarm()

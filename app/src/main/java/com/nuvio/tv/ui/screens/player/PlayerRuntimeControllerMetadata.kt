@@ -666,9 +666,13 @@ internal fun PlayerRuntimeController.startIntroHold() {
     introHoldJob?.cancel()
     introHoldJob = scope.launch {
         _uiState.map { it.isPlaying }.distinctUntilChanged().collect { playing ->
-            if (playing && introHold) {
+            // Noble fork (noble.22 fix): the first play is the stream starting. Pause it once and start the waiting
+            // Night Portal right here: started from the screen, the pause could undo "playing" before the screen saw
+            // it, the intro never came, and every later Play was paused again (a frozen still).
+            if (playing && introHold && !introHeldPlayback) {
                 introHeldPlayback = true
                 setPlaybackPaused(true)
+                com.nuvio.tv.core.intro.PlaybackIntroState.startIfArmed()
             }
         }
     }
