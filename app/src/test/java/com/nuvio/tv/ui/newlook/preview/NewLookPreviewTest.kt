@@ -673,16 +673,13 @@ class NewLookPreviewTest {
             com.nuvio.tv.ui.screens.settings.SettingsScreen(
                 showBuiltInHeader = false,
                 profileViewModel = profiles,
-                experienceModeViewModel = experience
+                experienceModeViewModel = experience,
+                previewStartCategory = "ACCESSIBILITY"
             )
         }
         settle(2500)
         shot("71-settings-page")
-        // Noble fork (1 Dec): Accessibility (Mum mode) first, then Live TV.
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
-        shot("71b-settings-second-section")
-        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1200)
-        shot("71c-settings-first-section")
+        // Noble fork (1 Dec): the rail in the usual TV order; Accessibility (Mum mode) near the end.
     }
 
     @Test

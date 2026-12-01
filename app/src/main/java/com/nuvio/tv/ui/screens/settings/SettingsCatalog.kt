@@ -2,24 +2,25 @@ package com.nuvio.tv.ui.screens.settings
 
 internal enum class SettingsRailGroup {
     YOU,
-    LOOK,
     WATCH,
+    LOOK,
     SERVICES,
     SYSTEM
 }
 
 internal enum class SettingsCategory(val group: SettingsRailGroup) {
-    // Noble fork: Accessibility (Mum mode) and Live TV, first so they're easy to find.
-    ACCESSIBILITY(SettingsRailGroup.YOU),
-    NOBLE(SettingsRailGroup.YOU),
+    // Noble fork (1 Dec): the usual TV settings order. Who's watching first, then watching, then the look,
+    // connected services, and the system (Accessibility, Advanced, About) last, as on Google TV.
     ACCOUNT(SettingsRailGroup.YOU),
     PROFILES(SettingsRailGroup.YOU),
+    PLAYBACK(SettingsRailGroup.WATCH),
+    NOBLE(SettingsRailGroup.WATCH),
+    CONTENT_DISCOVERY(SettingsRailGroup.WATCH),
     APPEARANCE(SettingsRailGroup.LOOK),
     LAYOUT(SettingsRailGroup.LOOK),
-    CONTENT_DISCOVERY(SettingsRailGroup.WATCH),
-    PLAYBACK(SettingsRailGroup.WATCH),
-    INTEGRATION(SettingsRailGroup.SERVICES),
     TRACKING(SettingsRailGroup.SERVICES),
+    INTEGRATION(SettingsRailGroup.SERVICES),
+    ACCESSIBILITY(SettingsRailGroup.SYSTEM),
     ADVANCED(SettingsRailGroup.SYSTEM),
     ABOUT(SettingsRailGroup.SYSTEM),
     DEBUG(SettingsRailGroup.SYSTEM),
