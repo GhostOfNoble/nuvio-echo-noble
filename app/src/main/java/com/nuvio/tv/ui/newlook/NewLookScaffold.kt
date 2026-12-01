@@ -665,6 +665,8 @@ internal fun GlassPill(
     val selectedIndex = items.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val at = if (focused && focusedIndex in items.indices) focusedIndex else selectedIndex
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+    // Noble fork: under Mosaic the current screen's icon is gold, the star line's colour.
+    val selectedTint = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color(0xFFE6E6E6)
     Box(
         modifier = Modifier
             .width(PillWidth)
@@ -727,7 +729,7 @@ internal fun GlassPill(
                     val tint by androidx.compose.animation.animateColorAsState(
                         targetValue = when {
                             itemFocused -> Color.White
-                            selected -> Color(0xFFE6E6E6)
+                            selected -> selectedTint
                             else -> Color(0xFF9E9E9E)
                         },
                         animationSpec = tween(200),
@@ -827,6 +829,7 @@ internal fun GlassTabBar(
     val selectedIndex = items.indexOfFirst { it.route == selectedRoute }.coerceAtLeast(0)
     val at = if (hasFocus && focusedIndex in items.indices) focusedIndex else selectedIndex
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(19.dp)
+    val selectedTint = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color(0xFFE6E6E6)
     Box(
         modifier = modifier
             .height(BarHeight)
@@ -887,7 +890,7 @@ internal fun GlassTabBar(
                     val selected = item.route == selectedRoute
                     val color = when {
                         itemFocused -> Color.White
-                        selected -> Color(0xFFE6E6E6)
+                        selected -> selectedTint
                         else -> Color(0xFF9E9E9E)
                     }
                     val iconOnly = item.route == Screen.Search.route || item.route == Screen.Settings.route

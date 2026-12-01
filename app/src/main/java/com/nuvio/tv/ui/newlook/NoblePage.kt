@@ -46,6 +46,22 @@ object NoblePage {
 /** A page's title: the white bar, then the name, 22 sp. */
 @Composable
 fun NoblePageTitle(text: String, modifier: Modifier = Modifier) {
+    if (com.nuvio.tv.ui.theme.isMosaic) {
+        // Noble fork, Mosaic: a small gold star in place of the bar, and the title in the wordmark's carved capitals.
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+            com.nuvio.tv.ui.theme.MosaicStarMarker(size = 14.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text.uppercase(),
+                color = com.nuvio.tv.ui.theme.Mosaic.Cream,
+                fontSize = 22.sp,
+                fontFamily = com.nuvio.tv.ui.theme.Mosaic.TitleFamily,
+                letterSpacing = 2.5.sp,
+                maxLines = 1
+            )
+        }
+        return
+    }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(width = 4.dp, height = 22.dp).clip(RoundedCornerShape(2.dp)).background(NoblePage.Title))
         Spacer(Modifier.width(9.dp))

@@ -150,7 +150,7 @@ internal fun MenuBlur(shape: Shape, modifier: Modifier = Modifier) {
                 // A smaller copy is blurred, as the source list's panel does, to go easy on a TV's GPU.
                 inputScale = HazeInputScale.Fixed(0.66f)
             }
-            .background(MenuBlurTint.copy(alpha = 0.55f))
+            .background((if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.MenuTint else MenuBlurTint).copy(alpha = 0.55f))
     )
 }
 
@@ -180,6 +180,8 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
     val root = androidx.compose.ui.platform.LocalView.current.rootView
     var origin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
     val strength = if (level >= MENU_GLASS_HIGH) 0.92f else 0.5f
+    // Noble fork: Mosaic frosts the plain glass in deep ink blue rather than gray.
+    val plainBody = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.MenuTint else Color(52, 52, 52)
     return this
         .onGloballyPositioned { origin = it.positionInWindow() }
         .drawWithCache {
@@ -209,7 +211,7 @@ internal fun Modifier.menuFrost(shape: Shape): Modifier {
                         )
                         drawRect(Color.White, alpha = 0.14f * strength)
                     } else {
-                        drawRect(Color(52, 52, 52), alpha = 0.85f * strength)
+                        drawRect(plainBody, alpha = 0.85f * strength)
                     }
                 }
             }

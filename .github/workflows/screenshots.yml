@@ -4,6 +4,11 @@ name: Layout screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      theme:
+        description: "Theme to draw the screens in (e.g. MOSAIC); empty for the default"
+        required: false
+        default: ""
   push:
     branches: [main]
     paths:
@@ -15,7 +20,8 @@ permissions:
   contents: write
 
 concurrency:
-  group: screenshots
+  # Per branch, so a preview run on one branch never cancels another branch's run.
+  group: screenshots-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -46,10 +52,13 @@ jobs:
           PROPS
 
       - name: Draw and check the screens
+        env:
+          PREVIEW_THEME: ${{ inputs.theme }}
         run: ./gradlew :app:testFullDebugUnitTest --tests '*NewLookPreviewTest*' --stacktrace
 
       - name: Publish the screenshots to the "screenshots" branch
-        if: always()
+        # Only main's own pictures go to the shared branch; preview runs keep theirs in the run's artifact.
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           set -e
           dir=$(mktemp -d)

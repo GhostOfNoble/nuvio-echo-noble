@@ -133,6 +133,15 @@ class NewLookPreviewTest {
 
     private val out = File("build/newlook-preview").apply { mkdirs() }
 
+    /**
+     * Noble fork: the theme the screens are drawn in. The default theme unless the PREVIEW_THEME environment variable
+     * names another (the Layout screenshots workflow's "theme" input), e.g. MOSAIC.
+     */
+    private val previewTheme: com.nuvio.tv.domain.model.AppTheme =
+        System.getenv("PREVIEW_THEME")?.takeIf { it.isNotBlank() }
+            ?.let { name -> com.nuvio.tv.domain.model.AppTheme.entries.firstOrNull { it.name == name.trim().uppercase() } }
+            ?: com.nuvio.tv.domain.model.AppTheme.WHITE
+
     @Test
     fun `sidebar layout - walk through Home`() {
         show(menuOnTop = false, hideMenu = false)
@@ -683,6 +692,19 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `loading indicator`() {
+        // Noble fork: the app's loading indicator mid-loop (Mosaic: the star line drawing itself).
+        show(menuOnTop = false, hideMenu = false, route = Screen.Library.route) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                com.nuvio.tv.ui.components.LoadingIndicator(Modifier.graphicsLayer { scaleX = 2.5f; scaleY = 2.5f })
+            }
+        }
+        settle(500); shot("73a-loading-early")
+        settle(500); shot("73b-loading-mid")
+        settle(500); shot("73c-loading-late")
+    }
+
+    @Test
     fun `library bins`() {
         // The app's own Library over a real bins view model, with the bins kept in memory.
         fun titles(prefix: String, vararg names: String) = names(prefix, *names).mapIndexed { i, m ->
@@ -947,7 +969,7 @@ class NewLookPreviewTest {
         var inputMode: androidx.compose.ui.input.InputModeManager? = null
         rule.setContent {
             inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
-            NuvioTheme {
+            NuvioTheme(appTheme = previewTheme) {
                 val calendarIcon = ImageVector.vectorResource(R.drawable.ic_nav_calendar)
                 val items = remember {
                     listOf(

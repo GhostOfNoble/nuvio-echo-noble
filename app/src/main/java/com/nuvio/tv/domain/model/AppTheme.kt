@@ -13,5 +13,7 @@ enum class AppTheme(val displayName: String) {
     EMERALD("Emerald"),
     AMBER("Amber"),
     ROSE("Rose"),
-    WHITE("White")
+    WHITE("White"),
+    /** Noble fork: the Mosaic brand theme. */
+    MOSAIC("Mosaic")
 }

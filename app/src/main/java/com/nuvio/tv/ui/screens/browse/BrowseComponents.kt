@@ -124,7 +124,13 @@ internal fun BrowseListRow(
     var focused by remember { mutableStateOf(false) }
     val colors = NuvioTheme.colors
     // The selection that drives the grid: a faint frost, so it reads on glass as well as on the page.
-    val container = if (selected) Color.White.copy(alpha = 0.12f) else Color.Transparent
+    val mosaic = com.nuvio.tv.ui.theme.isMosaic
+    // Noble fork: under Mosaic the selection is a faint Majorelle glow with a small gold star at its end.
+    val container = when {
+        !selected -> Color.Transparent
+        mosaic -> com.nuvio.tv.ui.theme.Mosaic.Glow.copy(alpha = 0.22f)
+        else -> Color.White.copy(alpha = 0.12f)
+    }
     val content = when {
         focused -> Color.White
         selected -> colors.TextPrimary
@@ -152,8 +158,12 @@ internal fun BrowseListRow(
             style = BrowseListTextStyle,
             color = content,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (mosaic && selected) Modifier.padding(end = 14.dp) else Modifier
         )
+        if (mosaic && selected) {
+            com.nuvio.tv.ui.theme.MosaicStarMarker(size = 7.dp, modifier = Modifier.align(Alignment.CenterEnd))
+        }
     }
 }
 
