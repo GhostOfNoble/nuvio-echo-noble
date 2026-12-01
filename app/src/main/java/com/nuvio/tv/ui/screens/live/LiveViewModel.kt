@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Noble fork: one titled part of a category (a heading in the guide), filled from one or more addon rows. */
 data class LiveSection(val name: String, val sources: List<Pair<Addon, CatalogDescriptor>>)
@@ -100,7 +101,15 @@ class LiveViewModel @Inject constructor(
 
     private suspend fun loadGroups() {
         val addons = runCatching { addonRepository.getInstalledAddons().first() }.getOrDefault(emptyList())
-        val live = addons.filter { it.isActive && LiveContent.isLiveAddonId(it.id) }
+        val stored = addons.filter { it.isActive && LiveContent.isLiveAddonId(it.id) }
+        // Noble fork: the app keeps a copy of each addon's row list and only refreshes it in the background, so a change to
+        // the addon's rows (new categories) could take a long time to show. Ask the live addon for its list now (a few
+        // seconds at most), and use the stored copy if it doesn't answer.
+        val live = stored.map { addon ->
+            val fresh = withTimeoutOrNull(4_000) { runCatching { addonRepository.refreshAddon(addon.baseUrl) }.getOrNull() }
+            (fresh as? NetworkResult.Success)?.data?.takeIf { it.catalogs.isNotEmpty() }
+                ?.copy(enabled = addon.enabled) ?: addon
+        }
         val rows = live.flatMap { addon ->
             addon.catalogs
                 .filter { it.apiType == "tv" && it.extraRequired.none { name -> name != "skip" } }
