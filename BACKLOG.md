@@ -64,9 +64,11 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 ## Next: Mosaic rebrand (signed off, awaiting "make the change")
 From the brand thread. Spec: brand sheet https://claude.ai/artifact/DV7DngtrE9BRF27LfT5d1c (source /mnt/project-files/noble-brand/mosaic-brand-final.html).
 - Display name Noble becomes "Mosaic". App ID stays com.noble.nuviotv. (small)
-- New launcher icon + TV banner: gold zellige line (two squares locked into an 8-point star) with a white play button on Chefchaouen blue; banner adds "MOSAIC" in Marcellus carved capitals. No monochrome or gold-star-only variants (rejected). (small)
-- App launch intro "Portal": the gold line draws two squares that lock into the star on blue, the play button pops, MOSAIC fades in beneath (Marcellus), then the star opens to black. (medium)
-- First-play intro "Night Portal": on black, the star draws, fills blue and shows the play button, then closes like an iris to a gold spark and goes to black. (medium)
+- Main colour: Majorelle deep (finalised 1 Dec 02:54; replaces Chefchaouen blue).
+- Icon tile: Majorelle deep with a soft glow from the top left (radial centred ~30%/20%: #2C50B4, #16307F at 50%, #0A1640), a very faint zellige line pattern, the gold line star (two squares locked into an 8-point star) and the white play button. No monochrome or gold-star-only variants (rejected). (small)
+- TV banner: same Majorelle deep background, "MOSAIC" in Marcellus carved capitals. (small)
+- App launch intro "Portal": Majorelle deep radial background (#20409A to #0A1640); the gold line draws two squares that lock into the star, the play button pops, MOSAIC fades in below the star (Marcellus), then the star opens to black. (medium)
+- First-play intro "Night Portal": on black, the star draws, fills Majorelle deep (#2C50B4, #16307F, #0A1640) and shows the play button, then closes like an iris to a gold spark and goes to black. (medium)
 - Rule: every intro ends on pure black.
 
 ## Backlog, Live categories batch (designed, awaiting "make the change")
