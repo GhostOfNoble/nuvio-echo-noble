@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
@@ -1029,12 +1031,15 @@ class NewLookPreviewTest {
         val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
         io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
         show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
-            com.nuvio.tv.ui.screens.settings.SettingsScreen(
-                showBuiltInHeader = false,
-                profileViewModel = profiles,
-                experienceModeViewModel = experience,
-                previewStartCategory = category
-            )
+            // A fixed TV-sized box: these sections scroll inside a weighted column, which needs a bounded height.
+            Box(Modifier.width(960.dp).height(540.dp)) {
+                com.nuvio.tv.ui.screens.settings.SettingsScreen(
+                    showBuiltInHeader = false,
+                    profileViewModel = profiles,
+                    experienceModeViewModel = experience,
+                    previewStartCategory = category
+                )
+            }
         }
         settle(2500)
         shot(name)
