@@ -904,8 +904,9 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
         shot("88-iptv-reminder-set")
         // The Manchester United tab: the live game first, then what's coming.
-        rule.runOnUiThread { state.value = state.value.copy(selectedTabIndex = 1) }
-        settle(1200)
+        // (Up from the second tile lands on the tab above it, Manchester United.)
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
         shot("89-iptv-man-united-upcoming")
     }

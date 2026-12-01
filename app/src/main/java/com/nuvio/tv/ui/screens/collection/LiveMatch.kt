@@ -130,7 +130,24 @@ internal fun MatchBadge(match: LiveMatch, modifier: Modifier = Modifier) {
             .background(if (match.live) LiveRed else Color(0xE60E0F14))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
-        Text(text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(text, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+    }
+}
+
+/** On a match tile with no picture from the addon: the teams, so the tile still says what it is. */
+@Composable
+internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))))
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        match.title.split(Regex("""\s+(vs|v)\s+""", RegexOption.IGNORE_CASE)).forEachIndexed { i, team ->
+            if (i > 0) Text("v", color = Soft, fontSize = 11.sp)
+            Text(team, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+        }
     }
 }
 
