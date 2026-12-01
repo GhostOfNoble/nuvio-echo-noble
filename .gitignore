@@ -41,3 +41,4 @@ scripts/test-addons/media/
 !scripts/intro/
 scripts/intro/*
 !scripts/intro/generate_intro_sound.py
+!scripts/intro/mosaic/
