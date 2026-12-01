@@ -78,7 +78,8 @@ fun NuvioTheme(
         amoledMode = amoledMode,
         amoledSurfacesMode = amoledSurfacesMode
     )
-    val typography = buildNuvioTypography(getFontFamily(appFont))
+    // Noble fork: the Mosaic themes use the brand's body face, Inter, whatever font was picked before.
+    val typography = buildNuvioTypography(getFontFamily(if (appTheme.mosaicVariant != null) AppFont.INTER else appFont))
     val textStyles = buildNuvioTextStyles(typography)
 
     val materialColorScheme = darkColorScheme(

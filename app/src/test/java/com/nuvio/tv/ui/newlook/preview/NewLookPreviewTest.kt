@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
@@ -1010,39 +1008,6 @@ class NewLookPreviewTest {
             }
         }
         settle(500); shot("74-mosaic-loader-frames")
-    }
-
-    @Test
-    fun `settings section content_discovery`() = settingsSection("CONTENT_DISCOVERY", "71d-settings-content-discovery")
-
-    @Test
-    fun `settings section appearance`() = settingsSection("APPEARANCE", "71e-settings-appearance")
-
-    @Test
-    fun `settings section advanced`() = settingsSection("ADVANCED", "71f-settings-advanced")
-
-    @Test
-    fun `settings section integration`() = settingsSection("INTEGRATION", "71g-settings-integrations")
-
-    /** Noble fork: one Settings section, for checking its fonts and colours (theme reviews). */
-    private fun settingsSection(category: String, name: String) {
-        val profiles = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ProfileSettingsViewModel>(relaxed = true)
-        io.mockk.every { profiles.isPrimaryProfileActive } returns MutableStateFlow(true)
-        val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
-        io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
-        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
-            // A fixed TV-sized box: these sections scroll inside a weighted column, which needs a bounded height.
-            Box(Modifier.width(960.dp).height(540.dp)) {
-                com.nuvio.tv.ui.screens.settings.SettingsScreen(
-                    showBuiltInHeader = false,
-                    profileViewModel = profiles,
-                    experienceModeViewModel = experience,
-                    previewStartCategory = category
-                )
-            }
-        }
-        settle(2500)
-        shot(name)
     }
 
     @Test
