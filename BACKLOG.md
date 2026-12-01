@@ -61,6 +61,13 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## Backlog, Live categories batch (designed, awaiting "make the change")
+Owned by the "Redesign Live TV categories and guide" thread (branch live-categories). Doc: https://claude.ai/artifact/RrnQkmpvYTHENot4fjKpbR
+- Live categories redesign: 10 categories, provider groups as headings.
+- Today and Man United tiles on the Home IPTV collection.
+- IPTV collections use the standard collection UI.
+- Start from the beginning: 2-day archive on Sky Sports, TNT, BBC/ITV/C4/C5, Sky Cinema ("Watch live / From the start" card). Addon changes approved, also waiting for "make the change".
+
 ## From noble.19 test (1 Dec 02:03) - waiting for "make the change"
 - Back from any section (Library, Search, Live, Settings...) must land on that section's menu icon. Still goes Home on the TV: fix.
 - Continue Watching hero: tops of every title cut. Cause: Home scrolls the page (hero included) up so the row shows whole. Fix: the hero picture moves back down by the scroll, so its top stays at the screen top. Also shows use the episode still (Nabil OK). Text now English: OK.
