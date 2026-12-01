@@ -857,7 +857,12 @@ class NewLookPreviewTest {
         EspnArt.saveCrest("manchester-united", "https://a.espncdn.com/i/teamlogos/soccer/500/360.png")
         fun match(i: Int, name: String, comp: String, venue: String, released: String, status: String? = null) = MetaPreview(
             id = "xtl:fb_my:${2000 + i}", type = ContentType.TV, rawType = "tv", name = name,
-            poster = null, posterShape = PosterShape.POSTER,
+            // As the addon sends it: a poster link carrying both clubs' crests (h, a).
+            poster = name.split(" vs ").let { t ->
+                "$base/poster.svg?h=" + java.net.URLEncoder.encode(EspnArt.crest(t[0]).orEmpty(), "UTF-8") +
+                    "&a=" + java.net.URLEncoder.encode(EspnArt.crest(t.getOrElse(1) { "" }).orEmpty(), "UTF-8")
+            },
+            posterShape = PosterShape.POSTER,
             background = art[i % art.size].backdropUrl, logo = compLogos[comp],
             description = "$comp · $venue", releaseInfo = null, imdbRating = null, genres = emptyList(),
             released = released, status = status
@@ -1673,6 +1678,19 @@ private object EspnArt {
             .findAll(json).take(8).forEach { m -> get(m.groupValues[2])?.let { save("team-" + m.groupValues[1], it) } }
         Regex("\"logos\":\\[\\{[^}]*?\"href\":\"(https://[^\"]+)\"").find(json)?.groupValues?.get(1)
             ?.also { url -> get(url)?.let { save("league-$code", it) } }
+    }
+
+    private val crests: Map<String, String> by lazy {
+        listOf("eng.1", "eng.2", "esp.1", "ger.1", "fra.1", "ita.1").flatMap { code ->
+            val json = get("https://site.api.espn.com/apis/site/v2/sports/soccer/$code/teams")?.toString(Charsets.UTF_8).orEmpty()
+            Regex("\"displayName\":\"([^\"]+)\"[^\\[]*?\"logos\":\\[\\{\"href\":\"(https://[^\"]+)\"")
+                .findAll(json).map { it.groupValues[1].lowercase() to it.groupValues[2] }.toList()
+        }.toMap()
+    }
+
+    /** A club's crest URL from ESPN's team lists, by the name the provider uses. */
+    fun crest(team: String): String? = team.lowercase().let { n ->
+        crests[n] ?: crests.entries.firstOrNull { it.key.startsWith(n) || n.startsWith(it.key) }?.value
     }
 
     /** Saves one club crest next to the screenshots (for the addon's tile pictures). */

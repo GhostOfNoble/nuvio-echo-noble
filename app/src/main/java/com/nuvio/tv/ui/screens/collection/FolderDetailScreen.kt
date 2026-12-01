@@ -765,10 +765,11 @@ private fun FolderGridCard(
         modifier = modifier,
         depth = com.nuvio.tv.domain.model.CardDepthSurface.POSTERS
     ) {
-        Artwork(item.poster ?: item.backdropUrl, Modifier.fillMaxSize(), fallbackTitle = item.name, fallbackUrl = item.rawPosterUrl)
+        // Noble fork: matches are drawn by the app (one layout for every tile); the addon's poster is only for other apps.
+        if (match != null) MatchTileTitle(match, Modifier.fillMaxSize())
+        else Artwork(item.poster ?: item.backdropUrl, Modifier.fillMaxSize(), fallbackTitle = item.name, fallbackUrl = item.rawPosterUrl)
         if (watched) WatchedMark(Modifier.align(Alignment.TopEnd).padding(8.dp))
-        if (match != null && item.poster.isNullOrBlank()) MatchTileTitle(match, Modifier.fillMaxSize())
-        if (match != null) MatchBadge(match, Modifier.align(Alignment.TopStart).padding(10.dp))
+        if (match != null) MatchBadge(match, Modifier.align(Alignment.TopCenter).padding(top = 12.dp))
     }
 }
 

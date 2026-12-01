@@ -65,8 +65,14 @@ data class LiveMatch(
     val minute: String?,
     val finished: Boolean,
     /** The competition's logo, from the addon (ESPN's league logo); null if it has none. */
-    val competitionLogo: String? = null
+    val competitionLogo: String? = null,
+    /** Club crests (ESPN), read from the addon's match poster link; null when the addon has none. */
+    val homeCrest: String? = null,
+    val awayCrest: String? = null
 ) {
+    /** The two teams, as written by the addon. */
+    val teams: List<String> get() = title.split(Regex("""\s+(vs?\.?|v)\s+""", RegexOption.IGNORE_CASE)).map { it.trim() }
+
     /** The reminder's programme: kick-off for two hours. */
     fun programme(): Programme? = kickoff?.let { Programme(title, competition.orEmpty(), it, it + 2 * 3600) }
 
@@ -96,7 +102,12 @@ data class LiveMatch(
             val minute = statusParts.getOrNull(0)?.removePrefix("LIVE")?.removePrefix("live")?.trim()?.takeIf { live && it.isNotEmpty() }
             val title = item.name.split(" · ").map { it.trim() }.firstOrNull { VERSUS.containsMatchIn(it) }
                 ?: item.name.removePrefix("LIVE · ").replace(TRAILING_TIME, "").trim()
-            return LiveMatch(title, competition, venue, kickoff, live, score, minute, finished, item.logo?.takeIf { it.isNotBlank() })
+            val posterQuery = item.poster?.takeIf { "poster.svg?" in it }?.let { runCatching { android.net.Uri.parse(it) }.getOrNull() }
+            fun crest(key: String) = posterQuery?.getQueryParameter(key)?.takeIf { it.startsWith("https://") }
+            return LiveMatch(
+                title, competition, venue, kickoff, live, score, minute, finished, item.logo?.takeIf { it.isNotBlank() },
+                homeCrest = crest("h"), awayCrest = crest("a")
+            )
         }
 
         fun channelOf(item: MetaPreview, addonBaseUrl: String?): LiveChannel =
@@ -110,6 +121,26 @@ data class LiveMatch(
                 today.plusDays(1) -> "Tomorrow"
                 else -> day.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK))
             }
+        }
+
+        private val SHORT = mapOf(
+            "manchester united" to "Man United", "manchester city" to "Man City", "newcastle united" to "Newcastle",
+            "tottenham hotspur" to "Spurs", "tottenham" to "Spurs", "wolverhampton wanderers" to "Wolves",
+            "brighton & hove albion" to "Brighton", "brighton and hove albion" to "Brighton", "brighton hove albion" to "Brighton",
+            "west ham united" to "West Ham", "nottingham forest" to "Nott'm Forest", "sheffield wednesday" to "Sheff Wed",
+            "sheffield united" to "Sheff Utd", "west bromwich albion" to "West Brom", "queens park rangers" to "QPR",
+            "leeds united" to "Leeds", "leicester city" to "Leicester", "afc bournemouth" to "Bournemouth",
+            "paris saint-germain" to "PSG", "paris saint germain" to "PSG", "bayern munich" to "Bayern", "fc bayern münchen" to "Bayern",
+            "borussia dortmund" to "Dortmund", "bayer leverkusen" to "Leverkusen", "atlético madrid" to "Atlético",
+            "atletico madrid" to "Atlético", "internazionale" to "Inter", "inter milan" to "Inter", "ac milan" to "Milan",
+            "real sociedad" to "Sociedad", "athletic club" to "Athletic", "wycombe wanderers" to "Wycombe",
+            "huddersfield town" to "Huddersfield", "milton keynes dons" to "MK Dons"
+        )
+
+        /** The short name a club goes by on TV (Man United, Spurs); the name as given when it has no common short form. */
+        fun shortName(team: String): String {
+            val clean = team.replace(Regex("""\s+(FC|AFC|CF)$""", RegexOption.IGNORE_CASE), "").trim()
+            return SHORT[clean.lowercase(Locale.UK)] ?: clean
         }
 
         fun timeLabel(epochSec: Long): String =
@@ -167,30 +198,41 @@ internal fun MatchBadge(match: LiveMatch, modifier: Modifier = Modifier) {
     }
 }
 
-/** On a match tile with no picture from the addon: the competition's colours and the teams. */
+/**
+ * Noble fork: the match tile, drawn the same way for every match so all tiles line up: when (top centre, see
+ * [MatchBadge]), the competition badge, then the two clubs by their short names at one text size.
+ */
 @Composable
 internal fun MatchTileTitle(match: LiveMatch, modifier: Modifier = Modifier) {
     val theme = CompetitionTheme.of(match.competition)
+    val names = match.teams.map { LiveMatch.shortName(it) }
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(theme.base, Color(0xFF05060A))))
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(start = 10.dp, end = 10.dp, top = 44.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (match.competitionLogo != null) {
-            CompetitionBadge(match.competitionLogo, null, 52.dp)
-            Spacer(Modifier.height(10.dp))
-        } else {
-            Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
-            Spacer(Modifier.height(12.dp))
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            if (match.competitionLogo != null) CompetitionBadge(match.competitionLogo, null, 52.dp)
+            else Box(Modifier.width(36.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(theme.accent))
         }
-        match.title.split(Regex("""\s+(vs|v)\s+""", RegexOption.IGNORE_CASE)).forEachIndexed { i, team ->
-            if (i > 0) Text("v", color = Soft, fontSize = 11.sp)
-            Text(team, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2)
+        Spacer(Modifier.height(18.dp))
+        names.forEachIndexed { i, team ->
+            if (i > 0) Text("v", color = Soft, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
+            TeamName(team, 15.sp, Modifier.fillMaxWidth())
         }
     }
+}
+
+/** One line at [size]; a longer name steps down a little rather than wrapping, so every tile keeps the same shape. */
+@Composable
+private fun TeamName(name: String, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
+    val fit = if (name.length > 12) size * 0.85f else size
+    Text(
+        name, color = Color.White, fontSize = fit, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = modifier
+    )
 }
 
 /** The big panel on the left for a match: competition, teams, live score or kick-off, stadium, and what OK does. */
@@ -208,31 +250,30 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 .clip(shape)
                 // Noble fork: the competition's own colour at the top, fading into the glass.
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(theme.base.copy(alpha = 0.92f), Color.Black.copy(alpha = 0.30f))))
-                .padding(horizontal = 18.dp, vertical = 22.dp),
+                .padding(horizontal = 20.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (match.competitionLogo != null) {
-                CompetitionBadge(match.competitionLogo, match.competition, 64.dp)
-                Spacer(Modifier.height(8.dp))
-            }
-            match.competition?.let {
-                Text(it.uppercase(), color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                CompetitionBadge(match.competitionLogo, match.competition, 56.dp)
                 Spacer(Modifier.height(10.dp))
             }
-            val teams = match.title.split(Regex("""\s+(vs|v)\s+""", RegexOption.IGNORE_CASE))
-            teams.forEachIndexed { i, team ->
-                if (i > 0) Text("v", color = Soft, fontSize = 13.sp)
+            match.competition?.let {
                 Text(
-                    team,
-                    color = Color.White,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    it.uppercase(), color = theme.accent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
+            // Home and away side by side: crest over the short name, like a scoreboard.
+            val names = match.teams.map { LiveMatch.shortName(it) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                names.getOrNull(0)?.let { PanelTeam(it, match.homeCrest, Modifier.weight(1f)) }
+                if (names.size > 1) {
+                    Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 16.dp, start = 4.dp, end = 4.dp))
+                    PanelTeam(names[1], match.awayCrest, Modifier.weight(1f))
+                }
+            }
+            Spacer(Modifier.height(24.dp))
             when {
                 match.live -> {
                     Box(
@@ -257,7 +298,7 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 }
             }
             match.venue?.let {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(22.dp))
                 Icon(Icons.Filled.Stadium, contentDescription = null, tint = Soft, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.height(4.dp))
                 Text(it, color = Soft, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center)
@@ -285,6 +326,22 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** One side of the match in the panel: the club's crest (or its initials) over its short name. */
+@Composable
+private fun PanelTeam(name: String, crest: String?, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (crest != null) coil3.compose.AsyncImage(model = crest, contentDescription = null, modifier = Modifier.size(38.dp))
+            else Text(name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(8.dp))
+        TeamName(name, 15.sp, Modifier.fillMaxWidth())
     }
 }
 
