@@ -815,6 +815,102 @@ class NewLookPreviewTest {
         shot("85-live-restart-from-start-focused")
     }
     @Test
+    fun `iptv collection - match tiles, kick-off, stadium and live score`() {
+        // Noble fork: the IPTV collection as Discover: matches are the tiles; the big panel on the left shows the
+        // kick-off, the stadium, and the live score. OK on a match not on yet sets a reminder.
+        val context = rule.activity.applicationContext
+        com.nuvio.tv.core.live.LiveGuide.init(context)
+        context.getSharedPreferences("noble_live_guide", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val base = "https://iptv.example/addon"
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,
+            baseUrl = base, catalogs = emptyList(),
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val now = java.time.Instant.now()
+        val today = java.time.LocalDate.now(java.time.ZoneId.of("Europe/London"))
+        fun at(daysAhead: Long, h: Int, m: Int) = today.plusDays(daysAhead).atTime(h, m)
+            .atZone(java.time.ZoneId.of("Europe/London")).toInstant().toString()
+        val art = names("trend", "Weapons", "Sinners", "F1", "Dune", "Oppenheimer", "Barbie")
+        fun match(i: Int, name: String, comp: String, venue: String, released: String, status: String? = null) = MetaPreview(
+            id = "xtl:fb_my:${2000 + i}", type = ContentType.TV, rawType = "tv", name = name,
+            poster = art[i % art.size].poster, posterShape = PosterShape.POSTER,
+            background = art[i % art.size].backdropUrl, logo = null,
+            description = "$comp · $venue", releaseInfo = null, imdbRating = null, genres = emptyList(),
+            released = released, status = status
+        )
+        val todayItems = listOf(
+            match(0, "Newcastle United vs Manchester United", "Premier League", "St James' Park",
+                now.minusSeconds(63 * 60).toString(), "LIVE 63' · 1–1"),
+            match(1, "Coventry City vs Ipswich Town", "Premier League", "Coventry Building Society Arena", at(0, 20, 0)),
+            match(2, "Bologna vs AS Roma", "Serie A", "Stadio Renato Dall'Ara", at(0, 19, 45)),
+            match(3, "Benfica vs Famalicão", "Liga Portugal", "Estádio da Luz", at(0, 20, 15)),
+            match(4, "Espanyol vs Getafe", "La Liga", "RCDE Stadium", at(0, 20, 0)),
+            match(5, "Brentford vs Arsenal", "Premier League", "Gtech Community Stadium", at(1, 19, 30)),
+            match(6, "Liverpool vs Sunderland", "Premier League", "Anfield", at(1, 20, 0))
+        )
+        val manUtd = listOf(
+            todayItems[0],
+            match(7, "Manchester United vs West Ham United", "Premier League", "Old Trafford", at(4, 20, 0)),
+            match(8, "Manchester United vs Roma", "Europa League", "Old Trafford", at(9, 20, 0)),
+            match(9, "Aston Villa vs Manchester United", "Premier League", "Villa Park", at(12, 16, 30))
+        )
+        fun row(id: String, name: String, items: List<MetaPreview>) = com.nuvio.tv.domain.model.CatalogRow(
+            addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = id, catalogName = name,
+            type = ContentType.TV, items = items, hasMore = false
+        )
+        val tabs = listOf(
+            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Today", rawType = "tv", catalogRow = row("fb_today", "Today", todayItems), isLoading = false),
+            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Manchester United", rawType = "tv", catalogRow = row("fb_my", "Manchester United", manUtd), isLoading = false),
+            com.nuvio.tv.ui.screens.collection.FolderTab(label = "Premier League", rawType = "tv", catalogRow = row("fb_pl", "Premier League", todayItems.filter { it.description!!.startsWith("Premier") }), isLoading = false)
+        )
+        val state = MutableStateFlow(
+            com.nuvio.tv.ui.screens.collection.FolderDetailUiState(
+                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "football", title = "Live Football", coverEmoji = "⚽"),
+                collectionTitle = "IPTV",
+                viewMode = com.nuvio.tv.domain.model.FolderViewMode.TABBED_GRID,
+                catalogTypeSuffixEnabled = false,
+                tabs = tabs,
+                selectedTabIndex = 0,
+                isLoading = false
+            )
+        )
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.collection.FolderDetailViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns state
+        io.mockk.every { vm.tabFocusIndex } returns mutableMapOf()
+        val tracker = io.mockk.mockk<com.nuvio.tv.ui.screens.browse.FocusedDetailsTracker>(relaxed = true)
+        io.mockk.every { tracker.details } returns MutableStateFlow(null)
+        io.mockk.every { vm.focusedDetails } returns tracker
+        val options = io.mockk.mockk<com.nuvio.tv.ui.components.posteroptions.PosterOptionsController>(relaxed = true)
+        io.mockk.every { options.state } returns MutableStateFlow(com.nuvio.tv.ui.components.posteroptions.PosterOptionsState())
+        io.mockk.every { vm.posterOptions } returns options
+        io.mockk.every { vm.selectTab(any()) } answers { state.value = state.value.copy(selectedTabIndex = firstArg()) }
+
+        show(menuOnTop = false, hideMenu = false, route = Screen.Home.route) {
+            com.nuvio.tv.ui.screens.collection.FolderDetailScreen(
+                viewModel = vm,
+                onNavigateToDetail = { _, _, _ -> },
+                onBack = {}
+            )
+        }
+        settle(2500)
+        // Opens on the first match: Newcastle v Man United, live, with the score.
+        shot("86-iptv-today-live-match")
+        // Right: tonight's Coventry v Ipswich, kick-off and stadium.
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        shot("87-iptv-today-kick-off-and-stadium")
+        // OK sets a reminder (the app switches over at kick-off).
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
+        shot("88-iptv-reminder-set")
+        // The Manchester United tab: the live game first, then what's coming.
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 600)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        shot("89-iptv-man-united-upcoming")
+    }
+    @Test
     fun `calendar page title`() {
         // Noble fork: the page template on Calendar (title top left, List / Month on the right).
         val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.calendar.CalendarViewModel>(relaxed = true)
