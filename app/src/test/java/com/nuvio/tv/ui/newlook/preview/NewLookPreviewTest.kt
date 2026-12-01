@@ -678,6 +678,11 @@ class NewLookPreviewTest {
         }
         settle(2500)
         shot("71-settings-page")
+        // Noble fork (1 Dec): Accessibility (Mum mode) first, then Live TV.
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
+        shot("71b-settings-second-section")
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1200)
+        shot("71c-settings-first-section")
     }
 
     @Test

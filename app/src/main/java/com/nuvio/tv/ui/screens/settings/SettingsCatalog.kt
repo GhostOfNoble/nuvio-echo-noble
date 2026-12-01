@@ -9,7 +9,8 @@ internal enum class SettingsRailGroup {
 }
 
 internal enum class SettingsCategory(val group: SettingsRailGroup) {
-    // Noble fork: Mum mode and Live TV, first so they're easy to find.
+    // Noble fork: Accessibility (Mum mode) and Live TV, first so they're easy to find.
+    ACCESSIBILITY(SettingsRailGroup.YOU),
     NOBLE(SettingsRailGroup.YOU),
     ACCOUNT(SettingsRailGroup.YOU),
     PROFILES(SettingsRailGroup.YOU),

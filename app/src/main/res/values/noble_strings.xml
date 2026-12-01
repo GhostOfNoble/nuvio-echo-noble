@@ -16,9 +16,11 @@
     <string name="noble_open_on_boot">Open Noble when the TV turns on</string>
     <string name="noble_open_on_boot_sub">Newer Fire TV sticks need the \"display over other apps\" permission for this; Noble asks for it when you turn this on.</string>
     <string name="noble_open_on_boot_no_permission_screen">This TV has no screen for that permission. It can be granted from a computer with adb.</string>
-    <string name="noble_settings_title">Live &amp; Mum</string>
+    <string name="noble_settings_title">Live TV</string>
     <string name="noble_settings_page_title">Settings</string>
-    <string name="noble_settings_subtitle">Mum mode and Live TV</string>
+    <string name="noble_settings_subtitle">Channels, the cushion and the play timer</string>
+    <string name="noble_accessibility_title">Accessibility</string>
+    <string name="noble_accessibility_subtitle">Mum mode: a simpler, bigger Noble, and her Home rows</string>
     <string name="noble_home_rows_label">Home rows in Mum mode</string>
     <string name="noble_row_favourites">Favourites</string>
     <string name="noble_row_most_watched">Most watched</string>

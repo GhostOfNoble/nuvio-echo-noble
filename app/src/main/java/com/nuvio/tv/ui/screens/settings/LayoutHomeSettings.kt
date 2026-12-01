@@ -79,6 +79,7 @@ internal fun LayoutHomeContentSection(
         checked = uiState.posterLabelsEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetPosterLabelsEnabled(!uiState.posterLabelsEnabled)) }
     )
+    if (!NobleTrimSettings) {
     SettingsToggleRow(
         title = stringResource(R.string.layout_addon_name),
         subtitle = stringResource(R.string.layout_addon_name_sub),
@@ -91,6 +92,7 @@ internal fun LayoutHomeContentSection(
         checked = uiState.catalogTypeSuffixEnabled,
         onToggle = { onEvent(LayoutSettingsEvent.SetCatalogTypeSuffixEnabled(!uiState.catalogTypeSuffixEnabled)) }
     )
+    }
     SettingsToggleRow(
         title = stringResource(R.string.layout_hide_unreleased),
         subtitle = stringResource(R.string.layout_hide_unreleased_sub),

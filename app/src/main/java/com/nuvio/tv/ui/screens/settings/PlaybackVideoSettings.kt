@@ -100,6 +100,8 @@ internal fun PlaybackVideoSection(
 
     if (settings.usesExoPlayerEngine) {
         val dv81Conversion = settings.dv7HandlingMode == Dv7HandlingMode.DV81_LIBDOVI
+        // Noble fork: the Dolby Vision tools stay on their settings, out of sight (Nabil, 1 Dec).
+        if (!NobleTrimSettings) {
         SettingsSectionLabel(text = stringResource(R.string.playback_dv_hdr_label))
         SettingsActionRow(
             title = stringResource(R.string.dv7_handling_title),
@@ -129,6 +131,7 @@ internal fun PlaybackVideoSection(
             onToggle = { onUpdate { setStripHdr10PlusSei(!settings.stripHdr10PlusSei) } },
             enabled = enabled
         )
+        }
         SettingsToggleRow(
             title = stringResource(R.string.playback_true_black_letterbox),
             subtitle = stringResource(R.string.playback_true_black_letterbox_sub),
