@@ -624,10 +624,21 @@ internal fun SettingsDetailHeader(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            // Noble fork: under Mosaic, section titles share the page title's Marcellus (the one brand display
+            // face); everything else on the page stays in the app's body font.
+            val mosaic = com.nuvio.tv.ui.theme.isMosaic
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = NuvioTheme.colors.TextPrimary
+                style = if (mosaic) {
+                    MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = com.nuvio.tv.ui.theme.Mosaic.TitleFamily,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = androidx.compose.ui.unit.TextUnit(0.5f, androidx.compose.ui.unit.TextUnitType.Sp)
+                    )
+                } else {
+                    MaterialTheme.typography.headlineMedium
+                },
+                color = if (mosaic) com.nuvio.tv.ui.theme.Mosaic.Cream else NuvioTheme.colors.TextPrimary
             )
             Text(
                 text = subtitle,

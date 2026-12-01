@@ -128,7 +128,7 @@ internal fun BrowseListRow(
     // Noble fork: under Mosaic the selection is a faint Majorelle glow with a small gold star at its end.
     val container = when {
         !selected -> Color.Transparent
-        mosaic -> com.nuvio.tv.ui.theme.Mosaic.Glow.copy(alpha = 0.22f)
+        mosaic -> com.nuvio.tv.ui.theme.mosaicVariant.glow.copy(alpha = 0.22f)
         else -> Color.White.copy(alpha = 0.12f)
     }
     val content = when {

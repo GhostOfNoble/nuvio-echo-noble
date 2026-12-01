@@ -66,15 +66,20 @@ fun NuvioTheme(
         ThemeColors.getColorPalette(appTheme, customThemeColors)
     }
     // Written after composition (a state write mid-composition would invalidate what's being composed).
-    val mosaicNow = appTheme == AppTheme.MOSAIC
-    if (Mosaic.active != mosaicNow) androidx.compose.runtime.SideEffect { Mosaic.active = mosaicNow }
+    val mosaicNow = appTheme.mosaicVariant != null
+    val variantNow = appTheme.mosaicVariant ?: MosaicVariant.MAJORELLE
+    if (Mosaic.active != mosaicNow || Mosaic.variant != variantNow) androidx.compose.runtime.SideEffect {
+        Mosaic.active = mosaicNow
+        Mosaic.variant = variantNow
+    }
     val focusRingStyle = createFocusRingStyle(palette)
     val colorScheme = NuvioColorScheme(
         palette = palette,
         amoledMode = amoledMode,
         amoledSurfacesMode = amoledSurfacesMode
     )
-    val typography = buildNuvioTypography(getFontFamily(appFont))
+    // Noble fork: the Mosaic themes use the brand's body face, Inter, whatever font was picked before.
+    val typography = buildNuvioTypography(getFontFamily(if (appTheme.mosaicVariant != null) AppFont.JOST else appFont))
     val textStyles = buildNuvioTextStyles(typography)
 
     val materialColorScheme = darkColorScheme(
