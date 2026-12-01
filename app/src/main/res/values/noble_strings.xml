@@ -73,4 +73,8 @@
     <string name="noble_search_clear">Clear</string>
     <string name="noble_watchlist">Watchlist</string>
     <string name="noble_watchlist_all_categories">All categories</string>
+    <!-- Start from the beginning (Live TV) -->
+    <string name="noble_restart_started">Started at %1$s · %2$d min ago</string>
+    <string name="noble_restart_watch_live">Watch live</string>
+    <string name="noble_restart_from_start">From the start</string>
 </resources>

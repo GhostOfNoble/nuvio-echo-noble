@@ -1522,6 +1522,23 @@ private fun PlaybackNavHost(
                             videoId = channel.id
                         )
                     )
+                },
+                // Noble fork: start from the beginning. The addon's link to the provider's recording; it keeps the
+                // channel's id so it's treated like live TV (never saved to Continue Watching).
+                onWatchRecording = { channel, programme, url ->
+                    navController.navigate(
+                        Screen.Player.createRoute(
+                            streamUrl = url,
+                            title = programme.title,
+                            headers = null,
+                            contentId = channel.id,
+                            contentType = channel.type,
+                            contentName = channel.name,
+                            poster = channel.poster,
+                            logo = channel.logo,
+                            videoId = channel.id
+                        )
+                    )
                 }
             )
         }

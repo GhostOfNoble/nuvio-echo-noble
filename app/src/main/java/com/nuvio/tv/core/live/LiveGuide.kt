@@ -39,10 +39,14 @@ data class LiveReminder(val channel: LiveChannel, val title: String, val start: 
  */
 object LiveGuide {
     private const val CACHE_MS = 10 * 60_000L
+    /** Start from the beginning is offered once a programme has been on this long. */
+    private const val RESTART_MIN_SEC = 3 * 60L
     private const val PREFS = "noble_live_guide"
     private const val KEY_REMINDERS = "reminders"
 
     private val cache = ConcurrentHashMap<String, Pair<Long, List<Programme>>>()
+    /** Noble fork: days the provider keeps a recording of each channel (catch-up). 0 or missing: none. */
+    private val restartDays = ConcurrentHashMap<String, Int>()
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
     /** Noble fork: at most four guide requests at once, so a slow box (the Fire Stick) isn't swamped. */
     private val gate = kotlinx.coroutines.sync.Semaphore(4)
@@ -78,6 +82,36 @@ object LiveGuide {
         _updates.value++
     }
 
+    /**
+     * Noble fork: start from the beginning. The programme on now, if the provider keeps a recording of [channelId]
+     * (the addon's guide says how many days) and it started a few minutes ago or more; otherwise null.
+     */
+    fun restartable(channelId: String): Programme? {
+        if ((restartDays[channelId] ?: 0) <= 0) return null
+        val now = nowSec()
+        val cur = cache[channelId]?.second.orEmpty().firstOrNull { it.isOnAt(now) } ?: return null
+        return cur.takeIf { now - it.start >= RESTART_MIN_SEC }
+    }
+
+    /**
+     * The addon's link to the recording of [programme] on [channel], from its start: `<addon>/restart/<streamId>/
+     * <start epoch s>/<minutes>.m3u8`. The addon turns it into the provider's catch-up link, so the login stays there.
+     */
+    fun restartUrl(channel: LiveChannel, programme: Programme): String? {
+        val sid = streamIdOf(channel.id) ?: return null
+        val base = (listOfNotNull(channel.addonBaseUrl) + LiveContent.liveAddonBaseUrls)
+            .map { it.trim().removeSuffix("/manifest.json").trimEnd('/') }
+            .firstOrNull { it.startsWith("http") } ?: return null
+        val minutes = ((programme.end - programme.start + 59) / 60).coerceAtLeast(1)
+        return "$base/restart/$sid/${programme.start}/$minutes.m3u8"
+    }
+
+    /** For the layout previews (tests): mark a channel as kept by the provider for [days]. */
+    fun seedRestartForPreview(channelId: String, days: Int) {
+        restartDays[channelId] = days
+        _updates.value++
+    }
+
     /** Loads [channel]'s programmes unless fresh ones are already in memory. */
     suspend fun load(channel: LiveChannel) {
         val id = channel.id
@@ -85,8 +119,10 @@ object LiveGuide {
         if (cached != null && System.currentTimeMillis() - cached.first < CACHE_MS) return
         if (!inFlight.add(id)) return
         try {
-            val list = gate.withPermit { withContext(Dispatchers.IO) { fetch(channel) } }
-            if (list != null) {
+            val loaded = gate.withPermit { withContext(Dispatchers.IO) { fetch(channel) } }
+            if (loaded != null) {
+                val (list, days) = loaded
+                if (days > 0) restartDays[id] = days else restartDays.remove(id)
                 cache[id] = System.currentTimeMillis() to list
                 _updates.value++
             }
@@ -98,8 +134,8 @@ object LiveGuide {
     private fun streamIdOf(channelId: String): String? =
         channelId.takeIf { it.startsWith("xtl:") }?.substringAfterLast(':')?.takeIf { it.all(Char::isDigit) }
 
-    private fun fetch(channel: LiveChannel): List<Programme>? {
-        val sid = streamIdOf(channel.id) ?: return emptyList()
+    private fun fetch(channel: LiveChannel): Pair<List<Programme>, Int>? {
+        val sid = streamIdOf(channel.id) ?: return emptyList<Programme>() to 0
         val bases = (listOfNotNull(channel.addonBaseUrl) + LiveContent.liveAddonBaseUrls)
             .map { it.trim().removeSuffix("/manifest.json").trimEnd('/') }
             .filter { it.startsWith("http") }
@@ -122,11 +158,16 @@ object LiveGuide {
         }
     }.getOrNull()
 
-    private fun parse(body: String): List<Programme>? = runCatching {
+    /** The programmes, and the days the provider keeps a recording (the guide route's `archiveDays`, 0 if none). */
+    private fun parse(body: String): Pair<List<Programme>, Int>? = runCatching {
         val trimmed = body.trim()
+        var days = 0
         val arr = when {
             trimmed.startsWith("[") -> JSONArray(trimmed)
-            trimmed.startsWith("{") -> JSONObject(trimmed).optJSONArray("programmes") ?: return null
+            trimmed.startsWith("{") -> JSONObject(trimmed).let { o ->
+                days = o.optInt("archiveDays", 0)
+                o.optJSONArray("programmes") ?: return null
+            }
             else -> return null
         }
         (0 until arr.length()).mapNotNull { i ->
@@ -136,7 +177,7 @@ object LiveGuide {
             val end = o.optString("te").toLongOrNull() ?: o.optLong("end", 0L)
             if (title.isBlank() || start <= 0L || end <= start) null
             else Programme(title, o.optString("desc").trim(), start, end)
-        }.sortedBy { it.start }
+        }.sortedBy { it.start } to days
     }.getOrNull()
 
     // ── Reminders ────────────────────────────────────────────────────────────────────────────

@@ -665,6 +665,156 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `live tv - categories with groups inside, and start from the beginning`() {
+        // Noble fork: the agreed categories (1 Dec). The addon names each row "Category › Group"; rows sharing a
+        // category become one entry on the left, with the provider's groups as headings inside.
+        val context = rule.activity.applicationContext
+        com.nuvio.tv.core.live.LiveChannels.init(context)
+        com.nuvio.tv.core.live.LiveGuide.init(context)
+        val base = "https://iptv.example/addon"
+        fun catalog(id: String, name: String) = com.nuvio.tv.domain.model.CatalogDescriptor(
+            type = ContentType.TV, rawType = "tv", id = id, name = name,
+            extra = listOf(com.nuvio.tv.domain.model.CatalogExtra("skip"))
+        )
+        val rows = listOf(
+            "fb_pl" to "Football › Premier League", "fb_ucl" to "Football › Champions League",
+            "fb_uel" to "Football › Europa League", "fb_ll" to "Football › La Liga", "fb_sa" to "Football › Serie A",
+            "fb_uk" to "Football › UK Live Football",
+            "lc_sky" to "Sports channels › Sky Sports", "lc_tnt" to "Sports channels › TNT Sports",
+            "lc_skyp" to "Sports channels › Sky Sports+", "lc_prem" to "Sports channels › Premier Sports",
+            "lc_dazn" to "Sports channels › DAZN", "lc_bein" to "Sports channels › beIN Sports",
+            "lc_4k" to "4K › VIP 4K Ultra HD", "ch_4k" to "4K › 4K Sports",
+            "lc_ev" to "Events & PPV › UK Live Events", "lc_ppv" to "Events & PPV › UK PPV",
+            "lc_gen" to "UK TV › UK General", "lc_ent" to "UK TV › UK Entertainment",
+            "lc_mov" to "Films › UK Movies", "lc_247" to "Films › UK 24/7",
+            "lc_doc" to "Documentaries › UK Documentary", "lc_kid" to "Kids › UK Kids"
+        )
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,
+            baseUrl = base,
+            catalogs = rows.map { (id, name) -> catalog(id, name) },
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val names = mapOf(
+            "fb_pl" to listOf("Everton v Liverpool", "Brighton v Fulham", "Chelsea v Spurs"),
+            "fb_ucl" to listOf("Man City v Inter", "Real Madrid v Bayern"),
+            "fb_uel" to listOf("Man Utd v Roma"),
+            "fb_ll" to listOf("Barcelona v Girona"),
+            "fb_sa" to listOf("Inter v Napoli"),
+            "fb_uk" to listOf("Live Football 01", "Live Football 02"),
+            "lc_sky" to listOf("Sky Sports Premier League", "Sky Sports Main Event", "Sky Sports Football", "Sky Sports F1"),
+            "lc_tnt" to listOf("TNT Sports 1", "TNT Sports 2", "TNT Sports 3"),
+            "lc_skyp" to listOf("Sky Sports+"),
+            "lc_prem" to listOf("Premier Sports 1", "Premier Sports 2"),
+            "lc_dazn" to listOf("DAZN 1"),
+            "lc_bein" to listOf("beIN Sports 1", "beIN Sports 2"),
+            "lc_4k" to listOf("Sky Sports F1 4K", "Canal+ 4K"),
+            "ch_4k" to listOf("Sky Sports Premier League 4K", "TNT Sports Ultimate"),
+            "lc_ev" to listOf("UK Event 1", "UK Event 2"),
+            "lc_ppv" to listOf("Boxing PPV"),
+            "lc_gen" to listOf("BBC One", "BBC Two", "ITV1", "Channel 4", "Channel 5", "BBC News"),
+            "lc_ent" to listOf("Dave", "E4", "Sky Max", "TLC"),
+            "lc_mov" to listOf("Sky Cinema Premiere", "Sky Cinema Action"),
+            "lc_247" to listOf("24/7 Friends"),
+            "lc_doc" to listOf("Nat Geo", "Discovery"),
+            "lc_kid" to listOf("Boomerang", "Cartoon Network")
+        )
+        fun channelId(group: String, i: Int) = "xtl:$group:${1000 + i}"
+        val now = System.currentTimeMillis() / 1000
+        val shows = listOf(
+            "Super Sunday: Everton v Liverpool", "Gladiators", "BBC News at Ten", "Monday Night Football",
+            "Grand Designs", "The Chase"
+        )
+        names.forEach { (group, list) ->
+            list.forEachIndexed { i, _ ->
+                if (group.startsWith("fb_")) return@forEachIndexed // match channels: no guide
+                val lengths = listOf(7200L, 3600L, 2700L, 3600L, 1800L, 5400L)
+                var start = now - 2460 - i * 300L
+                var k = 0
+                val day = ArrayList<com.nuvio.tv.core.live.Programme>()
+                while (start < now + 13 * 3600) {
+                    val len = lengths[(k + i) % lengths.size]
+                    day += com.nuvio.tv.core.live.Programme(
+                        shows[(i + group.length + k) % shows.size],
+                        if (k % 2 == 0) "Live coverage and the latest." else "The best bits, with the stars and the stories behind them.",
+                        start, start + len
+                    )
+                    start += len
+                    k++
+                }
+                com.nuvio.tv.core.live.LiveGuide.seedForPreview(channelId(group, i), day)
+            }
+        }
+        // The provider keeps 2 days of Sky Sports, TNT Sports and the UK channels (checked on 1 Dec).
+        listOf("lc_sky", "lc_tnt", "lc_gen").forEach { g ->
+            names[g]!!.indices.forEach { i -> com.nuvio.tv.core.live.LiveGuide.seedRestartForPreview(channelId(g, i), 2) }
+        }
+        val addons = io.mockk.mockk<com.nuvio.tv.domain.repository.AddonRepository>(relaxed = true)
+        io.mockk.every { addons.getInstalledAddons() } returns kotlinx.coroutines.flow.flowOf(listOf(addon))
+        val catalogs = io.mockk.mockk<com.nuvio.tv.domain.repository.CatalogRepository>()
+        io.mockk.every {
+            catalogs.getCatalog(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } answers {
+            val group = arg<String>(3)
+            val items = names[group].orEmpty().mapIndexed { i, n ->
+                MetaPreview(
+                    id = channelId(group, i), type = ContentType.TV, name = n, poster = null, posterShape = PosterShape.LANDSCAPE,
+                    background = null, logo = null, description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+                )
+            }
+            kotlinx.coroutines.flow.flowOf(
+                com.nuvio.tv.core.network.NetworkResult.Success(
+                    com.nuvio.tv.domain.model.CatalogRow(
+                        addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = group,
+                        catalogName = group, type = ContentType.TV, items = items, hasMore = false
+                    )
+                )
+            )
+        }
+        val streams = io.mockk.mockk<com.nuvio.tv.domain.repository.StreamRepository>(relaxed = true)
+        io.mockk.coEvery { streams.getStreamsFromAddon(any(), any(), any()) } returns
+            com.nuvio.tv.core.network.NetworkResult.Error("not in the preview")
+        val skyPl = com.nuvio.tv.core.live.LiveChannel(channelId("lc_sky", 0), "tv", "Sky Sports Premier League", null, null, base)
+        com.nuvio.tv.core.live.LiveChannels.onChannelStarted(skyPl)
+        context.getSharedPreferences("noble_live_screen", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        com.nuvio.tv.core.live.LiveChannels.setLastGroup("$base|lc_sky")
+        val viewModel = com.nuvio.tv.ui.screens.live.LiveViewModel(context, addons, catalogs, streams)
+        com.nuvio.tv.ui.newlook.AmbientWashState.lastUrl = names("trend", "Weapons").first().backdropUrl
+
+        val pill = show(menuOnTop = false, hideMenu = false, route = Screen.Live.route) {
+            com.nuvio.tv.ui.screens.live.LiveScreen(
+                viewModel = viewModel,
+                onWatch = {},
+                onWatchRecording = { _, _, _ -> }
+            )
+        }
+        settle(2500)
+        rule.runOnUiThread { pill.requestFocus() }
+        settle(300)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1500)
+        shot("80-live-categories-opens-on-sky-sports")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        shot("81-live-categories-list")
+        // Up to Football: the leagues are headings inside it.
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 600)
+        settle(1500)
+        shot("82-live-football-leagues-as-headings")
+        // Down past Sports channels and 4K to UK TV.
+        repeat(4) { key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400) }
+        settle(1500)
+        shot("83-live-uk-tv")
+        // Back to Sports channels, into the guide on Sky Sports Premier League (playing in the preview).
+        repeat(3) { key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 400) }
+        settle(1500)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
+        // OK on the channel that's playing: the programme started 41 minutes ago, so it asks Live or From the start.
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 1200)
+        shot("84-live-restart-watch-live-or-from-start")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
+        shot("85-live-restart-from-start-focused")
+    }
+    @Test
     fun `calendar page title`() {
         // Noble fork: the page template on Calendar (title top left, List / Month on the right).
         val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.calendar.CalendarViewModel>(relaxed = true)
