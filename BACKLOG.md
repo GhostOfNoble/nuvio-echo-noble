@@ -329,6 +329,13 @@ App-wide consistency (he asked when this happens)
 - Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.
 
 ## Backlog
+- **UI readability review** (2 Dec, design thread; Nabil OK'd the review, no make-the-change yet). All S, nice-to-have:
+  1. Settings row descriptions: bodySmall 12 sp -> bodyMedium 14 sp under Mosaic.
+  2. Shorten long Settings descriptions to one line (e.g. Reorder home catalogs, Simple mode, Open Mosaic when the TV turns on).
+  3. labelSmall 10 sp (badges, chips) -> at least 12 sp.
+  4. Add-ons card version + catalogue line: merge into one 13 sp line.
+  5. Customise Home mock: keep button hints clear of the cards; scroll the row so the Show button is never cut off.
+  Contrast passed (secondary text about 7:1 on navy cards).
 - **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl.
 - Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
