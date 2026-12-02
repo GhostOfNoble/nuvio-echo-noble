@@ -29,6 +29,12 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
@@ -1304,6 +1310,174 @@ class NewLookPreviewTest {
                 }
             }
         }
+        }
+        LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+    }
+
+    /**
+     * Noble fork (design mock, 2 Dec 2026): customising inside a collection. Hold OK on any card to customise the
+     * folder; each row can be moved or hidden; hidden rows show frosted while customising and are gone otherwise.
+     */
+    @Test
+    fun `collection customise - hide rows inside a folder`() {
+        val rows = listOf("Popular", "Action", "Action & Adventure", "Shonen", "Romance", "Fantasy")
+        val posters = listOf("Solo Leveling", "Frieren", "Jujutsu Kaisen", "Dandadan", "Kaiju No. 8", "Blue Lock", "Spy x Family")
+        var step by mutableStateOf(FolderStep())
+        show(menuOnTop = false, hideMenu = false) { FolderCustomiseMock(step, rows, posters) }
+        settle(1500); shot("93a-folder-rows")
+        step = FolderStep(customising = true, focus = 2, hidden = setOf(3), actions = listOf("Hide row", "Move"))
+        settle(800); shot("93b-folder-hold-ok-customise")
+        step = FolderStep(customising = true, focus = 2, hidden = setOf(2, 3))
+        settle(800); shot("93c-folder-row-hidden")
+        step = FolderStep(customising = false, focus = 1, hidden = setOf(2, 3))
+        settle(800); shot("93d-folder-done")
+    }
+
+    private data class FolderStep(
+        val customising: Boolean = false,
+        val focus: Int = 1,
+        val hidden: Set<Int> = emptySet(),
+        val actions: List<String>? = null
+    )
+
+    @Composable
+    private fun FolderCustomiseMock(step: FolderStep, rows: List<String>, posters: List<String>) {
+        val gold = com.nuvio.tv.ui.theme.Mosaic.Gold
+        val cream = com.nuvio.tv.ui.theme.Mosaic.Cream
+        val start = 106.dp
+        val pw = 118.dp
+        val ph = 170.dp
+        val focus = remember { FocusRequester() }
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
+                androidx.compose.material3.Text(
+                    "Crunchyroll", color = Color.White, fontSize = 30.sp,
+                    fontFamily = com.nuvio.tv.ui.theme.Mosaic.TitleFamily, modifier = Modifier.padding(start = start)
+                )
+                androidx.compose.material3.Text(
+                    if (step.customising) "Customising this collection" else "Anime  ·  ${rows.size - if (step.customising) 0 else step.hidden.size} rows",
+                    color = if (step.customising) gold else Color.White.copy(alpha = 0.6f), fontSize = 13.sp,
+                    modifier = Modifier.padding(start = start, top = 2.dp, bottom = 14.dp)
+                )
+                val visible = rows.indices.filter { step.customising || it !in step.hidden }
+                visible.dropWhile { it < step.focus - 1 }.forEach { r ->
+                    val hidden = r in step.hidden
+                    val isFocus = r == step.focus
+                    if (hidden) {
+                        // A hidden row folds to a frosted strip: its name, the hidden mark and a faint look at the cards.
+                        val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                        Box(
+                            Modifier.padding(start = start, end = 40.dp, bottom = 14.dp).fillMaxWidth().height(64.dp)
+                                .clip(shape)
+                        ) {
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.graphicsLayer { alpha = 0.35f }.padding(start = 300.dp),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                            ) {
+                                posters.take(5).forEachIndexed { i, p ->
+                                    CollectionTile(mockFolder("h$r", rows[r], i, p), pw, ph, false, {}, {})
+                                }
+                            }
+                            Box(
+                                Modifier.matchParentSize()
+                                    .background(Color(0xFF0A1022).copy(alpha = 0.55f))
+                                    .background(Color.White.copy(alpha = 0.12f))
+                                    .border(if (isFocus) 2.dp else 1.dp, if (isFocus) gold else Color.White.copy(alpha = 0.22f), shape)
+                            )
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.align(Alignment.CenterStart).padding(start = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.45f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    androidx.compose.material3.Icon(
+                                        androidx.compose.material.icons.Icons.Default.VisibilityOff, null,
+                                        tint = cream, modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                                androidx.compose.material3.Text(rows[r], color = cream, fontSize = 16.sp)
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
+                                androidx.compose.material3.Text("Hidden", color = cream.copy(alpha = 0.7f), fontSize = 13.sp)
+                            }
+                        }
+                    } else {
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.padding(start = start, bottom = 8.dp).height(28.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            androidx.compose.material3.Text(
+                                rows[r], color = Color.White.copy(alpha = if (isFocus) 1f else 0.72f), fontSize = 17.sp,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                            )
+                            if (isFocus && step.actions != null) {
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(16.dp))
+                                step.actions.forEachIndexed { i, label ->
+                                    val first = i == 0
+                                    val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+                                    val icon = if (label == "Move") androidx.compose.material.icons.Icons.Default.SwapHoriz
+                                        else androidx.compose.material.icons.Icons.Default.VisibilityOff
+                                    androidx.compose.foundation.layout.Row(
+                                        Modifier.padding(end = 10.dp).clip(pill)
+                                            .background(if (first) gold else Color.White.copy(alpha = 0.10f))
+                                            .border(1.dp, if (first) gold else Color.White.copy(alpha = 0.18f), pill)
+                                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val c = if (first) Color(0xFF0A1640) else Color.White
+                                        androidx.compose.material3.Icon(icon, null, tint = c, modifier = Modifier.size(16.dp))
+                                        androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                                        androidx.compose.material3.Text(label, color = c, fontSize = 13.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        }
+                        androidx.compose.foundation.layout.Row(
+                            Modifier.padding(start = start, bottom = 18.dp)
+                                .then(if (isFocus && step.actions != null)
+                                    Modifier.border(2.dp, gold, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(6.dp)
+                                else Modifier),
+                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+                        ) {
+                            posters.forEachIndexed { i, p ->
+                                val real = isFocus && i == 0 && step.actions == null
+                                CollectionTile(
+                                    mockFolder("r$r", rows[r], (i + r) % posters.size, posters[(i + r) % posters.size]),
+                                    pw, ph, real, {}, {},
+                                    modifier = if (real) Modifier.focusRequester(focus) else Modifier
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (step.customising) {
+                Box(Modifier.fillMaxSize().padding(bottom = 22.dp), contentAlignment = Alignment.BottomCenter) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(Color(0xFF0A1022).copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .padding(horizontal = 20.dp, vertical = 9.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        listOf("▲ ▼" to "Pick a row", "OK" to "Options", "Back" to "Done").forEach { (k, label) ->
+                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                        .background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) { androidx.compose.material3.Text(k, color = cream, fontSize = 12.sp) }
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                androidx.compose.material3.Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
         LaunchedEffect(step) { runCatching { focus.requestFocus() } }
     }
