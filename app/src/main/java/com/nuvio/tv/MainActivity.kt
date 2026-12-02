@@ -319,6 +319,9 @@ open class MainActivity : ComponentActivity() {
         setContent {
             var hasSelectedProfileThisSession by rememberSaveable { mutableStateOf(false) }
             var startupSession by remember { mutableIntStateOf(0) }
+            // Noble fork (noble.23 test): Who's watching from the avatar opens over the current screen, so Back
+            // (or picking the same profile) just closes it without rebuilding Home.
+            var profileOverlay by remember { mutableStateOf(false) }
             // Triggered immediately on profile click (before system confirms selection).
             var splashTriggered by remember { mutableStateOf(false) }
             // Overrides splash background with the currently focused profile
@@ -1113,14 +1116,7 @@ open class MainActivity : ComponentActivity() {
                     ) {
                         val handleSwitchProfile = {
                             com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = activeProfileId
-                            startupSession++
-                            splashTriggered = false
-                            profileSwitchedManually = true
-                            focusedSplashColor = null
-                            focusedSplashBgUrl = null
-                            focusedSplashCacheKey = null
-                            focusedSplashTheme = null
-                            hasSelectedProfileThisSession = false
+                            profileOverlay = true
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
                           CompositionLocalProvider(
@@ -1172,6 +1168,36 @@ open class MainActivity : ComponentActivity() {
                                     progress = ov.progress,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            }
+
+                            if (profileOverlay) {
+                                val closeOverlay = {
+                                    com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = null
+                                    profileOverlay = false
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(NuvioTheme.colors.Background)
+                                ) {
+                                    ProfileSelectionScreen(
+                                        onBackPress = { closeOverlay() },
+                                        onProfileSelected = {
+                                            val changed = profileManager.activeProfileId.value !=
+                                                com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId
+                                            if (changed) {
+                                                // A different profile: rebuild for it, as a switch always did.
+                                                com.nuvio.tv.ui.screens.home.HomeShownThisRun.shown = false
+                                                profileSwitchedManually = true
+                                                startupSession++
+                                            }
+                                            closeOverlay()
+                                            if (changed && authManager.authState.value is AuthState.FullAccount) {
+                                                startupSyncService.requestSyncNow()
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
