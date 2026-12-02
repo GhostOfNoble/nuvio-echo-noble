@@ -1010,6 +1010,63 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `content and discovery page`() {
+        // Noble fork (noble.23 test): Sources, Highlights and Default highlights; one row per setting.
+        val beta = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.BetaPerformanceSettingsViewModel>(relaxed = true)
+        io.mockk.every { beta.settings } returns MutableStateFlow(com.nuvio.tv.data.local.BetaPerformanceSettings())
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
+            Box(Modifier.fillMaxSize().padding(start = 120.dp, top = 60.dp, end = 60.dp, bottom = 40.dp)) {
+                com.nuvio.tv.ui.screens.settings.ContentDiscoverySettingsContent(
+                    onNavigateToAddons = {},
+                    onNavigateToPlugins = {},
+                    onNavigateToCatalogOrder = {},
+                    onNavigateToCollections = {},
+                    showPlugins = false,
+                    showHomeLayout = true,
+                    initialFocusRequester = null,
+                    highlightsViewModel = beta
+                )
+            }
+        }
+        settle(1500)
+        shot("76-content-discovery")
+    }
+
+    @Test
+    fun `addons page`() {
+        // Noble fork (noble.23 test): one line per add-on, no web address, one More button.
+        fun addon(name: String, version: String, description: String, enabled: Boolean = true) =
+            com.nuvio.tv.domain.model.Addon(
+                id = name, name = name, version = version, description = description, logo = null,
+                baseUrl = "https://example.invalid/$name", catalogs = emptyList(),
+                types = listOf(com.nuvio.tv.domain.model.ContentType.MOVIE, com.nuvio.tv.domain.model.ContentType.SERIES),
+                resources = emptyList(), enabled = enabled
+            )
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.addon.AddonManagerViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns MutableStateFlow(
+            com.nuvio.tv.ui.screens.addon.AddonManagerUiState(
+                installedAddons = listOf(
+                    addon("AIOStreams", "2.6.1", "Custom AIOStreams with advanced filtering and smart sorting for every source."),
+                    addon("AIOMetadata", "4.1.0", "A metadata addon for power users, using TMDB, TVDB, TVMaze and more."),
+                    addon("Cinemeta", "3.0.0", "The official metadata addon.", enabled = false)
+                )
+            )
+        )
+        io.mockk.every { vm.experienceMode } returns kotlinx.coroutines.flow.flowOf(com.nuvio.tv.domain.model.ExperienceMode.ADVANCED)
+        io.mockk.every { vm.isReadOnly } returns false
+        io.mockk.every { vm.webConfigMode(any()) } returns com.nuvio.tv.core.server.AddonWebConfigMode.entries.first()
+        show(menuOnTop = false, hideMenu = true, route = Screen.Settings.route) {
+            com.nuvio.tv.ui.screens.addon.AddonManagerScreen(viewModel = vm)
+        }
+        settle(1500)
+        shot("77-addons")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 700)
+        shot("77b-addons-installed")
+    }
+
+    @Test
     fun `loading indicator`() {
         // Noble fork: the app's loading indicator mid-loop (Mosaic: the star line drawing itself).
         show(menuOnTop = false, hideMenu = false, route = Screen.Library.route) {

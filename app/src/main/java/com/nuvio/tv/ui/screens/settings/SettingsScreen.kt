@@ -1025,14 +1025,15 @@ private fun SettingsDetailPane(
 }
 
 @Composable
-private fun ContentDiscoverySettingsContent(
+internal fun ContentDiscoverySettingsContent(
     onNavigateToAddons: () -> Unit,
     onNavigateToPlugins: () -> Unit,
     onNavigateToCatalogOrder: () -> Unit,
     onNavigateToCollections: () -> Unit,
     showPlugins: Boolean,
     showHomeLayout: Boolean,
-    initialFocusRequester: FocusRequester?
+    initialFocusRequester: FocusRequester?,
+    highlightsViewModel: BetaPerformanceSettingsViewModel = hiltViewModel()
 ) {
     // Noble fork (noble.22 test): the section title and description stay put; only the rows scroll.
     Column(
@@ -1049,7 +1050,12 @@ private fun ContentDiscoverySettingsContent(
             modifier = Modifier.fillMaxSize().verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
         ) {
-        SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+        // Noble fork (noble.23 test): one "Sources" box (Add-ons, Home's row order), then Highlights,
+        // then Default highlights. No boxes that hold a single row.
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.noble_sources_label)
+        ) {
             SettingsActionRow(
                 title = stringResource(R.string.addon_title),
                 subtitle = stringResource(R.string.settings_content_discovery_addons_subtitle),
@@ -1069,11 +1075,7 @@ private fun ContentDiscoverySettingsContent(
                     leadingIcon = Icons.Default.Power
                 )
             }
-        }
-        HighlightSettingsGroup()
-        if (showHomeLayout) {
-            // Where Home's rows go, and the collections that can be among them: each its own page.
-            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+            if (showHomeLayout) {
                 SettingsActionRow(
                     title = stringResource(R.string.addon_reorder_title),
                     subtitle = stringResource(R.string.settings_reorder_home_subtitle),
@@ -1088,7 +1090,8 @@ private fun ContentDiscoverySettingsContent(
                 )
             }
         }
-        HighlightedRowsSettingsGroup()
+        HighlightSettingsGroup(viewModel = highlightsViewModel)
+        HighlightedRowsSettingsGroup(viewModel = highlightsViewModel)
         Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxl))
         }
         SettingsVerticalScrollIndicators(state = scroll)

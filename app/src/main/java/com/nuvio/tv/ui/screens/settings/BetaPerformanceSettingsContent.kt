@@ -360,45 +360,66 @@ internal fun HighlightSettingsGroup(viewModel: BetaPerformanceSettingsViewModel 
         modifier = Modifier.fillMaxWidth(),
         title = stringResource(R.string.settings_group_highlights)
     ) {
-        SliderSettingsItem(
+        // Noble fork (noble.23 test): one row per setting, value on the right. Enrichment opens a short
+        // picker instead of a slider, the (i) button's text is gone, and Exclusions opens a picker
+        // instead of a strip of chips on the page.
+        val enrichmentNames = listOf(
+            BetaPerformanceSettings.ENRICHMENT_OFF to stringResource(R.string.beta_enrichment_off),
+            BetaPerformanceSettings.ENRICHMENT_LOW to stringResource(R.string.beta_enrichment_low),
+            BetaPerformanceSettings.ENRICHMENT_MEDIUM to stringResource(R.string.beta_enrichment_medium),
+            BetaPerformanceSettings.ENRICHMENT_HEAVY to stringResource(R.string.beta_enrichment_heavy)
+        )
+        var showEnrichmentPicker by remember { mutableStateOf(false) }
+        var showExclusionsPicker by remember { mutableStateOf(false) }
+        SettingsActionRow(
             title = stringResource(R.string.beta_enrichment_title),
             subtitle = stringResource(R.string.beta_enrichment_subtitle),
-            value = settings.enrichment,
-            valueText = stringResource(
-                when (settings.enrichment) {
-                    BetaPerformanceSettings.ENRICHMENT_OFF -> R.string.beta_enrichment_off
-                    BetaPerformanceSettings.ENRICHMENT_LOW -> R.string.beta_enrichment_low
-                    BetaPerformanceSettings.ENRICHMENT_MEDIUM -> R.string.beta_enrichment_medium
-                    else -> R.string.beta_enrichment_heavy
-                }
-            ),
-            minValue = BetaPerformanceSettings.ENRICHMENT_OFF,
-            maxValue = BetaPerformanceSettings.ENRICHMENT_HEAVY,
-            step = 1,
-            onValueChange = viewModel::setEnrichment
+            value = enrichmentNames.firstOrNull { it.first == settings.enrichment }?.second
+                ?: enrichmentNames.last().second,
+            onClick = { showEnrichmentPicker = true }
         )
+        if (showEnrichmentPicker) {
+            SettingsSingleChoiceDialog(
+                title = stringResource(R.string.beta_enrichment_title),
+                options = enrichmentNames.map { (value, name) -> SettingsPickerOption(value, name) },
+                selectedValue = settings.enrichment,
+                onOptionSelected = { value ->
+                    viewModel.setEnrichment(value)
+                    showEnrichmentPicker = false
+                },
+                onDismiss = { showEnrichmentPicker = false }
+            )
+        }
         if (settings.smartHighlights) {
             SettingsToggleRow(
                 title = stringResource(R.string.custom_enrichment_title),
                 subtitle = stringResource(R.string.custom_enrichment_subtitle),
-                explainer = stringResource(R.string.custom_enrichment_explainer),
                 checked = settings.customEnrichment,
                 onToggle = { viewModel.setCustomEnrichment(!settings.customEnrichment) }
             )
-            // Noble fork (noble.22 test): a one-line explanation under the label, like the toggles have.
-            SettingsSectionLabel(
-                text = stringResource(R.string.enrichment_exclusions_title),
-                description = stringResource(R.string.noble_enrichment_exclusions_sub)
-            )
             val exclusionOptions = (com.nuvio.tv.core.home.EnrichmentExclusion.types +
                 com.nuvio.tv.core.home.EnrichmentExclusion.genres).map { it.key to stringResource(it.labelRes) }
-            SettingsChipRow(
-                items = exclusionOptions,
-                selected = settings.enrichmentExclusions,
-                onToggle = viewModel::toggleEnrichmentExclusion,
-                explainerTitle = stringResource(R.string.enrichment_exclusions_title),
-                explainer = stringResource(R.string.enrichment_exclusions_explainer)
+            val excluded = settings.enrichmentExclusions.toList()
+            SettingsActionRow(
+                title = stringResource(R.string.enrichment_exclusions_title),
+                subtitle = stringResource(R.string.noble_enrichment_exclusions_sub),
+                value = if (excluded.isEmpty()) stringResource(R.string.noble_exclusions_none)
+                    else stringResource(R.string.noble_exclusions_count, excluded.size),
+                onClick = { showExclusionsPicker = true }
             )
+            if (showExclusionsPicker) {
+                SettingsMultiChoiceDialog(
+                    title = stringResource(R.string.enrichment_exclusions_title),
+                    subtitle = stringResource(R.string.noble_enrichment_exclusions_sub),
+                    options = exclusionOptions.map { (key, name) -> SettingsPickerOption(key, name) },
+                    selectedValues = excluded,
+                    onValuesSelected = { chosen ->
+                        (chosen.toSet() xor excluded.toSet()).forEach(viewModel::toggleEnrichmentExclusion)
+                        showExclusionsPicker = false
+                    },
+                    onDismiss = { showExclusionsPicker = false }
+                )
+            }
             SettingsToggleRow(
                 title = stringResource(R.string.beta_smart_highlight_ai_names_title),
                 subtitle = stringResource(R.string.beta_smart_highlight_ai_names_subtitle),
@@ -762,3 +783,5 @@ private fun maskOmdbKey(key: String, notSetLabel: String): String {
     if (trimmed.isEmpty()) return notSetLabel
     return if (trimmed.length <= 4) "••••" else "••••••${trimmed.takeLast(4)}"
 }
+
+private infix fun <T> Set<T>.xor(other: Set<T>): Set<T> = (this - other) + (other - this)

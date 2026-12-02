@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.addon
 
+import androidx.compose.material.icons.filled.MoreHoriz
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.graphics.Bitmap
@@ -73,6 +74,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -254,7 +256,12 @@ fun AddonManagerScreen(
             item {
                 Text(
                     text = stringResource(R.string.addon_title),
-                    style = MaterialTheme.typography.headlineMedium,
+                    // Noble fork (noble.23 test): the Settings page title style (Marcellus) under Mosaic.
+                    style = if (com.nuvio.tv.ui.theme.isMosaic) MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = com.nuvio.tv.ui.theme.Mosaic.TitleFamily,
+                        fontWeight = FontWeight.Normal,
+                        letterSpacing = 0.5.sp
+                    ) else MaterialTheme.typography.headlineMedium,
                     color = if (showBuiltInHeader) NuvioTheme.colors.TextPrimary else Color.Transparent
                 )
             }
@@ -1256,75 +1263,71 @@ private fun AddonCardContent(
                             )
                         }
                     }
-                    if (showReorder) {
-                        Button(
-                            onClick = onMoveUp,
-                            enabled = canMoveUp,
-                            colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
-                                contentColor = NuvioTheme.colors.TextSecondary,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                                focusedContentColor = NuvioTheme.colors.Primary
-                            ),
-                            shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
-                        ) {
-                            Icon(imageVector = Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.cd_move_up))
-                        }
-                        Button(
-                            onClick = onMoveDown,
-                            enabled = canMoveDown,
-                            colors = ButtonDefaults.colors(
-                                containerColor = NuvioTheme.colors.BackgroundCard,
-                                contentColor = NuvioTheme.colors.TextSecondary,
-                                focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                                focusedContentColor = NuvioTheme.colors.Primary
-                            ),
-                            shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
-                        ) {
-                            Icon(imageVector = Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.cd_move_down))
-                        }
-                    }
+                    // Noble fork (noble.23 test): one "More" button instead of three per card; it opens
+                    // Move up, Move down and Remove.
+                    var showOptions by remember { mutableStateOf(false) }
                     Button(
-                        onClick = onRemove,
+                        onClick = { showOptions = true },
                         colors = ButtonDefaults.colors(
                             containerColor = NuvioTheme.colors.BackgroundCard,
                             contentColor = NuvioTheme.colors.TextSecondary,
                             focusedContainerColor = NuvioTheme.colors.FocusBackground,
-                            focusedContentColor = NuvioTheme.colors.Error
+                            focusedContentColor = NuvioTheme.colors.Primary
                         ),
                         shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
                     ) {
-                        Text(text = stringResource(R.string.addon_remove))
+                        Icon(imageVector = Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.noble_addon_more))
+                    }
+                    if (showOptions) {
+                        com.nuvio.tv.ui.components.NuvioDialog(
+                            onDismiss = { showOptions = false },
+                            title = addon.displayName
+                        ) {
+                            com.nuvio.tv.ui.screens.settings.SettingsDialogActionRow {
+                                if (showReorder && canMoveUp) {
+                                    com.nuvio.tv.ui.screens.settings.SettingsDialogActionButton(
+                                        text = stringResource(R.string.cd_move_up),
+                                        onClick = { showOptions = false; onMoveUp() }
+                                    )
+                                }
+                                if (showReorder && canMoveDown) {
+                                    com.nuvio.tv.ui.screens.settings.SettingsDialogActionButton(
+                                        text = stringResource(R.string.cd_move_down),
+                                        onClick = { showOptions = false; onMoveDown() }
+                                    )
+                                }
+                                com.nuvio.tv.ui.screens.settings.SettingsDialogActionButton(
+                                    text = stringResource(R.string.addon_remove),
+                                    onClick = { showOptions = false; onRemove() }
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
+        // Noble fork (noble.23 test): one line of description, no web address (add-on links can carry
+        // private config and tokens, readable by anyone in the room), and a short catalogue line.
         if (!addon.description.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+            Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
             Text(
                 text = addon.description ?: "",
                 style = MaterialTheme.typography.bodyMedium.copy(
                     textDirection = (addon.description ?: "").contentTextDirection()
                 ),
-                color = NuvioTheme.colors.TextSecondary
+                color = NuvioTheme.colors.TextSecondary,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
-
-        Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
+        Spacer(modifier = Modifier.height(NuvioTheme.spacing.xs))
         Text(
-            text = addon.baseUrl,
-            style = MaterialTheme.typography.bodySmall.copy(
-                textDirection = addon.baseUrl.contentTextDirection()
-            ),
-            color = NuvioTheme.colors.TextTertiary
-        )
-
-        Spacer(modifier = Modifier.height(NuvioTheme.spacing.sm))
-        Text(
-            text = stringResource(R.string.addon_catalogs_types, addon.catalogs.size, addon.rawTypes.joinToString()),
+            text = stringResource(R.string.noble_addon_catalogs_short, addon.catalogs.size, addon.rawTypes.take(3).joinToString(", ")),
             style = MaterialTheme.typography.bodySmall,
-            color = NuvioTheme.colors.TextTertiary
+            color = NuvioTheme.colors.TextTertiary,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
     }
 }
