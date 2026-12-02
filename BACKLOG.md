@@ -65,7 +65,7 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 Passed: Settings fine; Live TV as before.
 - Changing theme closes/restarts the app. Cause: turning off the launcher entry the app was opened through. Fix on branch: the theme changes at once, and the icon swaps when the app leaves the screen (shows on next launch). Intros can wait for a restart (Nabil OK). (S) DONE on branch.
 - Gold spinner back on first launch. Cause unknown; asked Nabil whether it happens on a normal launch or only after a theme change. (S)
-- Some icons in the app don't follow the theme (design thread). (S)
+- Some icons in the app don't follow the theme (design thread). (S) First one found: the "Press back again to exit" message is an Android system Toast (MainActivity handleExitApp), which shows the app-level icon (Majorelle). Fix: replace it with an in-app themed pill drawn in Compose (theme mark, gold, Jost). Small, nice-to-have. Nabil will list any other unthemed icons when he's home.
 - Settings scroll bar thumb size jumps (grows/shrinks) while scrolling (design thread). (S)
 - Later: Mum mode and other profiles keep their own theme (themes are per profile; the launcher icon is one for the whole TV). Plan how Mum's profile gets updated and moving in/out of Mum mode. (M)
 
