@@ -54,14 +54,6 @@ internal val MosaicThemeChoices: List<AppTheme> = listOf(
     AppTheme.MOSAIC_FEZ
 )
 
-private fun AppTheme.mosaicIconRes(): Int = when (this) {
-    AppTheme.MOSAIC_NIGHT -> R.mipmap.ic_launcher_mosaic_night
-    AppTheme.MOSAIC_CASABLANCA -> R.mipmap.ic_launcher_mosaic_casablanca
-    AppTheme.MOSAIC_CHEFCHAOUEN -> R.mipmap.ic_launcher_mosaic_chefchaouen
-    AppTheme.MOSAIC_FEZ -> R.mipmap.ic_launcher_mosaic_fez
-    else -> R.mipmap.ic_launcher
-}
-
 /**
  * Noble fork: Appearance is one choice. Picking a theme changes the colours, the launcher icon,
  * the TV banner, the logo and the Portal intros together (see ThemeSettingsViewModel.selectTheme).
@@ -82,7 +74,6 @@ internal fun MosaicThemePicker(
             val variant = theme.mosaicVariant ?: MosaicVariant.MAJORELLE
             MosaicThemeTile(
                 name = names(theme),
-                iconRes = theme.mosaicIconRes(),
                 variant = variant,
                 selected = theme == selected,
                 onClick = { onSelect(theme) },
@@ -101,7 +92,6 @@ internal fun MosaicThemePicker(
 @Composable
 private fun MosaicThemeTile(
     name: String,
-    iconRes: Int,
     variant: MosaicVariant,
     selected: Boolean,
     onClick: () -> Unit,
@@ -144,11 +134,23 @@ private fun MosaicThemeTile(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxWidth(0.58f).aspectRatio(1f)
-                )
+                // The Mosaic mark drawn in place (the launcher PNGs differ in debug builds).
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.62f).aspectRatio(1f)) {
+                    val c = center
+                    val r = size.minDimension * 0.46f
+                    val gold = Brush.linearGradient(Mosaic.GoldRing, start = Offset.Zero, end = Offset(size.width, size.height))
+                    com.nuvio.tv.ui.theme.zelligeSquares(c, r).forEach { path ->
+                        drawPath(path, gold, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.075f))
+                    }
+                    val t = r * 0.30f
+                    val play = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(c.x - t * 0.55f, c.y - t * 0.75f)
+                        lineTo(c.x + t * 0.85f, c.y)
+                        lineTo(c.x - t * 0.55f, c.y + t * 0.75f)
+                        close()
+                    }
+                    drawPath(play, Color.White)
+                }
                 if (selected) {
                     MosaicStarMarker(
                         size = 12.dp,
