@@ -69,7 +69,7 @@ private fun AppTheme.mosaicIconRes(): Int = when (this) {
 @Composable
 internal fun MosaicThemePicker(
     selected: AppTheme,
-    names: (AppTheme) -> String,
+    names: @Composable (AppTheme) -> String,
     onSelect: (AppTheme) -> Unit,
     modifier: Modifier = Modifier,
     selectedFocusRequesters: List<FocusRequester> = emptyList()
