@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
 import com.nuvio.tv.ui.newlook.home.CollectionTile
+import com.nuvio.tv.ui.theme.mosaicSpotlight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import android.app.Application
@@ -1098,13 +1099,13 @@ class NewLookPreviewTest {
             CustomiseMock(step, tiles, sports)
         }
         settle(1500); shot("92a-home-collection-row")
-        step = CustomiseStep(order = names.indices.toList(), customising = true, focus = 1, hidden = setOf(3), actions = listOf("Move", "Hide"))
+        step = CustomiseStep(order = names.indices.toList(), customising = true, focus = 1, hidden = setOf(2), actions = listOf("Move", "Hide"))
         settle(800); shot("92b-hold-ok-customise")
-        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 1, hidden = setOf(3), lifted = true)
+        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 1, hidden = setOf(2), lifted = true)
         settle(800); shot("92c-moving-a-tile")
-        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 3, hidden = setOf(3), actions = listOf("Move", "Show"))
+        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 2, hidden = setOf(2), actions = listOf("Move", "Show"))
         settle(800); shot("92d-hidden-tile-focused")
-        step = CustomiseStep(order = listOf(1, 0, 2, 4, 5), focus = 1)
+        step = CustomiseStep(order = listOf(1, 0, 3, 4, 5), focus = 1)
         settle(800); shot("92e-done-hidden-tile-gone")
     }
 
@@ -1138,8 +1139,8 @@ class NewLookPreviewTest {
         val tileH = 178.dp
         val start = 106.dp
         val focus = remember { FocusRequester() }
-        Box(Modifier.fillMaxSize()) {
-        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 40.dp)) {
+        Box(Modifier.fillMaxSize().mosaicSpotlight()) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().graphicsLayer { translationY = -120.dp.toPx() }) {
             // The row above, stepped back.
             androidx.compose.material3.Text(
                 "Sports", color = Color.White.copy(alpha = 0.55f), fontSize = 17.sp,
@@ -1287,7 +1288,7 @@ class NewLookPreviewTest {
             }
         }
         if (step.customising) {
-            Box(Modifier.fillMaxSize().padding(bottom = 22.dp), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxSize().padding(top = 26.dp, end = 32.dp), contentAlignment = Alignment.TopEnd) {
                 val hints = if (step.lifted) listOf("◀ ▶" to "Move", "OK" to "Drop") else listOf("OK" to "Options", "Back" to "Done")
                 androidx.compose.foundation.layout.Row(
                     Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
@@ -1325,11 +1326,11 @@ class NewLookPreviewTest {
         var step by mutableStateOf(FolderStep())
         show(menuOnTop = false, hideMenu = false) { FolderCustomiseMock(step, rows, posters) }
         settle(1500); shot("93a-folder-rows")
-        step = FolderStep(customising = true, focus = 2, hidden = setOf(3), actions = listOf("Hide row", "Move"))
+        step = FolderStep(customising = true, focus = 2, hidden = setOf(1), actions = listOf("Hide row", "Move"))
         settle(800); shot("93b-folder-hold-ok-customise")
-        step = FolderStep(customising = true, focus = 2, hidden = setOf(2, 3))
+        step = FolderStep(customising = true, focus = 2, hidden = setOf(1, 2))
         settle(800); shot("93c-folder-row-hidden")
-        step = FolderStep(customising = false, focus = 1, hidden = setOf(2, 3))
+        step = FolderStep(customising = false, focus = 3, hidden = setOf(1, 2))
         settle(800); shot("93d-folder-done")
     }
 
@@ -1345,10 +1346,10 @@ class NewLookPreviewTest {
         val gold = com.nuvio.tv.ui.theme.Mosaic.Gold
         val cream = com.nuvio.tv.ui.theme.Mosaic.Cream
         val start = 106.dp
-        val pw = 118.dp
-        val ph = 170.dp
+        val pw = 100.dp
+        val ph = 146.dp
         val focus = remember { FocusRequester() }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().mosaicSpotlight()) {
             androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 28.dp)) {
                 androidx.compose.material3.Text(
                     "Crunchyroll", color = Color.White, fontSize = 30.sp,
@@ -1360,7 +1361,7 @@ class NewLookPreviewTest {
                     modifier = Modifier.padding(start = start, top = 2.dp, bottom = 14.dp)
                 )
                 val visible = rows.indices.filter { step.customising || it !in step.hidden }
-                visible.dropWhile { it < step.focus - 1 }.forEach { r ->
+                visible.dropWhile { step.customising && it < 1 }.forEach { r ->
                     val hidden = r in step.hidden
                     val isFocus = r == step.focus
                     if (hidden) {
@@ -1456,7 +1457,7 @@ class NewLookPreviewTest {
                 }
             }
             if (step.customising) {
-                Box(Modifier.fillMaxSize().padding(bottom = 22.dp), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxSize().padding(top = 26.dp, end = 32.dp), contentAlignment = Alignment.TopEnd) {
                     androidx.compose.foundation.layout.Row(
                         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
                             .background(Color(0xFF0A1022).copy(alpha = 0.85f))
