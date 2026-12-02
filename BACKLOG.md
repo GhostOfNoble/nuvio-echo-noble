@@ -67,6 +67,7 @@ Passed: Settings fine; Live TV as before.
 - Gold spinner back on first launch. Cause unknown; asked Nabil whether it happens on a normal launch or only after a theme change. (S)
 - Some icons in the app don't follow the theme (design thread). (S) First one found: the "Press back again to exit" message is an Android system Toast (MainActivity handleExitApp), which shows the app-level icon (Majorelle). Fix: replace it with an in-app themed pill drawn in Compose (theme mark, gold, Jost). Small, nice-to-have. Nabil will list any other unthemed icons when he's home.
 - Settings scroll bar thumb size jumps (grows/shrinks) while scrolling (design thread). (S)
+- Later: Profiles review (2 Dec): proposal doc https://claude.ai/artifact/7qRbiPehihht9gpBshSbH5 - Mum mode set from Who's watching and synced with the profile, hold Back opens Who's watching, Mum-only Who's watching, theme for any profile + 'use on every profile', launcher icon follows the start-up profile, quicker switch, Mosaic Who's watching, Mosaic avatars. Awaiting Nabil's picks (profiles thread). (M-L)
 - Later: Mum mode and other profiles keep their own theme (themes are per profile; the launcher icon is one for the whole TV). Plan how Mum's profile gets updated and moving in/out of Mum mode. (M)
 
 ## From noble.23 test (2 Dec 00:54) - next batch (noble.24)
