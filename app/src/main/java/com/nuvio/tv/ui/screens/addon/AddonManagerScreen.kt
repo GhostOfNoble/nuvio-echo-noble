@@ -403,20 +403,38 @@ fun AddonManagerScreen(
                                     modifier = Modifier.padding(top = 10.dp)
                                 )
                             }
+                            // Noble fork (noble.23 test): one "Add" box: install, manage from phone, refresh.
+                            Spacer(modifier = Modifier.height(NuvioTheme.spacing.md))
+                            ManageFromPhoneCard(
+                                subtitle = manageFromPhoneSubtitle,
+                                onClick = { viewModel.startQrMode(webConfigMode) },
+                                inBox = true
+                            )
+                            RefreshAddonsEntryCard(
+                                subtitle = refreshAddonsSubtitle,
+                                onClick = {
+                                    viewModel.requestAddonSyncNow()
+                                    refreshAddonsSubtitle = refreshedAddonsSubtitle
+                                },
+                                modifier = Modifier.focusProperties {
+                                    down = firstAddonToggleFocusRequester
+                                },
+                                inBox = true
+                            )
                         }
                     }
                 }
 
             }
 
-            item {
+            if (viewModel.isReadOnly) item {
                 ManageFromPhoneCard(
                     subtitle = manageFromPhoneSubtitle,
                     onClick = { viewModel.startQrMode(webConfigMode) }
                 )
             }
 
-            item {
+            if (viewModel.isReadOnly) item {
                 RefreshAddonsEntryCard(
                     subtitle = refreshAddonsSubtitle,
                     onClick = {
@@ -605,7 +623,8 @@ internal fun AddonMessageOverlay(
 @Composable
 private fun ManageFromPhoneCard(
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    inBox: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -615,7 +634,8 @@ private fun ManageFromPhoneCard(
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
+            // Noble fork (noble.23 test): inside the one "Add" box these are plain rows.
+            containerColor = if (inBox) Color.Transparent else NuvioTheme.colors.BackgroundCard,
             focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         border = ClickableSurfaceDefaults.border(
@@ -655,7 +675,7 @@ private fun ManageFromPhoneCard(
                     )
                 }
             }
-            Icon(
+            if (!inBox) Icon(
                 imageVector = Icons.Default.PhoneAndroid,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
@@ -670,7 +690,8 @@ private fun ManageFromPhoneCard(
 private fun RefreshAddonsEntryCard(
     subtitle: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inBox: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -680,7 +701,8 @@ private fun RefreshAddonsEntryCard(
             .fillMaxWidth()
             .onFocusChanged { isFocused = it.isFocused },
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = NuvioTheme.colors.BackgroundCard,
+            // Noble fork (noble.23 test): inside the one "Add" box these are plain rows.
+            containerColor = if (inBox) Color.Transparent else NuvioTheme.colors.BackgroundCard,
             focusedContainerColor = NuvioTheme.colors.FocusBackground
         ),
         border = ClickableSurfaceDefaults.border(
@@ -720,7 +742,7 @@ private fun RefreshAddonsEntryCard(
                     )
                 }
             }
-            Icon(
+            if (!inBox) Icon(
                 imageVector = Icons.Default.Refresh,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
@@ -1256,9 +1278,10 @@ private fun AddonCardContent(
                             Switch(
                                 checked = addon.enabled,
                                 onCheckedChange = null,
+                                // Noble fork (noble.23 test): gold under Mosaic, like the Settings switches.
                                 colors = SwitchDefaults.colors(
-                                    checkedThumbColor = NuvioTheme.colors.Secondary,
-                                    checkedTrackColor = NuvioTheme.colors.Secondary.copy(alpha = 0.3f)
+                                    checkedThumbColor = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else NuvioTheme.colors.Secondary,
+                                    checkedTrackColor = (if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else NuvioTheme.colors.Secondary).copy(alpha = 0.3f)
                                 )
                             )
                         }

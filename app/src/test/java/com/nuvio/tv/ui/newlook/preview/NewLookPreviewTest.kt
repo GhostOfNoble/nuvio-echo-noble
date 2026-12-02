@@ -1064,6 +1064,9 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500)
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 700)
         shot("77b-addons-installed")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 700)
+        shot("77c-addons-list")
     }
 
     @Test
