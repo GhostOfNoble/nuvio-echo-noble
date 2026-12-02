@@ -44,6 +44,9 @@ internal fun BoxScope.SettingsVerticalScrollIndicators(
     val thumbColor = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold.copy(alpha = 0.7f)
         else Color.White.copy(alpha = 0.45f)
     val trackColor = Color.White.copy(alpha = 0.08f)
+    // Noble fork (noble.25): lazy lists only estimate how much is visible, so the thumb grew and shrank
+    // while scrolling (noble.24 test). The first length measured for this list is kept from then on.
+    val fixedLength = androidx.compose.runtime.remember(state) { floatArrayOf(-1f) }
     androidx.compose.foundation.Canvas(
         modifier
             .align(Alignment.TopEnd)
@@ -54,7 +57,9 @@ internal fun BoxScope.SettingsVerticalScrollIndicators(
             .width(ScrollBarWidth)
             .padding(vertical = ScrollBarInset)
     ) {
-        val (start, length) = scrollThumb(state) ?: return@Canvas
+        val (start, measured) = scrollThumb(state) ?: return@Canvas
+        if (fixedLength[0] < 0f) fixedLength[0] = measured
+        val length = fixedLength[0]
         val radius = androidx.compose.ui.geometry.CornerRadius(size.width / 2f)
         drawRoundRect(trackColor, cornerRadius = radius)
         val minThumb = size.width * 6f
