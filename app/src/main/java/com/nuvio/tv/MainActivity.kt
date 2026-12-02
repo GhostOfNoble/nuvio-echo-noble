@@ -1119,6 +1119,9 @@ open class MainActivity : ComponentActivity() {
                     ) {
                         val handleSwitchProfile = {
                             com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = activeProfileId
+                            // Noble fork: from Mum's Home only her (Mum-mode) profiles show; from Settings, everyone.
+                            com.nuvio.tv.ui.screens.profile.CurrentlyWatching.simpleOnly =
+                                simpleMode && currentRoute == Screen.Home.route
                             profileOverlay = true
                         }
                         Box(modifier = Modifier.fillMaxSize()) {
@@ -1176,6 +1179,7 @@ open class MainActivity : ComponentActivity() {
                             if (profileOverlay) {
                                 val closeOverlay = {
                                     com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = null
+                                    com.nuvio.tv.ui.screens.profile.CurrentlyWatching.simpleOnly = false
                                     profileOverlay = false
                                 }
                                 Box(

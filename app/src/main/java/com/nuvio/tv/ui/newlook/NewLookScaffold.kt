@@ -225,6 +225,9 @@ internal fun NewLookScaffold(
 ) {
     val showMenu = currentRoute in rootRoutes && !simpleMode
     val onHome = currentRoute == Screen.Home.route
+    // Noble fork (2 Dec, profiles review): in Mum mode the profile icon is on her Home and on Settings (reached by
+    // holding Back), where it opens the full Who's watching.
+    val simpleAvatarHere = simpleMode && (onHome || currentRoute == Screen.Settings.route)
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val contentFocusRequester = remember { FocusRequester() }
@@ -257,7 +260,7 @@ internal fun NewLookScaffold(
     fun openMenu() {
         // Noble fork: Mum mode has no menu; Up from Home's first row goes to the profile icon instead.
         if (simpleMode) {
-            if (onHome) {
+            if (simpleAvatarHere) {
                 focusState.avatarArmed = true
                 // Straight away, and again once the icon has laid out (noble.13 waited two frames only, and Up did
                 // nothing on the TV).
@@ -360,7 +363,7 @@ internal fun NewLookScaffold(
     }
     BackHandler(enabled = showMenu && !focusState.any) { openMenu() }
     // Noble fork: Mum mode, Back on the profile icon goes back down to her rows (not out of the app).
-    BackHandler(enabled = simpleMode && onHome && focusState.avatar) {
+    BackHandler(enabled = simpleAvatarHere && focusState.avatar) {
         focusState.avatarArmed = false
         closeMenu()
     }
@@ -480,6 +483,13 @@ internal fun NewLookScaffold(
                             }
                         }
                         true
+                    } else if (simpleAvatarHere && !onHome && !focusState.any && event.type == KeyEventType.KeyDown &&
+                        (event.key == Key.DirectionLeft || event.key == Key.DirectionUp)
+                    ) {
+                        // Noble fork: Mum mode's Settings has no menu; Left or Up from its edge reaches the profile icon.
+                        val dir = if (event.key == Key.DirectionLeft) FocusDirection.Left else FocusDirection.Up
+                        if (!focusManager.moveFocus(dir)) openMenu()
+                        true
                     } else {
                         false
                     }
@@ -593,7 +603,7 @@ internal fun NewLookScaffold(
         }
 
         // Noble fork: Mum mode keeps the profile icon on Home so profiles can still be switched.
-        val simpleAvatar = simpleMode && onHome
+        val simpleAvatar = simpleAvatarHere
         if ((showMenu && onHome) || simpleAvatar || avatarNotify.visible) {
             val avatarShown = (showMenu && onHome && (!hideMenu || focusState.any)) || simpleAvatar || avatarNotify.visible
             val avatarReveal by animateFloatAsState(

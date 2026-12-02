@@ -122,6 +122,8 @@ import com.nuvio.tv.domain.model.ProfileBackgroundSelection
 import com.nuvio.tv.domain.model.resolveProfileBackgroundSelection
 import kotlinx.coroutines.delay
 
+private const val MUM_PICKER_SCALE = 1.6f
+
 private object ProfileSelectionSpacing {
     val ScreenPaddingHorizontal = NuvioTheme.spacing.huge
     val ScreenPaddingVertical = NuvioTheme.spacing.xxxl
@@ -160,7 +162,7 @@ private object ProfileSelectionSpacing {
     val PinSupportMaxWidth = 720.dp
 }
 
-private sealed interface ProfileBackgroundArtwork {
+internal sealed interface ProfileBackgroundArtwork {
     data class Catalog(val background: ProfileBackgroundCatalogItem) : ProfileBackgroundArtwork
     data class Custom(val url: String) : ProfileBackgroundArtwork
 }
@@ -382,14 +384,17 @@ fun ProfileSelectionScreen(
             label = "profilePinTransition"
         ) { activePinOverlay ->
             if (activePinOverlay == null) {
+                val simpleOnly = CurrentlyWatching.simpleOnly && !isManagementMode
+                val simpleProfileIds by com.nuvio.tv.core.mum.SimpleMode.profiles.collectAsState()
                 ProfileSelectionMainContent(
                     screenTitle = screenTitle,
                     screenSubtitle = screenSubtitle,
                     screenHint = screenHint,
                     isManagementMode = isManagementMode,
-                    profiles = profiles,
+                    profiles = if (simpleOnly) profiles.filter { it.id in simpleProfileIds } else profiles,
                     activeProfileId = activeProfileId,
-                    canAddProfile = viewModel.canAddProfile,
+                    canAddProfile = viewModel.canAddProfile && !simpleOnly,
+                    large = simpleOnly,
                     profilePinEnabled = profilePinEnabled,
                     avatarImageUrlsById = avatarImageUrlsById,
                     brandWordmarkRes = focusedBrandWordmarkRes,
@@ -409,8 +414,11 @@ fun ProfileSelectionScreen(
                         }
                     },
                     onProfileLongPress = { profile ->
-                        suppressOptionsDialogFirstKeyUp = true
-                        longPressedProfile = profile
+                        // Mum's picker has no profile options.
+                        if (!simpleOnly) {
+                            suppressOptionsDialogFirstKeyUp = true
+                            longPressedProfile = profile
+                        }
                     },
                     onAddProfileClick = { showCreateProfile = true }
                 )
@@ -808,7 +816,7 @@ fun ProfileSelectionScreen(
 }
 
 @Composable
-private fun ProfileSelectionBackground(
+internal fun ProfileSelectionBackground(
     focusedAvatarColor: Color,
     profileBackground: ProfileBackgroundArtwork?
 ) {
@@ -886,7 +894,7 @@ private fun ProfileSelectionBackground(
 }
 
 @Composable
-private fun ProfileSelectionMainContent(
+internal fun ProfileSelectionMainContent(
     screenTitle: String,
     screenSubtitle: String,
     screenHint: String,
@@ -898,6 +906,8 @@ private fun ProfileSelectionMainContent(
     avatarImageUrlsById: Map<String, String>,
     brandWordmarkRes: Int? = null,
     profileThemes: Map<Int, com.nuvio.tv.domain.model.AppTheme> = emptyMap(),
+    /** Noble fork: Mum's Who's watching. Big pictures, no words beyond the title, no Add profile. */
+    large: Boolean = false,
     onProfileFocused: (UserProfile?) -> Unit,
     onProfileSelected: (UserProfile) -> Unit,
     onProfileLongPress: (UserProfile) -> Unit,
@@ -930,7 +940,7 @@ private fun ProfileSelectionMainContent(
 
         Spacer(modifier = Modifier.height(ProfileSelectionSpacing.HeadingToSubheading))
 
-        Text(
+        if (!large) Text(
             text = screenSubtitle,
             color = NuvioTheme.colors.TextSecondary,
             fontSize = 18.sp,
@@ -939,6 +949,12 @@ private fun ProfileSelectionMainContent(
 
         Spacer(modifier = Modifier.weight(1f, fill = true))
 
+        // Noble fork: Mum's picker draws the same cards 1.6 times bigger (avatars, ring and name together).
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides
+                if (large) androidx.compose.ui.unit.Density(density.density * MUM_PICKER_SCALE, density.fontScale) else density
+        ) {
         ProfileGrid(
             profiles = profiles,
             activeProfileId = activeProfileId,
@@ -952,10 +968,11 @@ private fun ProfileSelectionMainContent(
             onProfileLongPress = onProfileLongPress,
             onAddProfileClick = onAddProfileClick
         )
+        }
 
         Spacer(modifier = Modifier.weight(1f, fill = true))
 
-        Text(
+        if (!large) Text(
             text = screenHint,
             color = NuvioTheme.colors.TextTertiary.copy(alpha = 0.9f),
             fontSize = 14.sp,
@@ -1281,6 +1298,13 @@ private fun ProfileCard(
 /** Noble fork: the profile already watching when Who's watching was opened from the avatar, else null. */
 object CurrentlyWatching {
     var profileId by mutableStateOf<Int?>(null)
+
+    /**
+     * Noble fork (2 Dec, profiles review): opened from the profile icon on Mum's Home, Who's watching shows only the
+     * Mum-mode profiles, as big pictures, so she can't land in someone else's profile. The grown-up way to every
+     * profile is hold Back (Settings) and the profile icon there.
+     */
+    var simpleOnly by mutableStateOf(false)
 }
 
 private fun parseProfileColor(colorHex: String): Color {

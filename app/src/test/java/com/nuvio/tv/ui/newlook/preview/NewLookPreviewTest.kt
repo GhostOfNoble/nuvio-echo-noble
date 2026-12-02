@@ -98,6 +98,8 @@ import com.nuvio.tv.ui.screens.home.ModernPayload
 import com.nuvio.tv.ui.theme.NuvioLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.theme.mosaicVariant
+import com.nuvio.tv.ui.theme.brandWordmarkResource
+import androidx.compose.ui.test.performSemanticsAction
 import com.nuvio.tv.ui.util.asStable
 import com.nuvio.tv.ui.util.rememberDrawerItemFocusRequesters
 import kotlinx.coroutines.Dispatchers
@@ -980,6 +982,95 @@ class NewLookPreviewTest {
         // Noble fork (1 Dec): the rail in the usual TV order; Accessibility (Mum mode) near the end.
     }
 
+    // ---- Noble fork (2 Dec): profiles review mock-ups ----
+
+    private fun mumSettings() {
+        val profiles = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ProfileSettingsViewModel>(relaxed = true)
+        io.mockk.every { profiles.isPrimaryProfileActive } returns MutableStateFlow(false)
+        val experience = io.mockk.mockk<com.nuvio.tv.ui.screens.settings.ExperienceModeSettingsViewModel>(relaxed = true)
+        io.mockk.every { experience.mode } returns kotlinx.coroutines.flow.flowOf(null)
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route, simpleMode = true) {
+            com.nuvio.tv.ui.screens.settings.SettingsScreen(
+                showBuiltInHeader = false,
+                profileViewModel = profiles,
+                experienceModeViewModel = experience,
+                previewStartCategory = "ACCESSIBILITY"
+            )
+        }
+        settle(2500)
+    }
+
+    @Test
+    fun `profiles - mum mode settings has the profile icon`() {
+        // Hold Back on Mum's profile opens Settings; the profile icon sits at the top as on her Home.
+        mumSettings()
+        shot("p01-mum-settings-profile-icon")
+        runCatching {
+            rule.onNodeWithTag("avatar").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        }
+        settle(800)
+        shot("p02-mum-settings-profile-icon-focused")
+    }
+
+    private val sampleProfiles = listOf(
+        com.nuvio.tv.domain.model.UserProfile(id = 1, name = "Nabil", avatarColorHex = "#1E88E5"),
+        com.nuvio.tv.domain.model.UserProfile(id = 2, name = "Mum", avatarColorHex = "#C2185B")
+    )
+
+    private fun showPicker(large: Boolean, profiles: List<com.nuvio.tv.domain.model.UserProfile>, watching: Int) {
+        com.nuvio.tv.ui.screens.profile.CurrentlyWatching.profileId = watching
+        var inputMode: androidx.compose.ui.input.InputModeManager? = null
+        rule.setContent {
+            inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+            NuvioTheme(appTheme = previewTheme) {
+                Box(Modifier.fillMaxSize().background(NuvioTheme.colors.Background)) {
+                    com.nuvio.tv.ui.screens.profile.ProfileSelectionBackground(
+                        focusedAvatarColor = Color(android.graphics.Color.parseColor(profiles.first { it.id == watching }.avatarColorHex)),
+                        profileBackground = null
+                    )
+                    com.nuvio.tv.ui.screens.profile.ProfileSelectionMainContent(
+                        screenTitle = rule.activity.getString(R.string.profile_selection_title),
+                        screenSubtitle = rule.activity.getString(R.string.profile_selection_subtitle),
+                        screenHint = rule.activity.getString(R.string.profile_selection_hint),
+                        isManagementMode = false,
+                        profiles = profiles,
+                        activeProfileId = watching,
+                        canAddProfile = !large,
+                        profilePinEnabled = emptyMap(),
+                        avatarImageUrlsById = emptyMap(),
+                        brandWordmarkRes = previewTheme.brandWordmarkResource,
+                        profileThemes = mapOf(1 to previewTheme, 2 to previewTheme),
+                        large = large,
+                        onProfileFocused = {},
+                        onProfileSelected = {},
+                        onProfileLongPress = {},
+                        onAddProfileClick = {}
+                    )
+                }
+            }
+        }
+        rule.runOnUiThread {
+            rule.activity.window.decorView.dispatchWindowFocusChanged(true)
+            val content = rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0)
+            (content as android.view.ViewGroup).getChildAt(0).requestFocus()
+            inputMode!!.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard)
+        }
+        settle(1500)
+    }
+
+    @Test
+    fun `profiles - who's watching from Settings shows everyone`() {
+        showPicker(large = false, profiles = sampleProfiles, watching = 2)
+        shot("p03-whos-watching-everyone")
+    }
+
+    @Test
+    fun `profiles - mum's who's watching shows only her`() {
+        // From the profile icon on Mum's Home: only the Mum-mode profiles, 1.6 times bigger, no Add profile.
+        showPicker(large = true, profiles = sampleProfiles.filter { it.id == 2 }, watching = 2)
+        shot("p04-mum-whos-watching")
+    }
+
     @Test
     fun `appearance theme picker`() {
         // Noble fork (noble.23 test): Appearance is one choice, the Mosaic theme (5 tiles).
@@ -1463,7 +1554,8 @@ class NewLookPreviewTest {
                         }
                     }
                     // As NewLookScaffold places them.
-                    if (!menuOnTop) {
+                    // Noble fork: Mum mode's Settings has no menu (only the profile icon).
+                    if (!menuOnTop && !(simpleMode && route == Screen.Settings.route)) {
                         // Always there (so it can take focus), shown as the scaffold shows it.
                         Box(
                             modifier = Modifier
@@ -1487,14 +1579,15 @@ class NewLookPreviewTest {
                             )
                         }
                     }
-                    // The avatar is Home's alone.
-                    if (route == Screen.Home.route && (!hideMenu || pillFocused)) {
+                    // The avatar is Home's alone, and (Noble fork) on Settings too in Mum mode.
+                    val mumSettings = simpleMode && route == Screen.Settings.route
+                    if ((route == Screen.Home.route && (!hideMenu || pillFocused)) || mumSettings) {
                         ProfileBubble(
-                            name = "Alex",
-                            colorHex = "#1E88E5",
+                            name = if (simpleMode) "Mum" else "Alex",
+                            colorHex = if (simpleMode) "#C2185B" else "#1E88E5",
                             avatarImageUrl = null,
                             focusRequester = remember { FocusRequester() },
-                            canFocus = false,
+                            canFocus = mumSettings,
                             onFocusChanged = {},
                             onClick = {},
                             onBackToMenu = {},
