@@ -742,7 +742,16 @@ fun SettingsScreen(
                                     val toDetailKey = if (isRtl) Key.DirectionLeft else Key.DirectionRight
                                     if (event.type == KeyEventType.KeyDown && event.key == toDetailKey) {
                                         allowDetailAutofocus = true
-                                        false
+                                        // Noble fork (noble.23 test): Right from the rail always starts at the top
+                                        // of the section, not at whichever row sits nearest the rail button.
+                                        val target = focusedRailSection
+                                        if (target != null && contentFocusRequesters[target] != null) {
+                                            pendingContentFocusCategory = target
+                                            pendingContentFocusRequestId += 1L
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     } else {
                                         false
                                     }

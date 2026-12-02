@@ -61,6 +61,19 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.23 test (2 Dec 00:54) - next batch (noble.24)
+Passed: films/shows play with the Night Portal and Play/Pause works; no gold spinner going Home; Calendar fine; Live hold-OK restart, favourites and Events & PPV order work (don't break these).
+Build thread (branch noble-24-batch):
+- Who's watching from the avatar now opens as an overlay over the current screen; Back or the same profile just closes it (no reload, no spinner). A different profile still rebuilds. (M) DONE on branch, needs TV test.
+- Settings: Right from the rail goes to the top row of the section. (S) DONE on branch.
+- Settings scroll bar: the thumb only reaches the bottom when the list really can't scroll further. (S) DONE on branch.
+- Home on return: the spinner is hidden and the already-loaded rows show. Not yet checked whether rows refetch in the background (Nabil asked). (S) to verify.
+Design thread (spec, then built here):
+- Appearance = one Theme card with 5 Mosaic tiles that drive colours, launcher icon, banner, wordmark and the Portal/Night Portal colours. Remove the rest (Launcher Artwork, Dynamic, Look and feel, fonts). Cause: there was no AppTheme picker, so "Fez" only changed the icon. (M)
+- Settings layout zones: no rail dividers, fixed value column, fixed scroll-bar gutter, group titles only when a page has 2+ groups; fix "Live TV" written 3 times. (M)
+- Add-ons themed and inside the pane. (S)
+- Content & Discovery highlights tidied. (S)
+
 ## From noble.22 test (1 Dec 20:27) - next batch (noble.23)
 OK: banner fixed (he cleared the Google TV cache); Watchlist fine; Calendar looks crisp; Search clean; IPTV tile list preloads.
 URGENT

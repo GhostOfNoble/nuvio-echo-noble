@@ -73,7 +73,7 @@ private fun scrollThumb(state: ScrollableState): Pair<Float, Float>? {
             val max = state.maxValue.toFloat()
             val viewport = state.viewportSize.toFloat()
             if (max <= 0f || viewport <= 0f) null
-            else (state.value / max) to (viewport / (viewport + max))
+            else (state.value / max).coerceIn(0f, 1f) to (viewport / (viewport + max))
         }
         is androidx.compose.foundation.lazy.LazyListState -> {
             val info = state.layoutInfo
@@ -85,7 +85,15 @@ private fun scrollThumb(state: ScrollableState): Pair<Float, Float>? {
                 val first = state.firstVisibleItemIndex +
                     state.firstVisibleItemScrollOffset / (visible.first().size.coerceAtLeast(1)).toFloat()
                 val span = (total - shown).coerceAtLeast(1f)
-                (first / span).coerceIn(0f, 1f) to (shown / total).coerceIn(0f, 1f)
+                // Rows differ in height, so the item count only estimates the position. The thumb reaches
+                // the ends only when the list really can't scroll further (noble.23 test: it hit the bottom early).
+                val estimate = (first / span).coerceIn(0f, 1f)
+                val pos = when {
+                    !state.canScrollForward -> 1f
+                    !state.canScrollBackward -> 0f
+                    else -> estimate.coerceIn(0.03f, 0.95f)
+                }
+                pos to (shown / total).coerceIn(0f, 1f)
             }
         }
         else -> (if (state.canScrollBackward) 1f else 0f) to 0.3f
