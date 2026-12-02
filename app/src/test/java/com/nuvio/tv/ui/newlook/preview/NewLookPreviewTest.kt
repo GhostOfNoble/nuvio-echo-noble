@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.newlook.preview
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.unit.dp
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
