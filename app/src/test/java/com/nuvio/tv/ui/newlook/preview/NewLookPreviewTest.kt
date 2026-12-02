@@ -2,6 +2,14 @@
 
 package com.nuvio.tv.ui.newlook.preview
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
+import com.nuvio.tv.ui.newlook.home.CollectionTile
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import android.app.Application
@@ -1067,6 +1075,237 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 500)
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 700)
         shot("77c-addons-list")
+    }
+
+    /**
+     * Noble fork (design mock, 2 Dec 2026): customising Home. Hold OK on a collection tile to start; a tile can be moved
+     * or hidden; hidden tiles show frosted with a hidden mark while customising and are gone otherwise. Drawn with the
+     * real collection tiles; the customise layer itself is a mock until Nabil signs it off.
+     */
+    @Test
+    fun `home customise - move and hide collection tiles`() {
+        val names = listOf("Netflix", "Prime Video", "Disney+", "Max", "Apple TV+", "Hulu")
+        val tiles = names.mapIndexed { i, name -> mockFolder("studios", "Streaming Services", i, name) }
+        val sports = listOf("Football", "F1", "Tennis", "Boxing").mapIndexed { i, name -> mockFolder("sports", "Sports", i, name) }
+        var step by mutableStateOf(CustomiseStep(order = names.indices.toList()))
+        show(menuOnTop = false, hideMenu = false) {
+            CustomiseMock(step, tiles, sports)
+        }
+        settle(1500); shot("92a-home-collection-row")
+        step = CustomiseStep(order = names.indices.toList(), customising = true, focus = 1, hidden = setOf(3), actions = listOf("Move", "Hide"))
+        settle(800); shot("92b-hold-ok-customise")
+        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 1, hidden = setOf(3), lifted = true)
+        settle(800); shot("92c-moving-a-tile")
+        step = CustomiseStep(order = listOf(1, 0, 2, 3, 4, 5), customising = true, focus = 3, hidden = setOf(3), actions = listOf("Move", "Show"))
+        settle(800); shot("92d-hidden-tile-focused")
+        step = CustomiseStep(order = listOf(1, 0, 2, 4, 5), focus = 1)
+        settle(800); shot("92e-done-hidden-tile-gone")
+    }
+
+    private data class CustomiseStep(
+        val order: List<Int>,
+        val customising: Boolean = false,
+        val focus: Int = 1,
+        val hidden: Set<Int> = emptySet(),
+        val lifted: Boolean = false,
+        val actions: List<String>? = null
+    )
+
+    private fun mockFolder(collection: String, title: String, i: Int, name: String) = ModernCarouselItem(
+        key = "$collection$i", title = name, subtitle = null, imageUrl = art("folder", "$collection$i", name),
+        heroPreview = HeroPreview(
+            title = name, logo = null, description = null, contentTypeText = null, yearText = null, imdbText = null,
+            genres = emptyList<String>().asStable(), poster = null, backdrop = art("backdrop", "$collection$i", name), imageUrl = null
+        ),
+        payload = ModernPayload.CollectionFolder(
+            focusKey = "$collection$i", collectionId = collection, collectionTitle = title, folderId = "$collection$i",
+            posterShape = PosterShape.LANDSCAPE, focusGlowEnabled = false, focusGifEnabled = false,
+            focusGifUrl = null, heroBackdropUrl = null, heroVideoUrl = null, titleLogoUrl = null
+        )
+    )
+
+    @Composable
+    private fun CustomiseMock(step: CustomiseStep, tiles: List<ModernCarouselItem>, sports: List<ModernCarouselItem>) {
+        val gold = com.nuvio.tv.ui.theme.Mosaic.Gold
+        val cream = com.nuvio.tv.ui.theme.Mosaic.Cream
+        val tileW = 317.dp
+        val tileH = 178.dp
+        val start = 106.dp
+        val focus = remember { FocusRequester() }
+        Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 40.dp)) {
+            // The row above, stepped back.
+            androidx.compose.material3.Text(
+                "Sports", color = Color.White.copy(alpha = 0.55f), fontSize = 17.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(start = start)
+            )
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(start = start, top = 12.dp).graphicsLayer { alpha = if (step.customising) 0.35f else 0.6f },
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+            ) {
+                sports.forEach { CollectionTile(it, tileW, tileH, false, {}, {}) }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(30.dp))
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(start = start, end = 24.dp).height(30.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.material3.Text(
+                    "Streaming Services", color = Color.White, fontSize = 17.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                )
+                if (step.customising) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+                    Box(
+                        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .background(gold.copy(alpha = 0.16f))
+                            .border(1.dp, gold.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Icon(
+                                androidx.compose.material.icons.Icons.Default.Edit, null, tint = gold, modifier = Modifier.size(14.dp)
+                            )
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(6.dp))
+                            androidx.compose.material3.Text("Customising", color = gold, fontSize = 12.sp, letterSpacing = 1.sp)
+                        }
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
+            androidx.compose.foundation.layout.Row(
+                Modifier.padding(start = start).height(tileH + 70.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(if (step.lifted) 22.dp else 10.dp)
+            ) {
+                step.order.forEach { index ->
+                    val item = tiles[index]
+                    val isFocus = index == step.focus
+                    val hidden = index in step.hidden
+                    androidx.compose.foundation.layout.Column {
+                        Box(
+                            Modifier.size(tileW, tileH).graphicsLayer {
+                                if (isFocus && (step.lifted || step.actions != null)) {
+                                    val s = if (step.lifted) 1.07f else 1.03f
+                                    scaleX = s; scaleY = s
+                                    translationY = if (step.lifted) -8.dp.toPx() else 0f
+                                }
+                            }
+                        ) {
+                            val realFocus = isFocus && step.actions == null
+                            CollectionTile(
+                                item, tileW, tileH, realFocus, {}, {},
+                                modifier = if (realFocus) Modifier.focusRequester(focus) else Modifier
+                            )
+                            val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            if (hidden && step.customising) {
+                                // Frosted: the picture stays faintly visible under a milky veil, with the hidden mark.
+                                Box(
+                                    Modifier.matchParentSize().clip(shape)
+                                        .background(Color(0xFF0A1022).copy(alpha = 0.55f))
+                                        .background(Color.White.copy(alpha = 0.14f))
+                                        .border(1.dp, Color.White.copy(alpha = 0.25f), shape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Box(
+                                            Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                                .background(Color.Black.copy(alpha = 0.45f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            androidx.compose.material3.Icon(
+                                                androidx.compose.material.icons.Icons.Default.VisibilityOff, null,
+                                                tint = cream, modifier = Modifier.size(28.dp)
+                                            )
+                                        }
+                                        androidx.compose.material3.Text(
+                                            "Hidden", color = cream, fontSize = 13.sp,
+                                            modifier = Modifier.padding(top = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (isFocus && step.actions != null) {
+                                Box(Modifier.matchParentSize().border(2.dp, gold, shape))
+                            }
+                            if (isFocus && step.lifted) {
+                                Box(Modifier.matchParentSize().border(3.dp, gold, shape))
+                                listOf(Alignment.CenterStart to androidx.compose.material.icons.Icons.Filled.ChevronLeft,
+                                    Alignment.CenterEnd to androidx.compose.material.icons.Icons.Filled.ChevronRight).forEach { (align, icon) ->
+                                    Box(
+                                        Modifier.align(align)
+                                            .graphicsLayer { translationX = (if (align == Alignment.CenterStart) -18 else 18).dp.toPx() }
+                                            .size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(gold),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        androidx.compose.material3.Icon(icon, null, tint = Color(0xFF0A1640), modifier = Modifier.size(26.dp))
+                                    }
+                                }
+                            }
+                        }
+                        if (isFocus && step.actions != null) {
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.padding(top = 14.dp),
+                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+                            ) {
+                                step.actions.forEachIndexed { i, label ->
+                                    val first = i == 0
+                                    val icon = when (label) {
+                                        "Move" -> androidx.compose.material.icons.Icons.Default.SwapHoriz
+                                        "Hide" -> androidx.compose.material.icons.Icons.Default.VisibilityOff
+                                        else -> androidx.compose.material.icons.Icons.Default.Visibility
+                                    }
+                                    val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+                                    androidx.compose.foundation.layout.Row(
+                                        Modifier.clip(pill)
+                                            .background(if (first) gold else Color.White.copy(alpha = 0.10f))
+                                            .border(1.dp, if (first) gold else Color.White.copy(alpha = 0.18f), pill)
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val c = if (first) Color(0xFF0A1640) else Color.White
+                                        androidx.compose.material3.Icon(icon, null, tint = c, modifier = Modifier.size(18.dp))
+                                        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                        androidx.compose.material3.Text(label, color = c, fontSize = 14.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                                    }
+                                }
+                            }
+                        } else if (isFocus && !step.customising) {
+                            androidx.compose.material3.Text(
+                                "Collection  ·  Streaming Services", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp,
+                                modifier = Modifier.padding(top = 14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (step.customising) {
+            Box(Modifier.fillMaxSize().padding(bottom = 22.dp), contentAlignment = Alignment.BottomCenter) {
+                val hints = if (step.lifted) listOf("◀ ▶" to "Move", "OK" to "Drop") else listOf("OK" to "Options", "Back" to "Done")
+                androidx.compose.foundation.layout.Row(
+                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(Color(0xFF0A1022).copy(alpha = 0.8f))
+                        .border(1.dp, Color.White.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 20.dp, vertical = 9.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(22.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    hints.forEach { (k, label) ->
+                        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                    .background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp)
+                            ) { androidx.compose.material3.Text(k, color = cream, fontSize = 12.sp) }
+                            androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                            androidx.compose.material3.Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+        }
+        LaunchedEffect(step) { runCatching { focus.requestFocus() } }
     }
 
     @Test
