@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.player
 
+import androidx.compose.ui.graphics.toArgb
 import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -47,7 +48,9 @@ import kotlin.math.sqrt
 internal class PortalRenderer(
     resources: Resources,
     private val night: Boolean,
-    private val totalMs: Float = if (night) NIGHT_MS else LAUNCH_MS
+    private val totalMs: Float = if (night) NIGHT_MS else LAUNCH_MS,
+    /** Noble fork (noble.23 test): the intros take the chosen Mosaic theme's colours. */
+    private val variant: com.nuvio.tv.ui.theme.MosaicVariant = com.nuvio.tv.ui.theme.Mosaic.variant
 ) : IntroFrame {
     private val designMs = if (night) NIGHT_MS else LAUNCH_MS
     private val cy = if (night) 450f else 400f
@@ -93,7 +96,8 @@ internal class PortalRenderer(
     }
     private val bgPaint = Paint().apply {
         // Launch: Majorelle deep radial, centred at 50% / 40% of the stage, 80% of its size.
-        val shader = RadialGradient(0f, 0f, 1f, 0xFF20409A.toInt(), 0xFF0A1640.toInt(), Shader.TileMode.CLAMP)
+        val centre = androidx.compose.ui.graphics.lerp(variant.light, variant.ground, 0.5f).toArgb()
+        val shader = RadialGradient(0f, 0f, 1f, centre, variant.deep.toArgb(), Shader.TileMode.CLAMP)
         shader.setLocalMatrix(Matrix().apply {
             setScale(0.8f * 1600f, 0.8f * 900f)
             postTranslate(800f, 360f)
@@ -105,7 +109,7 @@ internal class PortalRenderer(
         val r = H * SQRT2
         val shader = RadialGradient(
             0f, 0f, 1f,
-            intArrayOf(0xFF2C50B4.toInt(), 0xFF16307F.toInt(), 0xFF0A1640.toInt()),
+            intArrayOf(variant.light.toArgb(), variant.ground.toArgb(), variant.deep.toArgb()),
             floatArrayOf(0f, 0.5f, 1f),
             Shader.TileMode.CLAMP
         )
@@ -349,7 +353,7 @@ fun LaunchIntroHost() {
             // logo flies out (3.15 s). scripts/intro/mosaic/long_sting.py.
             soundRes = com.nuvio.tv.R.raw.mosaic_launch,
             soundDelayMs = 200L,
-            makeRenderer = { PortalRenderer(it, night = false) }
+            makeRenderer = { PortalRenderer(it, night = false, variant = com.nuvio.tv.ui.theme.MosaicLastVariant.load(hostView.context)) }
         ) { LaunchIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         onDispose { content?.removeView(intro) }

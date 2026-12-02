@@ -2,6 +2,7 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.foundation.layout.offset
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.compose.animation.AnimatedVisibility
@@ -46,6 +47,9 @@ internal fun BoxScope.SettingsVerticalScrollIndicators(
     androidx.compose.foundation.Canvas(
         modifier
             .align(Alignment.TopEnd)
+            // Noble fork (noble.23 test): the bar sits in a fixed strip just outside the content, in the
+            // panel's margin, so it is in the same place on every Settings page and never over a box.
+            .offset(x = ScrollBarGutterOffset)
             .fillMaxHeight()
             .width(ScrollBarWidth)
             .padding(vertical = ScrollBarInset)
@@ -101,6 +105,7 @@ private fun scrollThumb(state: ScrollableState): Pair<Float, Float>? {
 }
 
 private val ScrollBarWidth = 3.dp
+private val ScrollBarGutterOffset = 12.dp
 private val ScrollBarInset = 12.dp
 
 @Composable

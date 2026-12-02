@@ -68,9 +68,12 @@ fun NuvioTheme(
     // Written after composition (a state write mid-composition would invalidate what's being composed).
     val mosaicNow = appTheme.mosaicVariant != null
     val variantNow = appTheme.mosaicVariant ?: MosaicVariant.MAJORELLE
+    val themeContext = androidx.compose.ui.platform.LocalContext.current
     if (Mosaic.active != mosaicNow || Mosaic.variant != variantNow) androidx.compose.runtime.SideEffect {
         Mosaic.active = mosaicNow
         Mosaic.variant = variantNow
+        // Noble fork: remembered so the launch Portal (which plays before any profile is open) uses this theme.
+        if (mosaicNow) MosaicLastVariant.save(themeContext, variantNow)
     }
     val focusRingStyle = createFocusRingStyle(palette)
     val colorScheme = NuvioColorScheme(

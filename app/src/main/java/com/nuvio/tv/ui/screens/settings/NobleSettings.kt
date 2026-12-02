@@ -125,7 +125,7 @@ internal fun NobleSettingsContent(
         // Live TV options (per profile).
         SettingsGroupCard(
             modifier = Modifier.fillMaxWidth(),
-            title = stringResource(R.string.noble_live_tv_label)
+            title = stringResource(R.string.noble_live_channels_label)
         ) {
             var startInLast by remember { mutableStateOf(LiveChannels.startInLastChannel) }
             SettingsToggleRow(

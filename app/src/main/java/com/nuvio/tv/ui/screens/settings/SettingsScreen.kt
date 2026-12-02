@@ -763,9 +763,7 @@ fun SettingsScreen(
                                 key = { _, section -> section.category }
                             ) { index, section ->
                                 Column {
-                                    if (visibleCategories.startsNewGroup(index)) {
-                                        SettingsRailDivider()
-                                    }
+                                    // Noble fork (noble.23 test): no divider lines between groups in the rail.
                                     SettingsRailButton(
                                         onFocused = {
                                             val restoringTo = railRestoringCategory

@@ -95,6 +95,7 @@ import com.nuvio.tv.ui.screens.home.ModernHomePresentationState
 import com.nuvio.tv.ui.screens.home.ModernPayload
 import com.nuvio.tv.ui.theme.NuvioLayout
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.theme.mosaicVariant
 import com.nuvio.tv.ui.util.asStable
 import com.nuvio.tv.ui.util.rememberDrawerItemFocusRequesters
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +139,7 @@ class NewLookPreviewTest {
     fun mosaicIntros() {
         val resources = org.robolectric.RuntimeEnvironment.getApplication().resources
         fun frames(night: Boolean, prefix: String, times: List<Int>) {
-            val renderer = com.nuvio.tv.ui.screens.player.PortalRenderer(resources, night = night)
+            val renderer = com.nuvio.tv.ui.screens.player.PortalRenderer(resources, night = night, variant = previewTheme.mosaicVariant ?: com.nuvio.tv.ui.theme.MosaicVariant.MAJORELLE)
             times.forEach { t ->
                 val bitmap = Bitmap.createBitmap(1920, 1080, Bitmap.Config.ARGB_8888)
                 renderer.draw(Canvas(bitmap), t.toFloat())
@@ -975,6 +976,35 @@ class NewLookPreviewTest {
         settle(2500)
         shot("71-settings-page")
         // Noble fork (1 Dec): the rail in the usual TV order; Accessibility (Mum mode) near the end.
+    }
+
+    @Test
+    fun `appearance theme picker`() {
+        // Noble fork (noble.23 test): Appearance is one choice, the Mosaic theme (5 tiles).
+        show(menuOnTop = false, hideMenu = false, route = Screen.Settings.route) {
+            Box(Modifier.fillMaxSize().padding(start = 120.dp, top = 60.dp, end = 60.dp)) {
+                androidx.compose.foundation.layout.Column(
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp)
+                ) {
+                    com.nuvio.tv.ui.screens.settings.SettingsDetailHeader(
+                        title = "Appearance",
+                        subtitle = "One choice changes the colours, app icon, TV banner and intros"
+                    )
+                    com.nuvio.tv.ui.screens.settings.SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+                        com.nuvio.tv.ui.screens.settings.MosaicThemePicker(
+                            selected = previewTheme,
+                            names = { it.displayName },
+                            onSelect = {},
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
+                }
+            }
+        }
+        settle(1500)
+        shot("75-appearance-themes")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 700)
+        shot("75b-appearance-themes-focus-moved")
     }
 
     @Test

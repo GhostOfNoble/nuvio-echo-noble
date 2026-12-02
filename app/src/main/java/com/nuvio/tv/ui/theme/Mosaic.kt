@@ -294,3 +294,19 @@ val AppTheme.mosaicAppIcon: com.nuvio.tv.domain.model.AppIconOption?
         AppTheme.MOSAIC_FEZ -> com.nuvio.tv.domain.model.AppIconOption.MOSAIC_FEZ
         else -> null
     }
+
+/** Noble fork: the last Mosaic theme in use, for the launch Portal, which plays before a profile's theme loads. */
+object MosaicLastVariant {
+    private const val PREFS = "noble_mosaic"
+    private const val KEY = "last_variant"
+
+    fun save(context: android.content.Context, variant: MosaicVariant) {
+        val prefs = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        if (prefs.getString(KEY, null) != variant.name) prefs.edit().putString(KEY, variant.name).apply()
+    }
+
+    fun load(context: android.content.Context): MosaicVariant {
+        val name = context.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE).getString(KEY, null)
+        return MosaicVariant.entries.firstOrNull { it.name == name } ?: MosaicVariant.MAJORELLE
+    }
+}

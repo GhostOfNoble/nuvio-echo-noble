@@ -6,6 +6,7 @@
     <string name="noble_addon_install_confirm_action">Install</string>
     <string name="noble_live_stream_dropped">The live feed dropped. Switching to the backup.</string>
     <string name="noble_live_tv_label">Live TV</string>
+    <string name="noble_live_channels_label">Channels</string>
     <string name="noble_start_in_last_channel">Start in the last channel</string>
     <string name="noble_start_in_last_channel_sub">When the app opens, the last live channel you watched plays straight away. Back goes to Home.</string>
     <string name="noble_live_cushion">Live TV cushion</string>
