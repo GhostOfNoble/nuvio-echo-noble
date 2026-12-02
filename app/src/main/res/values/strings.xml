@@ -284,7 +284,7 @@
     <string name="appearance_font_dialog_title">Choose Font</string>
 
     <string name="appearance_title">Appearance</string>
-    <string name="appearance_subtitle">Choose your color theme, font and language</string>
+    <string name="appearance_subtitle">One choice changes the colours, app icon, TV banner and intros</string>
     <string name="appearance_color_theme">Home Color Theme</string>
     <string name="appearance_color_theme_subtitle">Dynamic follows the hero artwork. Hold Watch Now on Home to save a title\'s colors; hold a saved theme here to remove it.</string>
     <string name="home_theme_dynamic">Dynamic</string>

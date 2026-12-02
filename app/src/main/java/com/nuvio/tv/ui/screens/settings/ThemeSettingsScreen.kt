@@ -198,144 +198,19 @@ fun ThemeSettingsContent(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
 
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_color_theme),
-                subtitle = stringResource(R.string.appearance_color_theme_subtitle)
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    LazyRow(
-                        state = homeThemeRowState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .settingsOptionRow(firstThemeFocusRequester),
-                        contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xs, vertical = NuvioTheme.spacing.xs),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        item(key = "home-theme-dynamic") {
-                            HomeThemeChip(
-                                title = stringResource(R.string.home_theme_dynamic),
-                                imageUrl = null,
-                                isDynamic = true,
-                                isSelected = uiState.homeColorThemeSettings.dynamic,
-                                onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectDynamicHomeTheme) },
-                                modifier = Modifier
-                                    .focusRequester(firstThemeFocusRequester)
-                                    .then(
-                                        if (uiState.homeColorThemeSettings.dynamic && initialFocusRequester != null) {
-                                            Modifier.focusRequester(initialFocusRequester)
-                                        } else Modifier
-                                    )
-                            )
-                        }
-                        items(uiState.homeColorThemeSettings.savedThemes, key = SavedHomeColorTheme::id) { theme ->
-                            HomeThemeChip(
-                                title = theme.title,
-                                imageUrl = theme.backdropUrl,
-                                palette = theme.palette,
-                                isDynamic = false,
-                                isSelected = !uiState.homeColorThemeSettings.dynamic &&
-                                    theme.id == uiState.homeColorThemeSettings.selectedStaticThemeId,
-                                onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectStaticHomeTheme(theme.id)) },
-                                onLongClick = { themePendingRemoval = theme },
-                                modifier = if (
-                                    !uiState.homeColorThemeSettings.dynamic &&
-                                    theme.id == uiState.homeColorThemeSettings.selectedStaticThemeId &&
-                                    initialFocusRequester != null
-                                ) Modifier.focusRequester(initialFocusRequester) else Modifier
-                            )
-                        }
-                    }
-                    SettingsHorizontalScrollIndicators(state = homeThemeRowState)
-                }
-                SettingsToggleRow(
-                    title = stringResource(R.string.appearance_amoled_mode),
-                    subtitle = stringResource(R.string.appearance_amoled_mode_subtitle),
-                    checked = uiState.amoledMode,
-                    onToggle = {
-                        viewModel.onEvent(ThemeSettingsEvent.ToggleAmoledMode(!uiState.amoledMode))
-                    }
-                )
-                if (uiState.amoledMode) {
-                    SettingsToggleRow(
-                        title = stringResource(R.string.appearance_amoled_surfaces_mode),
-                        subtitle = stringResource(R.string.appearance_amoled_surfaces_mode_subtitle),
-                        checked = uiState.amoledSurfacesMode,
-                        onToggle = {
-                            viewModel.onEvent(
-                                ThemeSettingsEvent.ToggleAmoledSurfacesMode(!uiState.amoledSurfacesMode)
-                            )
-                        }
-                    )
-                }
-            }
-
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_settings_style),
-                subtitle = stringResource(R.string.appearance_settings_style_subtitle)
-            ) {
-                val firstAvailableStyle = uiState.availableSettingsUiStyles.firstOrNull()
-                    ?: SettingsUiStyle.entries.first()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
-                        .padding(horizontal = NuvioTheme.spacing.xs, vertical = NuvioTheme.spacing.xs)
-                        .settingsOptionRow(styleFocusRequesters.getValue(firstAvailableStyle)),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    uiState.availableSettingsUiStyles.forEach { style ->
-                        SettingsStyleOptionCard(
-                            style = style,
-                            isSelected = style == uiState.settingsUiStyle,
-                            onClick = { viewModel.onEvent(ThemeSettingsEvent.SelectSettingsUiStyle(style)) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .focusRequester(styleFocusRequesters.getValue(style))
-                        )
-                    }
-                }
-            }
-
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_launcher_artwork),
-                subtitle = stringResource(R.string.appearance_launcher_artwork_subtitle)
-            ) {
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_app_icon_and_banner),
-                    subtitle = stringResource(R.string.appearance_app_icon_and_banner_subtitle),
-                    value = appIconState.selected.localizedName(),
-                    enabled = appIconState.pending == null,
-                    onClick = {
-                        viewModel.onEvent(ThemeSettingsEvent.DismissAppIconFailure)
-                        showAppIconDialog = true
-                    }
+            // Noble fork (noble.23 test): Appearance is one choice, the Mosaic theme. It changes the
+            // colours, launcher icon, TV banner, logo and Portal intros together. The other Echo
+            // options (home colour theme, AMOLED, settings style, icon picker, font, language,
+            // look and feel) are no longer shown and keep their current values.
+            SettingsGroupCard(modifier = Modifier.fillMaxWidth()) {
+                MosaicThemePicker(
+                    selected = uiState.selectedTheme,
+                    names = { it.localizedName() },
+                    onSelect = { viewModel.onEvent(ThemeSettingsEvent.SelectTheme(it)) },
+                    modifier = Modifier.padding(NuvioTheme.spacing.sm),
+                    selectedFocusRequesters = listOfNotNull(firstThemeFocusRequester, initialFocusRequester)
                 )
             }
-
-            SettingsGroupCard(
-                modifier = Modifier.fillMaxWidth(),
-                title = stringResource(R.string.appearance_font_and_language),
-                subtitle = stringResource(R.string.appearance_font_and_language_subtitle)
-            ) {
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_font),
-                    subtitle = stringResource(R.string.appearance_font_subtitle),
-                    value = uiState.selectedFont.displayName,
-                    onClick = { showFontDialog = true }
-                )
-                SettingsActionRow(
-                    title = stringResource(R.string.appearance_language),
-                    subtitle = stringResource(R.string.appearance_language_subtitle),
-                    value = currentLocaleName,
-                    onClick = { showLanguageDialog = true }
-                )
-            }
-
-            LookAndFeelSettingsGroup()
         }
         SettingsVerticalScrollIndicators(state = themeScrollState)
     }
