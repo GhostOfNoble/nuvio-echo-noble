@@ -180,7 +180,7 @@ class ThemeSettingsViewModel @Inject constructor(
             if (theme !in availableAppThemes(access.entitlements)) return@launch
             themeDataStore.setTheme(theme)
             // Noble fork: the launcher icon, TV banner and logo follow the Mosaic theme.
-            theme.mosaicAppIcon?.let { appIconManager.select(it) }
+            theme.mosaicAppIcon?.let { appIconManager.selectLater(it) }
         }
     }
 

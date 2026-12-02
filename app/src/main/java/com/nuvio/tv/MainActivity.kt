@@ -214,6 +214,9 @@ open class MainActivity : ComponentActivity() {
     lateinit var authManager: AuthManager
 
     @Inject
+    lateinit var appIconManager: com.nuvio.tv.launcher.AppIconManager
+
+    @Inject
     lateinit var deviceSessionRegistration: DeviceSessionRegistration
 
     @Inject
@@ -1372,6 +1375,9 @@ open class MainActivity : ComponentActivity() {
         // App going to background (e.g. user returning to the launcher): reconcile the
         // Continue Watching channel once so Projectivy repaints it with fresh progress.
         androidTvChannelSyncService.onForegroundChanged(false)
+        // Noble fork (noble.24 test): a theme's launcher icon is swapped only once the app is off screen, so
+        // changing theme no longer closes the app. The new icon shows on the next launch.
+        if (!isChangingConfigurations) appIconManager.applyPending()
     }
 
     override fun onDestroy() {

@@ -57,6 +57,30 @@ class AppIconManager @Inject constructor(
         return changed
     }
 
+    /**
+     * Noble fork (noble.24 test): switching the launcher entry closes the running app, because the screen was
+     * opened through the entry being turned off. A theme change only remembers the icon here; [applyPending]
+     * swaps it once the app has left the screen, so the new icon shows on the next launch.
+     */
+    fun selectLater(option: AppIconOption) {
+        if (_state.value.selected == option && pendingPrefs().getString(KEY_PENDING, null) == null) return
+        pendingPrefs().edit().putString(KEY_PENDING, option.name).apply()
+    }
+
+    fun applyPending() {
+        val name = pendingPrefs().getString(KEY_PENDING, null) ?: return
+        pendingPrefs().edit().remove(KEY_PENDING).apply()
+        val option = runCatching { AppIconOption.valueOf(name) }.getOrNull() ?: return
+        if (currentOption() == option) return
+        if (activate(option)) _state.value = AppIconSettingsState(selected = option)
+    }
+
+    private fun pendingPrefs() = context.getSharedPreferences("noble_app_icon", Context.MODE_PRIVATE)
+
+    private companion object {
+        const val KEY_PENDING = "pending_icon"
+    }
+
     fun clearFailure() {
         val current = _state.value
         if (!current.changeFailed) return

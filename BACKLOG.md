@@ -61,6 +61,14 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.24 test (2 Dec 08:17) - next batch (noble.25)
+Passed: Settings fine; Live TV as before.
+- Changing theme closes/restarts the app. Cause: turning off the launcher entry the app was opened through. Fix on branch: the theme changes at once, and the icon swaps when the app leaves the screen (shows on next launch). Intros can wait for a restart (Nabil OK). (S) DONE on branch.
+- Gold spinner back on first launch. Cause unknown; asked Nabil whether it happens on a normal launch or only after a theme change. (S)
+- Some icons in the app don't follow the theme (design thread). (S)
+- Settings scroll bar thumb size jumps (grows/shrinks) while scrolling (design thread). (S)
+- Later: Mum mode and other profiles keep their own theme (themes are per profile; the launcher icon is one for the whole TV). Plan how Mum's profile gets updated and moving in/out of Mum mode. (M)
+
 ## From noble.23 test (2 Dec 00:54) - next batch (noble.24)
 Passed: films/shows play with the Night Portal and Play/Pause works; no gold spinner going Home; Calendar fine; Live hold-OK restart, favourites and Events & PPV order work (don't break these).
 Build thread (branch noble-24-batch):
