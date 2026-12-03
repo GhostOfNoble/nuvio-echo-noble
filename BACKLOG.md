@@ -65,6 +65,10 @@ Open questions for Nabil: preview with sound (suggest yes); Live opens on last c
 Built-in speed test on the Streamer: Scroll Home 100% janky (p50 88.5 ms/frame, about 11 fps; key response avg 150 ms); Open Home 2.23 s, 62% janky; Genres 64% janky. Addon catalogs: My IPTV 2.67 s (others under 0.7 s). Source search: Penguplay failed after 30 s (dead addon, his account, don't touch); CNCVerse 5.2 s. Search fast.
 - Home jank: cause not confirmed. First fix on branch noble-26-batch: the Mosaic zellige lattice (hundreds of stroked stars) is drawn once into a bitmap, and the page wash sits in its own layer. Needs a re-run of the speed test to confirm. If still janky, check glass/blur and poster effects next. (M)
 - Optional: give up on a slow addon sooner than 30 s in source search. (S)
+- noble.26 re-test (3 Dec 22:57): no change (Scroll Home p50 97 ms, 98.8% janky; Open Home "Kept animating"). The lattice wasn't the cause. Asked Nabil to compare with stock Nuvio Echo's speed test, or to profile from his computer.
+- Mum mode: Who's watching icon still unreachable on the TV in noble.25/26 (Up and Left do nothing). Cause not found; the preview test only covers Home's side. Fallback on branch: if the icon hasn't taken focus 6 frames after Up/Left, Who's watching opens straight away. (S)
+- Menu and avatar (Nabil 3 Dec 23:14, design thread; waiting on make the change; all S): 1 profile stays top-left above the menu; 2 real avatar inside a Mosaic gold ring; 3 gold focus ring on the avatar when focused; 4 menu lens gets a thin gold border (~1.5 dp); 5 while moving in the menu only the focused icon is gold, and the current page shows a small gold dot instead of staying gold.
+- Home redesign for speed (Nabil, 3 Dec 22:58): drop the moving hero carousel and the trailer layer; Continue Watching is the first row; the hero shows the focused CW item's episode still (landscape poster fallback); never live TV. Design thread mocks it up; build after make the change. (M)
 
 ## From noble.24 re-test (3 Dec 01:36) - next batch (noble.25)
 Passed: Night Portal plays; Who's watching Back goes straight back; only the exit message has an unthemed icon.

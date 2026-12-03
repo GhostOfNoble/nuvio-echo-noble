@@ -264,6 +264,12 @@ internal fun NewLookScaffold(
                 // nothing on the TV).
                 runCatching { avatarFocus.requestFocus() }
                 focusAfterLayout(avatarFocus)
+                // Noble fork (noble.25 test): on the TV the icon still couldn't be reached in Mum mode (cause not found).
+                // If it hasn't taken focus a few frames later, open Who's watching straight away instead.
+                scope.launch {
+                    repeat(6) { withFrameNanos { } }
+                    if (!focusState.avatar && showProfileSelector) onSwitchProfile()
+                }
             }
             return
         }
