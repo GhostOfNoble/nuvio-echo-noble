@@ -737,9 +737,12 @@ internal fun NewLookHomeContent(
     val screenHeightPx = (LocalConfiguration.current.screenHeightDp * context.resources.displayMetrics.density).toInt()
     val rowHeightsPx = remember(rows, dims, density) { rows.map { with(density) { it.height(dims).roundToPx() } } }
     // On the window the page sits at the top. On a row, the page scrolls just enough for that row to show whole.
-    val targetScroll = remember(area, focusedRowKey, rowHeightsPx, screenHeightPx) {
+    // Noble fork (noble.26): with the still hero, the top bar is reached from the first row; the page goes to the top
+    // so the bar (drawn in the hero block) is on screen.
+    val topBarFocused = chrome?.topBarFocused == true
+    val targetScroll = remember(area, focusedRowKey, rowHeightsPx, screenHeightPx, topBarFocused) {
         val index = rows.indexOfFirst { it.key == focusedRowKey }
-        if (area == HomeArea.HERO || index < 0) 0 else with(density) {
+        if (area == HomeArea.HERO || index < 0 || (STILL_HERO && topBarFocused)) 0 else with(density) {
             val row = rows[index]
             val visiblePx = (dims.rowHead + row.cardHeight(dims) + row.metaHeight(dims) + 6.dp).roundToPx()
             NewLookScroll.target(
