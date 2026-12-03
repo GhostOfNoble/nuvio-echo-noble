@@ -743,7 +743,8 @@ internal fun GlassPill(
                             selected -> selectedTint
                             else -> Color(0xFF9E9E9E)
                         },
-                        animationSpec = tween(200),
+                        // Noble fork (noble.24 test): the gold lands with the press, not after it.
+                        animationSpec = tween(60),
                         label = "pillIconTint"
                     )
                     Box(
@@ -787,27 +788,13 @@ private fun PillLens(at: Int, focused: Boolean) {
     val step = with(density) { (IconSlot + IconGap).toPx() }
     val y by animateFloatAsState(
         targetValue = at * step,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = 320f),
+        // Noble fork (noble.24 test): the lens slid and wobbled (a soft spring plus a stretch) for about half a
+        // second, which felt like lag. It now lands in 110 ms with no bounce, so every press reads at once.
+        animationSpec = tween(MENU_LENS_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "lensY"
     )
-    val grow by animateFloatAsState(if (focused) 1.14f else 1f, spring(dampingRatio = 0.6f, stiffness = 400f), label = "lensGrow")
-    val alpha by animateFloatAsState(if (focused) 1f else 0.55f, tween(200), label = "lensAlpha")
-    val stretchX = remember { Animatable(1f) }
-    val stretchY = remember { Animatable(1f) }
-    var lastAt by remember { mutableIntStateOf(at) }
-    var originY by remember { mutableStateOf(0.5f) }
-    LaunchedEffect(at) {
-        if (at == lastAt) return@LaunchedEffect
-        originY = if (at < lastAt) 1f else 0f
-        lastAt = at
-        launch {
-            stretchX.animateTo(0.88f, tween(110))
-            stretchX.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f))
-        }
-        stretchY.animateTo(1.3f, tween(110))
-        originY = 0.5f
-        stretchY.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f))
-    }
+    val grow by animateFloatAsState(if (focused) 1.14f else 1f, tween(MENU_LENS_MS), label = "lensGrow")
+    val alpha by animateFloatAsState(if (focused) 1f else 0.55f, tween(MENU_LENS_MS), label = "lensAlpha")
     Box(
         modifier = Modifier
             // 48 wide in the pill's 40-wide content: requiredSize keeps it a full circle, centred on the icon (size
@@ -818,9 +805,8 @@ private fun PillLens(at: Int, focused: Boolean) {
             .offset { IntOffset(0, y.roundToInt()) }
             .graphicsLayer {
                 this.alpha = alpha
-                scaleX = grow * stretchX.value
-                scaleY = grow * stretchY.value
-                transformOrigin = TransformOrigin(0.5f, originY)
+                scaleX = grow
+                scaleY = grow
             }
             .requiredSize(48.dp)
             .glassLens(androidx.compose.foundation.shape.CircleShape)
@@ -884,8 +870,8 @@ internal fun GlassTabBar(
     ) {
         val target = bounds[at]
         if (target != null) {
-            val x by animateFloatAsState(target.first, spring(dampingRatio = 0.62f, stiffness = 320f), label = "barLensX")
-            val w by animateFloatAsState(target.second, spring(dampingRatio = 0.62f, stiffness = 320f), label = "barLensW")
+            val x by animateFloatAsState(target.first, tween(MENU_LENS_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "barLensX")
+            val w by animateFloatAsState(target.second, tween(MENU_LENS_MS, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "barLensW")
             val alpha by animateFloatAsState(if (hasFocus) 1f else 0.55f, tween(200), label = "barLensAlpha")
             val density = LocalDensity.current
             Box(
@@ -1019,5 +1005,7 @@ internal fun ProfileBubble(
 // Noble fork: 600 ms (was 350). Opening a screen while moving down the menu made each press feel slow; now a screen
 // opens only once you rest on its item.
 private const val MENU_FOLLOW_FOCUS_DELAY_MS = 600L
+/** Noble fork (noble.24 test): how long the menu's focus lens takes to reach the next icon. */
+private const val MENU_LENS_MS = 110
 /** Noble fork: how long after a section opens the menu keeps focus while the screen loads. */
 private const val MENU_HOLD_FOCUS_MS = 1_500L
