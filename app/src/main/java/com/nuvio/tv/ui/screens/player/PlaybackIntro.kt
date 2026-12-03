@@ -161,6 +161,12 @@ internal class IntroSurfaceView(
             frames++
             val t = (frameTimeNanos - startNanos) / 1_000_000f
             drawFrame(t)
+            // Noble fork (Nabil, 3 Dec): the sound fades out with the picture instead of ringing on under the film.
+            val fadeFrom = totalMs - SOUND_FADE_MS
+            if (t >= fadeFrom) {
+                val v = (1f - (t - fadeFrom) / SOUND_FADE_MS).coerceIn(0f, 1f)
+                synchronized(lock) { sound?.let { runCatching { it.setVolume(v, v) } } }
+            }
             if (t >= totalMs) {
                 running = false
                 finishedNaturally = true
@@ -230,19 +236,17 @@ internal class IntroSurfaceView(
         super.onDetachedFromWindow()
         detached = true
         val player = synchronized(lock) { sound.also { sound = null } } ?: return
-        if (finishedNaturally && player.isPlaying) {
-            // Let the sound's tail ring out under the film, then release it (on the main thread).
-            player.setOnCompletionListener { it.release() }
-        } else {
-            runCatching { player.stop() }
-            player.release()
-        }
+        // Noble fork (3 Dec): the sound has faded out with the picture by now, so it stops here too.
+        runCatching { player.stop() }
+        player.release()
     }
 
     private companion object {
         const val TAG = INTRO_TAG
         /** Over 1.5 vsyncs at 60 Hz: a frame was skipped. */
         const val LATE_FRAME_NANOS = 25_000_000L
+        // Short enough that the Night Portal's strike (2.02 s of 2.4 s) has landed before the fade starts.
+        const val SOUND_FADE_MS = 300f
     }
 
     private fun drawFrame(t: Float) {
