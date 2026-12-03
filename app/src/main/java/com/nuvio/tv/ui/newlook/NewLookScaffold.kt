@@ -225,6 +225,7 @@ internal fun NewLookScaffold(
 ) {
     val showMenu = currentRoute in rootRoutes && !simpleMode
     val onHome = currentRoute == Screen.Home.route
+    val onRoot = currentRoute in rootRoutes
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val contentFocusRequester = remember { FocusRequester() }
@@ -378,7 +379,7 @@ internal fun NewLookScaffold(
             onFocusChanged = { focusState.bar = it },
             onClick = ::click,
             onLeftFromFirst = {
-                if (onHome) focusAfterLayout(avatarFocus)
+                if (onRoot) focusAfterLayout(avatarFocus)
             },
             onDown = onDown,
             drawerIcon = drawerIcon,
@@ -543,7 +544,7 @@ internal fun NewLookScaffold(
                         drawerItems.getOrNull(index)?.let { openOnFocus(it.route) }
                     },
                     onClick = ::click,
-                    onUpFromFirst = { if (onHome) focusAfterLayout(avatarFocus) },
+                    onUpFromFirst = { if (onRoot) focusAfterLayout(avatarFocus) },
                     onRight = ::closeMenu,
                     mayEnterWithLeft = leftGate::mayOpen,
                     drawerIcon = drawerIcon
@@ -594,8 +595,10 @@ internal fun NewLookScaffold(
 
         // Noble fork: Mum mode keeps the profile icon on Home so profiles can still be switched.
         val simpleAvatar = simpleMode && onHome
-        if ((showMenu && onHome) || simpleAvatar || avatarNotify.visible) {
-            val avatarShown = (showMenu && onHome && (!hideMenu || focusState.any)) || simpleAvatar || avatarNotify.visible
+        // Noble fork (noble.24 test): the profile icon shows on every menu section, not only Home (Nuvio Echo's rule),
+        // so Who's watching can always be found.
+        if ((showMenu && onRoot) || simpleAvatar || avatarNotify.visible) {
+            val avatarShown = (showMenu && onRoot && (!hideMenu || focusState.any)) || simpleAvatar || avatarNotify.visible
             val avatarReveal by animateFloatAsState(
                 targetValue = if (avatarShown) 1f else 0f,
                 animationSpec = tween(280, easing = FastOutSlowInEasing),
@@ -614,7 +617,7 @@ internal fun NewLookScaffold(
                 avatarImageUrl = activeProfileAvatarImageUrl,
                 focusRequester = avatarFocus,
                 // Mum mode: always focusable on her Home (Up or Left from her first card reaches it).
-                canFocus = (focusState.any && showMenu && onHome) || simpleAvatar,
+                canFocus = (focusState.any && showMenu && onRoot) || simpleAvatar,
                 onFocusChanged = {
                     focusState.avatar = it
                     if (!it) focusState.avatarArmed = false

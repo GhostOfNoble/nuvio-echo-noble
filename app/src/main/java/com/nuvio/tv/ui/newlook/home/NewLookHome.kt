@@ -1027,6 +1027,10 @@ internal fun NewLookHomeContent(
                             if (heroButton == 1) {
                                 tryFocus(watchFocus)
                                 true
+                            } else if (simpleMode) {
+                                // Noble fork (noble.24 test): Mum mode, Left from the hero reaches her profile icon.
+                                chrome?.focusTopBar()
+                                true
                             } else {
                                 menuOnTop
                             }
@@ -1044,7 +1048,9 @@ internal fun NewLookHomeContent(
                         // Noble fork: with the menu on the left, Up goes to the update bar above Home when it shows (Up was
                         // swallowed before, so the bar couldn't be reached).
                         Key.DirectionUp -> {
-                            if (menuOnTop) {
+                            // Noble fork (noble.24 test): Mum mode, Up from the hero reaches her profile icon (it went
+                            // to the update bar, so the icon could be seen but not reached).
+                            if (menuOnTop || simpleMode) {
                                 chrome?.focusTopBar()
                             } else {
                                 com.nuvio.tv.core.noble.UpdateBarFocus.focus()

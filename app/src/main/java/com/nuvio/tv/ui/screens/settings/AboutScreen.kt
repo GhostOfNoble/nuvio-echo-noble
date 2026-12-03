@@ -124,12 +124,7 @@ fun AboutSettingsContent(
                                 contentDescription = stringResource(R.string.cd_nuvio_logo)
                             )
 
-                            Text(
-                                text = stringResource(R.string.about_made_with_love),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = NuvioTheme.colors.TextSecondary,
-                                textAlign = TextAlign.Center
-                            )
+                            // Noble fork (noble.24 test): no credit line in the app; credits stay in the repo.
 
                             Text(
                                 text = stringResource(R.string.about_version, BuildConfig.VERSION_NAME),
@@ -165,7 +160,8 @@ fun AboutSettingsContent(
                                 }
                             )
 
-                            if (AppFeaturePolicy.supportNuvioEnabled) {
+                            // Noble fork (noble.24 test): no "Support Nuvio" row; this isn't the Nuvio app.
+                            if (false && AppFeaturePolicy.supportNuvioEnabled) {
                                 SettingsActionRow(
                                     title = stringResource(R.string.support_nuvio_name),
                                     subtitle = stringResource(R.string.about_supporters_contributors_subtitle),
