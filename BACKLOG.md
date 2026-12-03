@@ -66,6 +66,7 @@ Built-in speed test on the Streamer: Scroll Home 100% janky (p50 88.5 ms/frame, 
 - Home jank: cause not confirmed. First fix on branch noble-26-batch: the Mosaic zellige lattice (hundreds of stroked stars) is drawn once into a bitmap, and the page wash sits in its own layer. Needs a re-run of the speed test to confirm. If still janky, check glass/blur and poster effects next. (M)
 - Optional: give up on a slow addon sooner than 30 s in source search. (S)
 - noble.26 re-test (3 Dec 22:57): no change (Scroll Home p50 97 ms, 98.8% janky; Open Home "Kept animating"). The lattice wasn't the cause. Asked Nabil to compare with stock Nuvio Echo's speed test, or to profile from his computer.
+- Mum mode: Who's watching icon still unreachable on the TV in noble.25/26 (Up and Left do nothing). Cause not found; the preview test only covers Home's side. Fallback on branch: if the icon hasn't taken focus 6 frames after Up/Left, Who's watching opens straight away. (S)
 - Home redesign for speed (Nabil, 3 Dec 22:58): drop the moving hero carousel and the trailer layer; Continue Watching is the first row; the hero shows the focused CW item's episode still (landscape poster fallback); never live TV. Design thread mocks it up; build after make the change. (M)
 
 ## From noble.24 re-test (3 Dec 01:36) - next batch (noble.25)
