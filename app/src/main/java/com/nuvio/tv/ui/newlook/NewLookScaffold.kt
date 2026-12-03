@@ -804,6 +804,7 @@ internal fun GlassPill(
  */
 @Composable
 private fun PillLens(at: Int, focused: Boolean) {
+    val lensEdge = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White
     val density = LocalDensity.current
     val step = with(density) { (IconSlot + IconGap).toPx() }
     val y by animateFloatAsState(
@@ -836,7 +837,7 @@ private fun PillLens(at: Int, focused: Boolean) {
                 if (focused) {
                     val w = 1.5.dp.toPx()
                     drawCircle(
-                        color = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White,
+                        color = lensEdge,
                         radius = size.minDimension / 2f - w / 2f,
                         style = androidx.compose.ui.graphics.drawscope.Stroke(w)
                     )
@@ -980,6 +981,7 @@ internal fun ProfileBubble(
     modifier: Modifier = Modifier
 ) {
     var focused by remember { mutableStateOf(false) }
+    val mosaic = com.nuvio.tv.ui.theme.isMosaic
     val scale by animateFloatAsState(if (focused) 1.06f else 1f, tween(200), label = "avatarScale")
     val ring = focusRingColor
     Box(
@@ -1022,7 +1024,6 @@ internal fun ProfileBubble(
             // theme), and focus makes it a bright 3 dp gold ring, as on the cards. Otherwise a 1 px ring while focused.
             modifier = Modifier.drawWithContent {
                 drawContent()
-                val mosaic = com.nuvio.tv.ui.theme.isMosaic
                 if (focused || mosaic) {
                     val w = (if (focused && mosaic) 3.dp else if (mosaic) 1.5.dp else 1.dp).toPx()
                     drawCircle(
