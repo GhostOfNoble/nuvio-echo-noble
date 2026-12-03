@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import com.nuvio.tv.ui.theme.zelligeWatermark
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -98,7 +99,8 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
     // Noble fork: under Mosaic the wash is the Majorelle spotlight instead of the artwork.
     val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
-        modifier = modifier.drawBehind {
+        // Noble fork (noble.25 speed test): its own layer, so the page scrolling over it never redraws it.
+        modifier = modifier.then(androidx.compose.ui.Modifier.graphicsLayer()).drawBehind {
             // Noble fork: Mosaic keeps every page in the brand blue, so the artwork's colours aren't drawn at all.
             if (mosaic) {
                 with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }

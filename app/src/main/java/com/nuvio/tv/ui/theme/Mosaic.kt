@@ -271,7 +271,17 @@ fun Modifier.zelligeWatermark(spacing: Dp = 72.dp, alpha: Float = 0.045f): Modif
             row++
         }
         val stroke = Stroke(width = 1.dp.toPx())
-        onDrawBehind { drawPath(path, Mosaic.Cream, alpha = alpha, style = stroke) }
+        // Noble fork (noble.25 speed test: Home scrolled at ~11 fps): the lattice is a few hundred stroked stars, so
+        // it's drawn once into a bitmap for this size and every frame after only copies the bitmap.
+        val w = size.width.toInt().coerceAtLeast(1)
+        val h = size.height.toInt().coerceAtLeast(1)
+        val bitmap = androidx.compose.ui.graphics.ImageBitmap(w, h)
+        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+            this, layoutDirection, androidx.compose.ui.graphics.Canvas(bitmap), size
+        ) {
+            drawPath(path, Mosaic.Cream, alpha = alpha, style = stroke)
+        }
+        onDrawBehind { drawImage(bitmap) }
     }
 }
 

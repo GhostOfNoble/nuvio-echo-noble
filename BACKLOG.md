@@ -61,6 +61,11 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.25 speed test (3 Dec 13:43) - next batch (noble.26)
+Built-in speed test on the Streamer: Scroll Home 100% janky (p50 88.5 ms/frame, about 11 fps; key response avg 150 ms); Open Home 2.23 s, 62% janky; Genres 64% janky. Addon catalogs: My IPTV 2.67 s (others under 0.7 s). Source search: Penguplay failed after 30 s (dead addon, his account, don't touch); CNCVerse 5.2 s. Search fast.
+- Home jank: cause not confirmed. First fix on branch noble-26-batch: the Mosaic zellige lattice (hundreds of stroked stars) is drawn once into a bitmap, and the page wash sits in its own layer. Needs a re-run of the speed test to confirm. If still janky, check glass/blur and poster effects next. (M)
+- Optional: give up on a slow addon sooner than 30 s in source search. (S)
+
 ## From noble.24 re-test (3 Dec 01:36) - next batch (noble.25)
 Passed: Night Portal plays; Who's watching Back goes straight back; only the exit message has an unthemed icon.
 Build thread:
