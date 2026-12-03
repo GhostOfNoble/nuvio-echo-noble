@@ -1085,8 +1085,8 @@ open class MainActivity : ComponentActivity() {
                                 android.os.Process.killProcess(android.os.Process.myPid())
                             }
                         } else {
+                            // Noble fork (noble.26): shown by ExitHintPill, in the theme (a toast showed the app's fixed icon).
                             backPressedOnce = true
-                            Toast.makeText(this@MainActivity, getString(R.string.confirm_exit_toast), Toast.LENGTH_SHORT).show()
                         }
                     }
 
@@ -1172,6 +1172,8 @@ open class MainActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
+
+                            com.nuvio.tv.ui.components.ExitHintPill(visible = backPressedOnce)
 
                             if (profileOverlay) {
                                 val closeOverlay = {

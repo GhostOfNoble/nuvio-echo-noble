@@ -108,9 +108,9 @@ private fun MosaicThemeTile(
                 .onFocusChanged { focused = it.isFocused },
             colors = CardDefaults.colors(containerColor = Color.Transparent, focusedContainerColor = Color.Transparent),
             border = CardDefaults.border(
-                border = if (selected) {
-                    Border(androidx.compose.foundation.BorderStroke(1.5.dp, Mosaic.Gold.copy(alpha = 0.55f)), shape = shape)
-                } else Border.None,
+                // Noble fork (noble.26 test): the theme in use is marked by the gold star only; a border on it read
+                // as a second focus ring.
+                border = Border.None,
                 focusedBorder = Border(
                     androidx.compose.foundation.BorderStroke(3.dp, Brush.linearGradient(Mosaic.GoldRing)),
                     shape = shape
@@ -161,11 +161,15 @@ private fun MosaicThemeTile(
         }
         Text(
             text = name.uppercase(),
+            // One line, always: CASABLANCA and CHEFCHAOUEN broke in two on the TV.
             style = MaterialTheme.typography.titleSmall.copy(
                 fontFamily = Mosaic.TitleFamily,
                 fontWeight = FontWeight.Normal,
-                letterSpacing = 1.5.sp
+                fontSize = 12.sp,
+                letterSpacing = 0.8.sp
             ),
+            maxLines = 1,
+            softWrap = false,
             color = if (selected || focused) Mosaic.Gold else Mosaic.Cream.copy(alpha = 0.8f),
             modifier = Modifier.padding(top = 10.dp)
         )

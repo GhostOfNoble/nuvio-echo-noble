@@ -52,6 +52,13 @@ internal fun simpleModeRows(
  * watched) and Smart Highlights move to just after the last IPTV row, keeping their own order. Only used while the
  * user hasn't set their own row order.
  */
+/** Noble fork (noble.26): Continue Watching moved to the top, the other rows in their order. */
+internal fun continueWatchingFirst(rows: List<NewLookRow>): List<NewLookRow> {
+    val cw = rows.indexOfFirst { it.key == com.nuvio.tv.ui.screens.home.MODERN_CONTINUE_WATCHING_ROW_KEY }
+    if (cw <= 0) return rows
+    return listOf(rows[cw]) + rows.filterIndexed { i, _ -> i != cw }
+}
+
 internal fun iptvFirstRows(rows: List<NewLookRow>): List<NewLookRow> {
     fun movable(row: NewLookRow) = row.builtIn != null || row.smart != null
     val lastIptv = rows.indexOfLast { !movable(it) && isIptvRow(it) }

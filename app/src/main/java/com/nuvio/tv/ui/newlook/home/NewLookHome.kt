@@ -169,6 +169,12 @@ private const val TRAILER_MAX_MS = 180_000L
 
 /** With focus elsewhere, the hero shows each title's backdrop for this long. */
 private const val ROTATE_MS = 8_000L
+/**
+ * Noble fork (noble.26 speed re-test, 3 Dec 2026): Home's hero is a still of the Continue Watching card (the episode's
+ * still, or the landscape art) with no carousel, no trailers and no buttons, and Continue Watching is the first row.
+ * Nothing on Home moves while you rest.
+ */
+internal const val STILL_HERO = true
 /** Home counts as settled once its row layout has held still this long after its sources came in. */
 private const val SETTLE_QUIET_MS = 350L
 /** The longest the first Home waits to settle (a slow network): it shows what it has then. */
@@ -446,7 +452,9 @@ internal fun NewLookHomeContent(
         // Noble fork: Mum mode's Home shows only her IPTV rows, with Favourites and Most watched on top. Otherwise the
         // IPTV rows come first unless a row order has been set by hand.
         if (!simpleMode) {
-            if (settings.homeRowOrder.isEmpty()) remember(all) { iptvFirstRows(all) } else all
+            val ordered = if (settings.homeRowOrder.isEmpty()) remember(all) { iptvFirstRows(all) } else all
+            // Noble fork (noble.26, still hero): Continue Watching is always the first row; the hero shows its card.
+            if (STILL_HERO) remember(ordered) { continueWatchingFirst(ordered) } else ordered
         } else {
             val nobleChanges by com.nuvio.tv.core.live.LiveChannels.changes.collectAsState()
             val favouritesTitle = stringResource(R.string.noble_row_favourites)
@@ -611,6 +619,19 @@ internal fun NewLookHomeContent(
     fun tryFocus(requester: FocusRequester): Boolean = runCatching { requester.requestFocus() }.getOrDefault(false)
 
     fun focusHero(button: Int = heroButton) {
+        if (STILL_HERO && !simpleMode) {
+            // Noble fork (noble.26): the hero is a picture, not a place to go. "The top" is the first row's card.
+            val first = rows.firstOrNull() ?: return
+            area = HomeArea.ROWS
+            focusedRowKey = first.key
+            scope.launch {
+                repeat(40) {
+                    if (tryFocus(rowRequester(first.key))) return@launch
+                    withFrameNanos { }
+                }
+            }
+            return
+        }
         area = HomeArea.HERO
         scope.launch {
             repeat(20) {
@@ -716,9 +737,12 @@ internal fun NewLookHomeContent(
     val screenHeightPx = (LocalConfiguration.current.screenHeightDp * context.resources.displayMetrics.density).toInt()
     val rowHeightsPx = remember(rows, dims, density) { rows.map { with(density) { it.height(dims).roundToPx() } } }
     // On the window the page sits at the top. On a row, the page scrolls just enough for that row to show whole.
-    val targetScroll = remember(area, focusedRowKey, rowHeightsPx, screenHeightPx) {
+    // Noble fork (noble.26): with the still hero, the top bar is reached from the first row; the page goes to the top
+    // so the bar (drawn in the hero block) is on screen.
+    val topBarFocused = chrome?.topBarFocused == true
+    val targetScroll = remember(area, focusedRowKey, rowHeightsPx, screenHeightPx, topBarFocused) {
         val index = rows.indexOfFirst { it.key == focusedRowKey }
-        if (area == HomeArea.HERO || index < 0) 0 else with(density) {
+        if (area == HomeArea.HERO || index < 0 || (STILL_HERO && topBarFocused)) 0 else with(density) {
             val row = rows[index]
             val visiblePx = (dims.rowHead + row.cardHeight(dims) + row.metaHeight(dims) + 6.dp).roundToPx()
             NewLookScroll.target(
@@ -849,9 +873,19 @@ internal fun NewLookHomeContent(
     // Noble fork: on Continue Watching, the card in focus takes over the hero (its picture, title and details), so
     // you see what you're about to carry on with. Every other row leaves the hero's carousel as it is.
     val cwHeroSlide: HeroSlide? = run {
-        if (area != HomeArea.ROWS) return@run null
-        val row = focusedRow ?: return@run null
-        val item = row.items.firstOrNull { it.key == focusedCard?.second } ?: return@run null
+        val item = if (STILL_HERO && !simpleMode) {
+            // Noble fork (noble.26): the hero always shows a Continue Watching card: the focused one, or the one the
+            // row was left on.
+            val cwRow = rows.firstOrNull { it.key == MODERN_CONTINUE_WATCHING_ROW_KEY && !it.onlyPlaceholders }
+                ?: return@run null
+            cwRow.items.firstOrNull { it.key == focusedCard?.second }
+                ?: cwRow.items.getOrNull((cols[cwRow.key] ?: 0).coerceIn(0, (cwRow.items.size - 1).coerceAtLeast(0)))
+                ?: return@run null
+        } else {
+            if (area != HomeArea.ROWS) return@run null
+            val row = focusedRow ?: return@run null
+            row.items.firstOrNull { it.key == focusedCard?.second } ?: return@run null
+        }
         val cw = (item.payload as? ModernPayload.ContinueWatching)?.item ?: return@run null
         val preview = item.heroPreview
         // Noble fork: wide art only. A title saved without a backdrop fell back to its portrait poster, which the
@@ -899,7 +933,8 @@ internal fun NewLookHomeContent(
     }
     // Off is the global preview switch as well as the poster expansion stop: highlighted and grand rows share the
     // same trailer target, so gate it here before any surface can request or play a trailer.
-    val trailerTarget: Triple<String, String, Pair<String?, String>>? = if (settings.posterOpenDelayMs < 0) {
+    val trailerTarget: Triple<String, String, Pair<String?, String>>? = if (settings.posterOpenDelayMs < 0 || (STILL_HERO && !simpleMode)) {
+        // Noble fork (noble.26): Home plays no trailers (hero or cards), so nothing draws while you rest on a card.
         null
     } else when {
         heroHasFocus && heroItem != null -> Triple(heroItem.id, heroItem.name, heroItem.releaseInfo to heroItem.apiType)
@@ -934,7 +969,7 @@ internal fun NewLookHomeContent(
     // The carousel always moves on: trailers in turn while the window is focused, else a new backdrop every 8 s.
     val heroTrailerReady = heroHasFocus && trailerUrl != null
     LaunchedEffect(heroHasFocus, slide, slides.size, heroTrailerReady) {
-        if (slides.size <= 1) return@LaunchedEffect
+        if (slides.size <= 1 || STILL_HERO) return@LaunchedEffect
         delay(
             when {
                 !heroHasFocus -> ROTATE_MS
@@ -1081,6 +1116,10 @@ internal fun NewLookHomeContent(
                         Key.DirectionUp -> {
                             if (index > 0) {
                                 focusRow(index - 1)
+                            } else if (STILL_HERO && !simpleMode) {
+                                // Noble fork (noble.26): nothing above the first row but the still hero (the top
+                                // bar, when the menu is on top).
+                                if (menuOnTop) chrome?.focusTopBar()
                             } else if (slides.isNotEmpty()) {
                                 focusHero(heroButton)
                             } else if (simpleMode) {
@@ -1114,7 +1153,7 @@ internal fun NewLookHomeContent(
         val screenWidth = maxWidth
         if (settings.homeAmbientBackground) {
             // The carousel's current title, blurred to its colours, behind the whole page (Appearance → Ambient colour).
-            val dynamicBackdrop = slides.getOrNull(slide)?.backdrop
+            val dynamicBackdrop = if (STILL_HERO) (cwHeroSlide ?: slides.firstOrNull())?.backdrop else slides.getOrNull(slide)?.backdrop
             val staticBackdrop = homeColorThemeSettings.savedThemes
                 .firstOrNull { it.id == homeColorThemeSettings.selectedStaticThemeId }
             if (homeColorThemeSettings.dynamic || staticBackdrop == null) {
@@ -1136,8 +1175,8 @@ internal fun NewLookHomeContent(
                     androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(headerHeight))
                 } else item(key = "hero", contentType = "hero") {
                     HeroBlock(
-                        slides = cwHeroSlide?.let { listOf(it) } ?: slides,
-                        slide = if (cwHeroSlide != null) 0 else slide,
+                        slides = cwHeroSlide?.let { listOf(it) } ?: if (STILL_HERO) slides.take(1) else slides,
+                        slide = if (cwHeroSlide != null || STILL_HERO) 0 else slide,
                         contentStart = contentStart,
                         screenWidth = screenWidth,
                         menuOnTop = menuOnTop,
@@ -1177,7 +1216,9 @@ internal fun NewLookHomeContent(
                         },
                         // Noble fork (Nabil, 1 Dec): on any row but Continue Watching the hero goes, leaving the
                         // page's ambient colour.
-                        shown = !(area == HomeArea.ROWS && focusedCard != null && cwHeroSlide == null)
+                        shown = !(area == HomeArea.ROWS && focusedCard != null && focusedRow?.key != MODERN_CONTINUE_WATCHING_ROW_KEY && cwHeroSlide == null) &&
+                            !(STILL_HERO && area == HomeArea.ROWS && focusedRow != null && focusedRow.key != MODERN_CONTINUE_WATCHING_ROW_KEY),
+                        buttons = !STILL_HERO
                     )
                 }
                 itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.kind }) { rowIndex, row ->
@@ -1462,7 +1503,9 @@ private fun HeroBlock(
     topBarVisible: Boolean,
     edgeToEdge: Boolean = false,
     backdropShift: () -> Float = { 0f },
-    shown: Boolean = true
+    shown: Boolean = true,
+    /** Noble fork (noble.26): false draws the hero as a picture with its details, no Watch Now / More Info. */
+    buttons: Boolean = true
 ) {
     val heroAlpha by animateFloatAsState(if (shown) 1f else 0f, tween(300), label = "heroShown")
     val underBar = menuOnTop && !hideMenu
@@ -1535,6 +1578,7 @@ private fun HeroBlock(
                 },
                 edgeToEdge = edgeToEdge,
                 backdropShift = backdropShift,
+                buttons = buttons,
                 textStart = if (edgeToEdge) contentStart else 24.dp,
                 textBottom = if (edgeToEdge) {
                     NewLookLayout.EdgeHeroHeight - NewLookLayout.RowsTop + NewLookLayout.EdgeHeroTextAboveRows

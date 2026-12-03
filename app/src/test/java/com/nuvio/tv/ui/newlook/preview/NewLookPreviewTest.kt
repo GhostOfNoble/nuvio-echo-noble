@@ -180,16 +180,13 @@ class NewLookPreviewTest {
     fun `sidebar layout - walk through Home`() {
         show(menuOnTop = false, hideMenu = false)
         settle(2500)
-        shot("01-landing-watch-now")
-        // Home opens on the window's Watch Now (bottom-left of the window, at 2 px per dp).
-        assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.bottom < 896 && it.left < 300 })
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-more-info")
-        val moreInfo = focusedBounds()
-        // Noble fork: Right on More Info shows the next title and focus stays on More Info (no bounce to Watch Now).
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-next-title-stays-on-more-info")
-        assertEquals("Right on More Info keeps focus there", moreInfo, focusedBounds())
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200); shot("04-continue-watching")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("05-continue-watching-next-card")
+        shot("01-landing-continue-watching")
+        // Noble fork (noble.26, still hero): Home opens on the first Continue Watching card, under the hero.
+        assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.left < 400 })
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-continue-watching-next-card-hero-follows")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-continue-watching-third-card")
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1200); shot("04-up-stays-on-continue-watching")
+        key(KeyEvent.KEYCODE_DPAD_LEFT); shot("05-continue-watching-back-one")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("06-trending-this-week")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("07-because-you-watched")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400); shot("08-poster-row-just-focused")
@@ -235,7 +232,7 @@ class NewLookPreviewTest {
     fun `grand row`() {
         show(menuOnTop = false, hideMenu = false, grandRows = setOf("trending_week"))
         settle(2500)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        // Noble fork (noble.26): Home opens on Continue Watching, so one Down reaches the row after it.
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("31-grand-row")
         val card = focusedBounds()
         // As big as the hero window (830 × 430 dp at 2 px per dp).
@@ -353,11 +350,9 @@ class NewLookPreviewTest {
         // couldn't be reached from there.
         show(menuOnTop = false, hideMenu = false)
         settle(2500)
-        val watchNow = focusedBounds()
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_LEFT)
-        settle(600); shot("44-hero-back-on-watch-now")
-        assertEquals("Left on More Info goes back to Watch Now (same slide)", watchNow, focusedBounds())
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 1000); shot("45-hero-left-to-menu")
+        // Noble fork (noble.26): the hero has no buttons; Left from the first Continue Watching card goes to the menu.
+        shot("44-still-hero-landing")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 1000); shot("45-first-card-left-to-menu")
         assertTrue("menu focus ${focusedBounds()}", focusedBounds().right < 200)
     }
 
@@ -1481,6 +1476,71 @@ class NewLookPreviewTest {
             }
         }
         LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+    }
+
+    @Test
+    fun `exit hint in the theme`() {
+        // Noble fork (noble.26): the "press back again to exit" message is the app's own, in the theme.
+        show(menuOnTop = false, hideMenu = false) {
+            com.nuvio.tv.ui.components.ExitHintPill(visible = true)
+        }
+        settle(800)
+        shot("94-exit-hint")
+    }
+
+    @Test
+    fun `channel page - channels take the whole width`() {
+        // Noble fork (noble.26 test): a group of live channels (Mum's MBC) had a grey side panel showing only the
+        // channel name. Now the channels fill the page as wide logo tiles.
+        val base = "https://iptv.example/addon"
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,
+            baseUrl = base, catalogs = emptyList(),
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val names = listOf("MBC 1", "MBC 2", "MBC 3", "MBC 4", "MBC Action", "MBC Drama", "MBC Max", "MBC Masr",
+            "MBC Masr 2", "MBC Bollywood", "MBC Iraq", "MBC 5")
+        val channels = names.mapIndexed { i, n ->
+            MetaPreview(
+                id = "xtl:ch:${3000 + i}", type = ContentType.TV, rawType = "tv", name = n,
+                poster = art("logo", "ch$i", n), posterShape = PosterShape.POSTER,
+                background = null, logo = art("logo", "ch$i", n),
+                description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+            )
+        }
+        val row = com.nuvio.tv.domain.model.CatalogRow(
+            addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = "mu_mbc", catalogName = "MBC",
+            type = ContentType.TV, items = channels, hasMore = false
+        )
+        val state = MutableStateFlow(
+            com.nuvio.tv.ui.screens.collection.FolderDetailUiState(
+                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "mbc", title = "MBC"),
+                collectionTitle = "Channels",
+                viewMode = com.nuvio.tv.domain.model.FolderViewMode.TABBED_GRID,
+                catalogTypeSuffixEnabled = false,
+                tabs = listOf(com.nuvio.tv.ui.screens.collection.FolderTab(label = "MBC", rawType = "tv", catalogRow = row, isLoading = false)),
+                selectedTabIndex = 0,
+                isLoading = false
+            )
+        )
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.collection.FolderDetailViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns state
+        io.mockk.every { vm.tabFocusIndex } returns mutableMapOf()
+        val tracker = io.mockk.mockk<com.nuvio.tv.ui.screens.browse.FocusedDetailsTracker>(relaxed = true)
+        io.mockk.every { tracker.details } returns MutableStateFlow(null)
+        io.mockk.every { vm.focusedDetails } returns tracker
+        val options = io.mockk.mockk<com.nuvio.tv.ui.components.posteroptions.PosterOptionsController>(relaxed = true)
+        io.mockk.every { options.state } returns MutableStateFlow(com.nuvio.tv.ui.components.posteroptions.PosterOptionsState())
+        io.mockk.every { vm.posterOptions } returns options
+        show(menuOnTop = false, hideMenu = false, route = Screen.Home.route) {
+            com.nuvio.tv.ui.screens.collection.FolderDetailScreen(viewModel = vm, onNavigateToDetail = { _, _, _ -> }, onBack = {})
+        }
+        settle(2500)
+        shot("95-channel-page-full-width")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("95b-channel-page-moved")
     }
 
     @Test

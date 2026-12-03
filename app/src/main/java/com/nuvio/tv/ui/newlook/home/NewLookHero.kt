@@ -130,6 +130,8 @@ internal fun HeroWindow(
     edgeToEdge: Boolean = false,
     textStart: androidx.compose.ui.unit.Dp = 24.dp,
     textBottom: androidx.compose.ui.unit.Dp = 20.dp,
+    /** Noble fork (noble.26): false leaves out Watch Now / More Info (the still hero is a picture, not a stop). */
+    buttons: Boolean = true,
     /**
      * Noble fork (noble.19 feedback): how far Home's page has scrolled the window up, in px. The picture moves back down
      * by as much, so its top stays at the top of the screen while a row is in focus (every title's top was cut off).
@@ -318,8 +320,8 @@ internal fun HeroWindow(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(if (interactive) 8.dp else 10.dp)) {
+                if (buttons) Spacer(modifier = Modifier.height(14.dp))
+                if (buttons) Row(horizontalArrangement = Arrangement.spacedBy(if (interactive) 8.dp else 10.dp)) {
                     HeroButton(
                         label = stringResource(R.string.home_watch_now),
                         icon = Icons.Filled.PlayArrow,
