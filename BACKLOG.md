@@ -61,6 +61,22 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.24 re-test (3 Dec 01:36) - next batch (noble.25)
+Passed: Night Portal plays; Who's watching Back goes straight back; only the exit message has an unthemed icon.
+Build thread:
+- Intro sounds outlast the animations: launch sound audible to ~6.9 s vs 4.2 s Portal; Night sound to ~5.8 s vs 2.4 s Night Portal (reverb tails). Decision asked: fade the sound out with the picture, or lengthen the intros. (S)
+- Gold spinner shows on every launch (not only after a theme change). Cause not confirmed. (S)
+- About: remove "Support Nuvio" and the "built on Nuvio Echo / Nuvio" credit line; keep the version only. Credits stay in the repo (GPL notices in repo files). (S)
+- Who's watching avatar only shows on Home (upstream Echo rule in NewLookScaffold: showMenu && onHome). Show it on every menu section. (S)
+- Mum mode: the avatar is visible on her Home but can't be reached with the remote. (S)
+Design thread:
+- Menu focus circle slides between icons and feels laggy; make section changes instant and snappy. (S-M)
+Live thread (IPTV):
+- My Club / Today: club crests and competition badges are low resolution (tiles and inside the collection). Use the largest image available. (S)
+- Inside Today's Games / My Club, the square image by the page title is a crop of the portrait tile; use the Man United crest and a football for Today instead. (S)
+- No emojis in titles: IPTV Series and Movies rows show a TV/film emoji. (S)
+- Mum's profile: channel logos missing inside MBC, Rotana, Morocco etc. (tiles at the top fine; Turkish series fine). (S-M)
+
 ## From noble.24 test (2 Dec 08:17) - next batch (noble.25)
 Passed: Settings fine; Live TV as before.
 - Changing theme closes/restarts the app. Cause: turning off the launcher entry the app was opened through. Fix on branch: the theme changes at once, and the icon swaps when the app leaves the screen (shows on next launch). Intros can wait for a restart (Nabil OK). (S) DONE on branch.
