@@ -61,12 +61,30 @@ Four builds, each only after Nabil's go (4 > the usual 3, needs his OK):
 Later, nice-to-have: addon route returning many channels' guide at once (needs Nabil's OK, touches the worker), multiview, phone remote, Mum's photo on Favourites, Fire Stick menu lag.
 Open questions for Nabil: preview with sound (suggest yes); Live opens on last channel playing (suggest yes); Mum's Live screen (decide after using his).
 
+## From noble.24 re-test (3 Dec 01:36) - next batch (noble.25)
+Passed: Night Portal plays; Who's watching Back goes straight back; only the exit message has an unthemed icon.
+Build thread:
+- Intro sounds outlast the animations: launch sound audible to ~6.9 s vs 4.2 s Portal; Night sound to ~5.8 s vs 2.4 s Night Portal (reverb tails). Decision asked: fade the sound out with the picture, or lengthen the intros. (S)
+- Gold spinner shows on every launch (not only after a theme change). Cause not confirmed. (S)
+- About: remove "Support Nuvio" and the "built on Nuvio Echo / Nuvio" credit line; keep the version only. Credits stay in the repo (GPL notices in repo files). (S)
+- Who's watching avatar only shows on Home (upstream Echo rule in NewLookScaffold: showMenu && onHome). Show it on every menu section. (S)
+- Mum mode: the avatar is visible on her Home but can't be reached with the remote. (S)
+Design thread:
+- Menu focus circle slides between icons and feels laggy; make section changes instant and snappy. (S-M)
+Live thread (IPTV):
+- My Club / Today: club crests and competition badges are low resolution (tiles and inside the collection). Use the largest image available. (S)
+- Inside Today's Games / My Club, the square image by the page title is a crop of the portrait tile; use the Man United crest and a football for Today instead. (S)
+- No emojis in titles: IPTV Series and Movies rows show a TV/film emoji. (S)
+- Mum's profile: channel logos missing inside MBC, Rotana, Morocco etc. (tiles at the top fine; Turkish series fine). (S-M)
+
 ## From noble.24 test (2 Dec 08:17) - next batch (noble.25)
 Passed: Settings fine; Live TV as before.
 - Changing theme closes/restarts the app. Cause: turning off the launcher entry the app was opened through. Fix on branch: the theme changes at once, and the icon swaps when the app leaves the screen (shows on next launch). Intros can wait for a restart (Nabil OK). (S) DONE on branch.
 - Gold spinner back on first launch. Cause unknown; asked Nabil whether it happens on a normal launch or only after a theme change. (S)
-- Some icons in the app don't follow the theme (design thread). (S)
+- Some icons in the app don't follow the theme (design thread). (S) First one found: the "Press back again to exit" message is an Android system Toast (MainActivity handleExitApp), which shows the app-level icon (Majorelle). Fix: replace it with an in-app themed pill drawn in Compose (theme mark, gold, Jost). Small, nice-to-have. Nabil will list any other unthemed icons when he's home.
 - Settings scroll bar thumb size jumps (grows/shrinks) while scrolling (design thread). (S)
+- Competition badges on the IPTV match tiles look pixelated (LiveMatch.kt CompetitionBadge, 48-52 dp draws the addon's logo link as-is). Probably a small image from the addon; unconfirmed. Check one logo link the addon returns (read-only, never save or commit it). If it's a small ESPN link, ask ESPN for the large version, either in the addon (needs Nabil's OK) or by rewriting the link in the app. (S)
+- Backlog: Profiles (doc https://claude.ai/artifact/7qRbiPehihht9gpBshSbH5, shots /mnt/project-files/noble-profiles/, preview branch claude/project-thread-lfb05u). Nabil's picks: hold Back in Mum mode opens Settings with the profile icon at the top; Mum's Who's watching shows only Mum-mode profiles, bigger; launcher icon follows the start-up profile; themes managed only by each profile. Also: Who's watching in Mosaic (still shows Nuvio Echo logo and a purple wash), fix Mum mode toggle text ('no profile switching'). After his Fire Stick review: Mum mode saved with the profile so it reaches her stick. Nice: quicker switch, Mosaic avatars. (M)
 - Later: Mum mode and other profiles keep their own theme (themes are per profile; the launcher icon is one for the whole TV). Plan how Mum's profile gets updated and moving in/out of Mum mode. (M)
 
 ## From noble.23 test (2 Dec 00:54) - next batch (noble.24)
@@ -327,6 +345,14 @@ App-wide consistency (he asked when this happens)
 - Mum mode, Fire Stick opens Noble on power-on: wanted. Likely approach (not tested): start Noble when the stick boots. Fire OS blocks replacing Amazon's home screen, and newer Android blocks apps opening themselves in the background, so it probably needs a one-time "display over other apps" permission on her stick. Test on the Fire Stick first. S–M, nice-to-have.
 
 ## Backlog
+- **UI readability review** (2 Dec, design thread; Nabil OK'd the review, no make-the-change yet). All S, nice-to-have:
+  1. Settings row descriptions: bodySmall 12 sp -> bodyMedium 14 sp under Mosaic.
+  2. Shorten long Settings descriptions to one line (e.g. Reorder home catalogs, Simple mode, Open Mosaic when the TV turns on).
+  3. labelSmall 10 sp (badges, chips) -> at least 12 sp.
+  4. Add-ons card version + catalogue line: merge into one 13 sp line.
+  5. Customise Home mock: keep button hints clear of the cards; scroll the row so the Show button is never cut off.
+  Contrast passed (secondary text about 7:1 on navy cards).
+- **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl.
 - Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
