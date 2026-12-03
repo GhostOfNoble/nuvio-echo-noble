@@ -180,16 +180,13 @@ class NewLookPreviewTest {
     fun `sidebar layout - walk through Home`() {
         show(menuOnTop = false, hideMenu = false)
         settle(2500)
-        shot("01-landing-watch-now")
-        // Home opens on the window's Watch Now (bottom-left of the window, at 2 px per dp).
-        assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.bottom < 896 && it.left < 300 })
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-more-info")
-        val moreInfo = focusedBounds()
-        // Noble fork: Right on More Info shows the next title and focus stays on More Info (no bounce to Watch Now).
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-next-title-stays-on-more-info")
-        assertEquals("Right on More Info keeps focus there", moreInfo, focusedBounds())
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200); shot("04-continue-watching")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("05-continue-watching-next-card")
+        shot("01-landing-continue-watching")
+        // Noble fork (noble.26, still hero): Home opens on the first Continue Watching card, under the hero.
+        assertTrue("landing focus ${focusedBounds()}", focusedBounds().let { it.top > 600 && it.left < 400 })
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("02-continue-watching-next-card-hero-follows")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT); shot("03-continue-watching-third-card")
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1200); shot("04-up-stays-on-continue-watching")
+        key(KeyEvent.KEYCODE_DPAD_LEFT); shot("05-continue-watching-back-one")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("06-trending-this-week")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("07-because-you-watched")
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 400); shot("08-poster-row-just-focused")
@@ -235,7 +232,7 @@ class NewLookPreviewTest {
     fun `grand row`() {
         show(menuOnTop = false, hideMenu = false, grandRows = setOf("trending_week"))
         settle(2500)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        // Noble fork (noble.26): Home opens on Continue Watching, so one Down reaches the row after it.
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500); shot("31-grand-row")
         val card = focusedBounds()
         // As big as the hero window (830 × 430 dp at 2 px per dp).
@@ -353,11 +350,9 @@ class NewLookPreviewTest {
         // couldn't be reached from there.
         show(menuOnTop = false, hideMenu = false)
         settle(2500)
-        val watchNow = focusedBounds()
-        key(KeyEvent.KEYCODE_DPAD_RIGHT); key(KeyEvent.KEYCODE_DPAD_LEFT)
-        settle(600); shot("44-hero-back-on-watch-now")
-        assertEquals("Left on More Info goes back to Watch Now (same slide)", watchNow, focusedBounds())
-        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 1000); shot("45-hero-left-to-menu")
+        // Noble fork (noble.26): the hero has no buttons; Left from the first Continue Watching card goes to the menu.
+        shot("44-still-hero-landing")
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 1000); shot("45-first-card-left-to-menu")
         assertTrue("menu focus ${focusedBounds()}", focusedBounds().right < 200)
     }
 
