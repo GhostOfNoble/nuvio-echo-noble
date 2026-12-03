@@ -749,7 +749,9 @@ internal fun GlassPill(
                         targetValue = when {
                             // Noble fork (noble.22 test): under Mosaic the icon in the focus circle is gold too.
                             itemFocused -> if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White
-                            selected -> selectedTint
+                            // Noble fork (noble.26 test): while moving through the menu only the item under focus is
+                            // gold; the page you're on keeps a small dot instead (below).
+                            selected && !focused -> selectedTint
                             else -> Color(0xFF9E9E9E)
                         },
                         // Noble fork (noble.24 test): the gold lands with the press, not after it.
@@ -771,6 +773,15 @@ internal fun GlassPill(
                         contentAlignment = Alignment.Center
                     ) {
                         drawerIcon(item, tint, Modifier.size(IconSize))
+                        if (selected && focused && !itemFocused) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 1.dp)
+                                    .size(5.dp)
+                                    .background(selectedTint, androidx.compose.foundation.shape.CircleShape)
+                            )
+                        }
                         if (item.route == Screen.Calendar.route && com.nuvio.tv.ui.screens.calendar.CalendarBadge.visible) {
                             // Noble fork: a new episode is out today.
                             Box(
@@ -819,6 +830,18 @@ private fun PillLens(at: Int, focused: Boolean) {
             }
             .requiredSize(48.dp)
             .glassLens(androidx.compose.foundation.shape.CircleShape)
+            // Noble fork (noble.26 test): a thin gold edge on the lens while the menu has focus, like the cards' ring.
+            .drawWithContent {
+                drawContent()
+                if (focused) {
+                    val w = 1.5.dp.toPx()
+                    drawCircle(
+                        color = if (com.nuvio.tv.ui.theme.isMosaic) com.nuvio.tv.ui.theme.Mosaic.Gold else Color.White,
+                        radius = size.minDimension / 2f - w / 2f,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w)
+                    )
+                }
+            }
     )
 }
 
@@ -995,14 +1018,17 @@ internal fun ProfileBubble(
             size = AvatarSize,
             avatarImageUrl = avatarImageUrl,
             imageCrossfade = false,
-            // A 1 px ring (the Appearance colour) a little outside it while focused.
+            // Noble fork (noble.26 test): under Mosaic a thin gold ring always frames the avatar (so it belongs to the
+            // theme), and focus makes it a bright 3 dp gold ring, as on the cards. Otherwise a 1 px ring while focused.
             modifier = Modifier.drawWithContent {
                 drawContent()
-                if (focused) {
+                val mosaic = com.nuvio.tv.ui.theme.isMosaic
+                if (focused || mosaic) {
+                    val w = (if (focused && mosaic) 3.dp else if (mosaic) 1.5.dp else 1.dp).toPx()
                     drawCircle(
-                        color = ring,
-                        radius = size.minDimension / 2f + 3.dp.toPx(),
-                        style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx())
+                        color = if (mosaic) com.nuvio.tv.ui.theme.Mosaic.Gold.copy(alpha = if (focused) 1f else 0.55f) else ring,
+                        radius = size.minDimension / 2f + (if (focused) 3.dp.toPx() else 1.dp.toPx()) + w / 2f,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(w)
                     )
                 }
             }
