@@ -1489,6 +1489,61 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `channel page - channels take the whole width`() {
+        // Noble fork (noble.26 test): a group of live channels (Mum's MBC) had a grey side panel showing only the
+        // channel name. Now the channels fill the page as wide logo tiles.
+        val base = "https://iptv.example/addon"
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,
+            baseUrl = base, catalogs = emptyList(),
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val names = listOf("MBC 1", "MBC 2", "MBC 3", "MBC 4", "MBC Action", "MBC Drama", "MBC Max", "MBC Masr",
+            "MBC Masr 2", "MBC Bollywood", "MBC Iraq", "MBC 5")
+        val channels = names.mapIndexed { i, n ->
+            MetaPreview(
+                id = "xtl:ch:${3000 + i}", type = ContentType.TV, rawType = "tv", name = n,
+                poster = art("logo", "ch$i", n), posterShape = PosterShape.POSTER,
+                background = null, logo = art("logo", "ch$i", n),
+                description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+            )
+        }
+        val row = com.nuvio.tv.domain.model.CatalogRow(
+            addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = "mu_mbc", catalogName = "MBC",
+            type = ContentType.TV, items = channels, hasMore = false
+        )
+        val state = MutableStateFlow(
+            com.nuvio.tv.ui.screens.collection.FolderDetailUiState(
+                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "mbc", title = "MBC"),
+                collectionTitle = "Channels",
+                viewMode = com.nuvio.tv.domain.model.FolderViewMode.TABBED_GRID,
+                catalogTypeSuffixEnabled = false,
+                tabs = listOf(com.nuvio.tv.ui.screens.collection.FolderTab(label = "MBC", rawType = "tv", catalogRow = row, isLoading = false)),
+                selectedTabIndex = 0,
+                isLoading = false
+            )
+        )
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.collection.FolderDetailViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns state
+        io.mockk.every { vm.tabFocusIndex } returns mutableMapOf()
+        val tracker = io.mockk.mockk<com.nuvio.tv.ui.screens.browse.FocusedDetailsTracker>(relaxed = true)
+        io.mockk.every { tracker.details } returns MutableStateFlow(null)
+        io.mockk.every { vm.focusedDetails } returns tracker
+        val options = io.mockk.mockk<com.nuvio.tv.ui.components.posteroptions.PosterOptionsController>(relaxed = true)
+        io.mockk.every { options.state } returns MutableStateFlow(com.nuvio.tv.ui.components.posteroptions.PosterOptionsState())
+        io.mockk.every { vm.posterOptions } returns options
+        show(menuOnTop = false, hideMenu = false, route = Screen.Home.route) {
+            com.nuvio.tv.ui.screens.collection.FolderDetailScreen(viewModel = vm, onNavigateToDetail = { _, _, _ -> }, onBack = {})
+        }
+        settle(2500)
+        shot("95-channel-page-full-width")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("95b-channel-page-moved")
+    }
+
+    @Test
     fun `loading indicator`() {
         // Noble fork: the app's loading indicator mid-loop (Mosaic: the star line drawing itself).
         show(menuOnTop = false, hideMenu = false, route = Screen.Library.route) {
