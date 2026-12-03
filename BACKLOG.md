@@ -71,7 +71,9 @@ Build thread:
 - Mum mode: the avatar is visible on her Home but can't be reached with the remote. (S)
 Design thread:
 - Menu focus circle slides between icons and feels laggy; make section changes instant and snappy. (S-M)
-Live thread (IPTV):
+Live thread (IPTV) - causes found 3 Dec 01:40, waiting on make the change (item 1 also needs addon OK):
+  Causes: Mum's logos = regression, FolderDetailScreen draws every live addon item as a match text tile (LiveMatch.of only checks isLive). Emojis = folders' coverEmoji in the Nuvio collection. Square by title = folder cover cropped (FolderTitle). Crests = ESPN 500px but drawn small (34 dp panel, addon tiles).
+  Launch spinner (build thread): it's Home loading after the profile pick (timer in noble.22: catalogs 1.7 s + rows 4.5 s), not new.
 - My Club / Today: club crests and competition badges are low resolution (tiles and inside the collection). Use the largest image available. (S)
 - Inside Today's Games / My Club, the square image by the page title is a crop of the portrait tile; use the Man United crest and a football for Today instead. (S)
 - No emojis in titles: IPTV Series and Movies rows show a TV/film emoji. (S)
