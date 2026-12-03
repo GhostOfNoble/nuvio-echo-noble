@@ -1479,6 +1479,16 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `exit hint in the theme`() {
+        // Noble fork (noble.26): the "press back again to exit" message is the app's own, in the theme.
+        show(menuOnTop = false, hideMenu = false) {
+            com.nuvio.tv.ui.components.ExitHintPill(visible = true)
+        }
+        settle(800)
+        shot("94-exit-hint")
+    }
+
+    @Test
     fun `loading indicator`() {
         // Noble fork: the app's loading indicator mid-loop (Mosaic: the star line drawing itself).
         show(menuOnTop = false, hideMenu = false, route = Screen.Library.route) {
