@@ -432,16 +432,18 @@ internal fun buildCatalogItem(
 private fun freshLiveTile(url: String): String =
     if ("/tile.svg?" in url) "$url&fresh=${System.currentTimeMillis() / 300_000L}" else url
 
+/** Noble fork: a title with any emoji (and the spacing left around it) taken out. */
+internal fun String.withoutEmoji(): String =
+    replace(Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2B00}-\\x{2BFF}\\x{FE0F}\\x{200D}\\x{20E3}]"), "")
+        .replace(Regex("\\s{2,}"), " ").trim()
+
 internal fun buildCollectionFolderItem(
     collection: Collection,
     folder: CollectionFolder,
     occurrence: Int = 0
 ): ModernCarouselItem {
-    val title = if (!folder.coverEmoji.isNullOrBlank()) {
-        "${folder.coverEmoji}  ${folder.title}"
-    } else {
-        folder.title
-    }
+    // Noble fork: no emojis in any title (the folder's cover emoji is never shown).
+    val title = folder.title.withoutEmoji()
     // Cover image takes priority over emoji. Emoji is only used as fallback
     // when no cover image is available.
     // GIF URL is only used as an animated overlay on focus (when focusGifEnabled is true).
@@ -451,8 +453,8 @@ internal fun buildCollectionFolderItem(
 
     return ModernCarouselItem(
         key = "collection_${collection.id}_${folder.id}_$occurrence",
-        title = if (folder.hideTitle) "" else folder.title,
-        subtitle = if (folder.hideTitle) null else collection.title,
+        title = if (folder.hideTitle) "" else title,
+        subtitle = if (folder.hideTitle) null else collection.title.withoutEmoji(),
         imageUrl = imageUrl,
         heroPreview = HeroPreview(
             title = if (folder.hideTitle) "" else title,
@@ -478,7 +480,7 @@ internal fun buildCollectionFolderItem(
             heroBackdropUrl = folder.heroBackdropUrl,
             heroVideoUrl = folder.heroVideoUrl,
             titleLogoUrl = folder.titleLogoUrl,
-            coverEmoji = folder.coverEmoji
+            coverEmoji = null
         )
     )
 }

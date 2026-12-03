@@ -85,6 +85,9 @@ data class LiveMatch(
         /** A match, if [item] is a live item from the IPTV addon; null for anything else. */
         fun of(item: MetaPreview, addonBaseUrl: String?): LiveMatch? {
             if (!LiveContent.isLive(item.id, item.rawType, addonBaseUrl)) return null
+            // Only a match gets the match card: a channel (MBC, Rotana...) keeps its own logo tile.
+            val looksLikeMatch = item.poster?.contains("poster.svg?") == true || VERSUS.containsMatchIn(item.name)
+            if (!looksLikeMatch) return null
             val parts = item.description.orEmpty().split(" · ").map { it.trim() }.filter { it.isNotEmpty() }
             val oldKickoff = parts.firstNotNullOfOrNull { OLD_KICKOFF.find(it) }
             val competition = parts.firstOrNull()
@@ -260,7 +263,7 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (match.competitionLogo != null) {
-                CompetitionBadge(match.competitionLogo, match.competition, 48.dp)
+                CompetitionBadge(match.competitionLogo, match.competition, 60.dp)
                 Spacer(Modifier.height(8.dp))
             }
             match.competition?.let {
@@ -276,7 +279,7 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
                 val size = teamNameSize(names)
                 names.getOrNull(0)?.let { PanelTeam(it, match.homeCrest, size, Modifier.weight(1f)) }
                 if (names.size > 1) {
-                    Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 13.dp, start = 4.dp, end = 4.dp))
+                    Text("v", color = Soft, fontSize = 13.sp, modifier = Modifier.padding(top = 23.dp, start = 4.dp, end = 4.dp))
                     PanelTeam(names[1], match.awayCrest, size, Modifier.weight(1f))
                 }
             }
@@ -344,10 +347,10 @@ internal fun MatchInfoPanel(match: LiveMatch, reminderSet: Boolean, modifier: Mo
 private fun PanelTeam(name: String, crest: String?, size: androidx.compose.ui.unit.TextUnit, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
+            Modifier.size(64.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0x1FFFFFFF)),
             contentAlignment = Alignment.Center
         ) {
-            if (crest != null) coil3.compose.AsyncImage(model = crest, contentDescription = null, modifier = Modifier.size(34.dp))
+            if (crest != null) coil3.compose.AsyncImage(model = sharpImage(crest), contentDescription = null, modifier = Modifier.size(52.dp))
             else Text(name.split(" ").mapNotNull { it.firstOrNull() }.take(2).joinToString(""), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
@@ -366,6 +369,18 @@ private fun CompetitionBadge(url: String, description: String?, size: androidx.c
             .padding(size * 0.12f),
         contentAlignment = Alignment.Center
     ) {
-        coil3.compose.AsyncImage(model = url, contentDescription = description, modifier = Modifier.fillMaxSize())
+        coil3.compose.AsyncImage(model = sharpImage(url), contentDescription = description, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * Noble fork (noble.24 re-test: crests looked low resolution): decode club crests and competition logos at their full
+ * size (ESPN serves 500 px) and let the screen scale them down smoothly, rather than a small first decode.
+ */
+@Composable
+private fun sharpImage(url: String): coil3.request.ImageRequest {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(url) {
+        coil3.request.ImageRequest.Builder(context).data(url).size(coil3.size.Size.ORIGINAL).build()
     }
 }
