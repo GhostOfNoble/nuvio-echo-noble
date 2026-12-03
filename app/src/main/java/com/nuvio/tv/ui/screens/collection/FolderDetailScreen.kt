@@ -92,6 +92,8 @@ import com.nuvio.tv.ui.screens.browse.BrowseInfoPanel
 import com.nuvio.tv.ui.screens.browse.BrowsePill
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.screens.home.key
+import com.nuvio.tv.ui.screens.home.withoutEmoji
+import androidx.compose.material.icons.filled.SportsSoccer
 import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.contentTextDirection
 import com.nuvio.tv.ui.util.localizedContentType
@@ -636,7 +638,15 @@ private fun FolderTabs(
         val cardWidth = (gridWidth - dims.gap * (columns - 1)) / columns
         Row(modifier = Modifier.fillMaxSize().padding(start = FolderStart, end = FolderEnd, top = FolderTop)) {
             Column(modifier = Modifier.width(panelWidth).fillMaxHeight()) {
-                FolderTitle(folder = folder, collectionTitle = uiState.collectionTitle, modifier = Modifier.padding(bottom = 4.dp))
+                // Noble fork: My Club's page shows the club's crest (the crest in most of its matches) by the title.
+                val clubCrest = remember(allTitles) {
+                    allTitles.mapNotNull { LiveMatch.of(it, matchBase) }
+                        .flatMap { listOfNotNull(it.homeCrest, it.awayCrest) }
+                        .groupingBy { it }.eachCount()
+                        .maxByOrNull { it.value }
+                        ?.takeIf { it.value >= 2 }?.key
+                }
+                FolderTitle(folder = folder, collectionTitle = uiState.collectionTitle, clubCrest = clubCrest, modifier = Modifier.padding(bottom = 4.dp))
                 // Nothing focused yet in a list of matches: the first match fills the panel.
                 val addonBaseForPanel = tab?.catalogRow?.addonBaseUrl.orEmpty()
                 val firstMatch = remember(titles.firstOrNull()?.id) {
@@ -832,21 +842,39 @@ private fun FolderGridCard(
 
 /** The folder's cover (image or emoji) and name, with the collection it belongs to above it. */
 @Composable
-private fun FolderTitle(folder: CollectionFolder, collectionTitle: String, modifier: Modifier = Modifier) {
+private fun FolderTitle(folder: CollectionFolder, collectionTitle: String, modifier: Modifier = Modifier, clubCrest: String? = null) {
+    // Noble fork: the addon's live tiles (Today's Games, My Club) are portrait pictures; cropped to a square they
+    // show nothing. Today's Games gets a football and My Club its club's crest instead. Emojis are never shown.
+    val liveTile = folder.coverImageUrl?.takeIf { "/tile.svg?" in it }
+    val isToday = liveTile != null && Regex("""[?&]k=today\b""").containsMatchIn(liveTile)
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!folder.coverImageUrl.isNullOrBlank()) {
+        if (liveTile != null) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.10f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (isToday || clubCrest == null) {
+                    androidx.tv.material3.Icon(
+                        androidx.compose.material.icons.Icons.Filled.SportsSoccer,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                } else {
+                    AsyncImage(model = clubCrest, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(28.dp))
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+        } else if (!folder.coverImageUrl.isNullOrBlank()) {
             AsyncImage(
                 model = folder.coverImageUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.size(34.dp).clip(RoundedCornerShape(8.dp))
             )
-            Spacer(modifier = Modifier.width(12.dp))
-        } else if (!folder.coverEmoji.isNullOrBlank()) {
-            Text(text = folder.coverEmoji, fontSize = 26.sp)
             Spacer(modifier = Modifier.width(12.dp))
         }
         Column {
@@ -861,7 +889,7 @@ private fun FolderTitle(folder: CollectionFolder, collectionTitle: String, modif
                 )
             }
             Text(
-                text = folder.title,
+                text = folder.title.withoutEmoji(),
                 style = androidx.compose.ui.text.TextStyle(textDirection = folder.title.contentTextDirection()),
                 color = Color.White,
                 fontSize = 22.sp,
