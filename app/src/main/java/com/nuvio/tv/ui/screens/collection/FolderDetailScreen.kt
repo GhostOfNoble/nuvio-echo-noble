@@ -854,7 +854,10 @@ private fun FolderGridCard(
                 ),
                 contentAlignment = Alignment.Center
             ) {
-                val logo = item.logo ?: item.poster
+                // Wide tile: ask the addon for the bare logo, not the portrait poster card.
+                val logo = item.poster?.takeIf { "/channel.svg?" in it }
+                    ?.replace("/channel.svg?", "/channel-logo.svg?")
+                    ?: item.logo ?: item.poster
                 if (logo != null) {
                     coil3.compose.AsyncImage(
                         model = logo,
