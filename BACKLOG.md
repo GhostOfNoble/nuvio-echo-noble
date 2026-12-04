@@ -402,3 +402,9 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - AIOMetadata addon set to Turkish: make a fresh English (UK) config.
 - Favourites tile on Mum's profile.
 - Profile photo for Mum's profile (custom avatar URL).
+
+### Home speed: cause found (4 Dec, profiled on the TV from Nabil's laptop)
+- noble.27 vs stock Echo on the Google TV Streamer: GPU 65 ms a frame vs 22 ms; CPU work is light in both.
+- Overdraw view: Mosaic's Home was 4x+ (red) edge to edge before any poster; Echo's background is 1-2x.
+- Cause: the Mosaic spotlight (radial gradient + two full-screen dims + lattice bitmap) was painted twice on Home (container background and page wash).
+- Fix on noble-28-batch: spotlight + lattice pre-drawn into one cached opaque bitmap (BlendMode.Src); Home leaves the background to the page wash. Re-measure on the TV after noble.28.
