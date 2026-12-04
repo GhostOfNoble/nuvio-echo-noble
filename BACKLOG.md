@@ -411,3 +411,12 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - 4 Dec 02:50, measured on the TV: noble.29 Home p50 32 ms (noble.27 101 ms, Echo 36 ms), janky 5.4%, GPU median 22 ms. Background overdraw now 0-1x. DONE.
 - noble.30 batch: Live thread commit 6b39aab (wide channel tiles use /channel-logo.svg; addon iptv 1.16.0 already live). Nabil said make the change 4 Dec 06:39. Test: Sports channels > Sky Sports and TNT logos sharp and filling the tile; My Club and Today's Games open in about a second.
 - Update check error (4 Dec 07:20): Mosaic's About > Check for updates showed "GitHub API error: 404", then 403. Unconfirmed guess: GitHub's unauthenticated API limit (60/hour per home IP) after many launches overnight. Proposed fix (publish a small version file with each release and read that instead of the API); Nabil chose "Leave it for now" 07:24. Revisit if it keeps happening.
+
+### From upstream: NuvioTV 1.2.0-beta.5 (seen 4 Dec 18:48; 169 commits since beta.4)
+- (S) Player: pause is honoured while buffering, and the direction of seeks is kept (#4982; 69e2d5739, 36c0914d8).
+- (S-M) Playback: retry with a fallback User-Agent when a stream answers 403/428, also for MPV and subtitles (64bd09ada, bfb71eb69). Could help IPTV links.
+- (S) Continue Watching: ignore stale episode resumes, compare completed episode order, drop a resume finished later (c894e43c5, 70f3522c8, 199c12b92).
+- (S) Add-ons: fix the crash when deleting an addon (7f7e3c6f4).
+- (S) Details: stop MDBList stutter and late watched icons (09266a242, aa5680749).
+- (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea). Only if an IPTV/addon source needs it.
+- (M) Calendar: month view, premiere badges, many follow fixes (6f35be29a and others). Our Calendar is Echo's; compare before porting.
