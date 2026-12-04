@@ -409,3 +409,4 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - Cause: the Mosaic spotlight (radial gradient + two full-screen dims + lattice bitmap) was painted twice on Home (container background and page wash).
 - Fix on noble-28-batch: spotlight + lattice pre-drawn into one cached opaque bitmap (BlendMode.Src); Home leaves the background to the page wash. Re-measure on the TV after noble.28.
 - 4 Dec 02:50, measured on the TV: noble.29 Home p50 32 ms (noble.27 101 ms, Echo 36 ms), janky 5.4%, GPU median 22 ms. Background overdraw now 0-1x. DONE.
+- noble.30 batch: Live thread commit 6b39aab (wide channel tiles use /channel-logo.svg; addon iptv 1.16.0 already live). Nabil said make the change 4 Dec 06:39. Test: Sports channels > Sky Sports and TNT logos sharp and filling the tile; My Club and Today's Games open in about a second.
