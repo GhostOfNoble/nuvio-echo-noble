@@ -79,8 +79,11 @@ fun PlaybackIntroHost() {
             context = hostView.context,
             totalMs = NightPortalMs,
             soundRes = timeline.soundRes,
-            // Noble fork: N1's strike (1.75 s into the file) lands as the gold spark flares (3.2 s x 2400/3800 = 2.02 s).
+            // Noble fork (4 Dec, G1): the hits (0.10 s and 0.25 s into the file) land on the play pop (1750 x 2400/3800
+            // = 1.105 s) and the glint (2000 x 2400/3800 = 1.263 s). The sound fades with the picture.
             soundDelayMs = MOSAIC_NIGHT_DELAY_MS,
+            soundFadeFromMs = NightPortalFadeFromMs,
+            soundFadeToMs = NightPortalFadeToMs,
             makeRenderer = { PortalRenderer(it, night = true, totalMs = NightPortalMs) }
         ) { PlaybackIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -90,8 +93,8 @@ fun PlaybackIntroHost() {
 
 private const val INTRO_TAG = "NuvioIntro"
 private const val WATCHDOG_EXTRA_MS = 2_500L
-/** Gold spark flare (2021 ms into the 2.4 s Night Portal) minus where N1's strike sits in its file (1750 ms). */
-private const val MOSAIC_NIGHT_DELAY_MS = 270L
+/** The play pop (1105 ms into the 2.4 s Night Portal) minus where G1's first hit sits in its file (100 ms). */
+private const val MOSAIC_NIGHT_DELAY_MS = 1006L
 /** Where "nuvio" ends inside its image (its right edge is clear), and "echo"'s height and gap as parts of the word's. */
 private const val WORD_INK_RIGHT = 0.971f
 private const val ECHO_HEIGHT = 0.30f
@@ -115,6 +118,9 @@ internal class IntroSurfaceView(
     private val soundRes: Int?,
     /** How long after the first frame the sound starts. */
     private val soundDelayMs: Long = 0L,
+    /** Noble fork (4 Dec): the sound fades out over this window (ms on the intro's clock), with the picture's fade. */
+    private val soundFadeFromMs: Float = totalMs - 300f,
+    private val soundFadeToMs: Float = totalMs,
     private val makeRenderer: (Resources) -> IntroFrame,
     private val onFinished: () -> Unit
 ) : SurfaceView(context), SurfaceHolder.Callback {
@@ -162,9 +168,8 @@ internal class IntroSurfaceView(
             val t = (frameTimeNanos - startNanos) / 1_000_000f
             drawFrame(t)
             // Noble fork (Nabil, 3 Dec): the sound fades out with the picture instead of ringing on under the film.
-            val fadeFrom = totalMs - SOUND_FADE_MS
-            if (t >= fadeFrom) {
-                val v = (1f - (t - fadeFrom) / SOUND_FADE_MS).coerceIn(0f, 1f)
+            if (t >= soundFadeFromMs) {
+                val v = (1f - (t - soundFadeFromMs) / (soundFadeToMs - soundFadeFromMs).coerceAtLeast(1f)).coerceIn(0f, 1f)
                 synchronized(lock) { sound?.let { runCatching { it.setVolume(v, v) } } }
             }
             if (t >= totalMs) {
@@ -245,8 +250,6 @@ internal class IntroSurfaceView(
         const val TAG = INTRO_TAG
         /** Over 1.5 vsyncs at 60 Hz: a frame was skipped. */
         const val LATE_FRAME_NANOS = 25_000_000L
-        // Short enough that the Night Portal's strike (2.02 s of 2.4 s) has landed before the fade starts.
-        const val SOUND_FADE_MS = 300f
     }
 
     private fun drawFrame(t: Float) {
@@ -285,12 +288,12 @@ internal class IntroTimeline(val seconds: Int) {
     val totalMs = 5000f * scale
 
     /**
-     * Noble fork (1 Dec 2026): Mosaic's short Night Portal sting, N1, one file for every length
-     * (scripts/intro/mosaic: `python3 short_night.py <outdir>`, then
-     * `ffmpeg -i short-n1.wav -c:a aac -b:a 160k mosaic_night.m4a`).
+     * Noble fork (4 Dec 2026): Mosaic's two-hit sting, G1, shared with the launch Portal
+     * (scripts/intro/mosaic: `python3 twohit4.py <outdir>`, then
+     * `ffmpeg -i twohit-g1.wav -c:a aac -b:a 160k mosaic_sting.m4a`).
      */
     val soundRes: Int
-        get() = R.raw.mosaic_night
+        get() = R.raw.mosaic_sting
 }
 
 /** Draws one frame of the intro at time [t] (ms). Positions are fractional: nothing snaps. */

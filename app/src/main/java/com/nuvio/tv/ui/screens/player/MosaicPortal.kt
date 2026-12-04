@@ -38,10 +38,14 @@ import kotlin.math.sqrt
  * Noble fork (1 Dec 2026): the Mosaic intros, drawn from the brand sheet (mosaic-brand-final.html) on a 1600 x 900
  * stage scaled to the screen.
  *
- * - [night] false, "Portal" (app launch, 4.2 s): on Majorelle deep, a gold line draws two squares that lock into an
- *   8-point star, the play button pops, MOSAIC fades in beneath, then the star opens to black.
- * - [night] true, "Night Portal" (first play of a film or show, 3.8 s): on black, the star draws, fills Majorelle deep
- *   and shows the play button, then closes like an iris to a gold spark and goes to black.
+ * - [night] false, "Portal" (app launch, 3.8 s): on Majorelle deep, a gold line draws two squares that lock into an
+ *   8-point star, the play button pops, MOSAIC rises beneath, then the whole picture fades to black.
+ * - [night] true, "Night Portal" (first play of a film or show, designed at 3.8 s, played at 2.4 s): on black, the star
+ *   draws, fills Majorelle deep and shows the play button, glints, then fades to black.
+ *
+ * Noble fork (4 Dec, Nabil picked the G1 two-hit sting): the sting's two hits land on the play button's pop and on
+ * MOSAIC rising (launch) or the glint (Night). The logo no longer flies out or closes like an iris; the picture fades
+ * to black instead, and the sound fades with it.
  *
  * Both end on pure black. [totalMs] stretches or shrinks the design to the intro's length.
  */
@@ -53,16 +57,16 @@ internal class PortalRenderer(
     private val variant: com.nuvio.tv.ui.theme.MosaicVariant = com.nuvio.tv.ui.theme.Mosaic.variant
 ) : IntroFrame {
     private val designMs = if (night) NIGHT_MS else LAUNCH_MS
+    private val fadeStart = if (night) NIGHT_FADE_START else LAUNCH_FADE_START
+    private val fadeEnd = if (night) NIGHT_FADE_END else LAUNCH_FADE_END
     private val cy = if (night) 450f else 400f
     private val marcellus: Typeface? = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
         runCatching { resources.getFont(R.font.marcellus_regular) }.getOrNull()
     } else null
 
     private val easeInOutCss = PathInterpolator(0.42f, 0f, 0.58f, 1f)
-    private val easeOutCss = PathInterpolator(0f, 0f, 0.58f, 1f)
     private val eOut = PathInterpolator(0.2f, 0.7f, 0.2f, 1f)
     private val eInOut = PathInterpolator(0.65f, 0f, 0.35f, 1f)
-    private val eIn = PathInterpolator(0.6f, 0f, 0.9f, 0.4f)
     private val eBack = PathInterpolator(0.3f, 1.5f, 0.5f, 1f)
 
     private val square = Path().apply {
@@ -119,14 +123,6 @@ internal class PortalRenderer(
         })
         this.shader = shader
     }
-    private val sparkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        shader = RadialGradient(
-            0f, 0f, 60f,
-            intArrayOf(0xFFFFF4D0.toInt(), 0xFFFFD887.toInt(), 0x00FFD887),
-            floatArrayOf(0f, 0.4f, 1f),
-            Shader.TileMode.CLAMP
-        )
-    }
     private val blackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK }
     private val starPath = Path()
     private val playPath = Path()
@@ -154,74 +150,39 @@ internal class PortalRenderer(
         if (night) drawNight(canvas, time) else drawLaunch(canvas, time)
         canvas.restore()
 
-        if (!night) drawFilm(canvas, time, w, h, s, oy)
+        // The whole picture fades to black.
+        val fade = ((time - fadeStart) / (fadeEnd - fadeStart)).coerceIn(0f, 1f)
+        if (fade > 0f) {
+            blackPaint.alpha = (255 * fade).toInt()
+            canvas.drawRect(0f, 0f, w, h, blackPaint)
+        }
         // Pure black at the very end, whatever the screen.
         if (time >= designMs - 100f) canvas.drawColor(android.graphics.Color.BLACK)
     }
 
     private fun drawLaunch(canvas: Canvas, t: Float) {
-        // The logo flies out: bigger, turning, fading (3150 ms, 900 ms).
-        val out = eIn.at(t, 3150f, 900f)
-        val logoAlpha = 1f - out
-        if (logoAlpha > 0f) {
-            canvas.save()
-            canvas.translate(800f, cy)
-            canvas.rotate(22f * out)
-            canvas.scale(1f + 2.2f * out, 1f + 2.2f * out)
-            canvas.translate(-800f, -cy)
-            drawLock(canvas, t, glowAt = 2050f, glowMs = 650f, alpha = logoAlpha)
-            drawPlay(canvas, eBack.at(t, 1600f, 380f), size = 92f, alpha = logoAlpha)
-            canvas.restore()
-        }
-        // MOSAIC rises in (1750 ms, 700 ms) and fades (3000 ms, 350 ms).
-        val wordIn = eOut.at(t, 1750f, 700f)
-        val wordOut = eOut.at(t, 3000f, 350f)
-        val wordAlpha = wordIn * (1f - wordOut)
-        if (wordAlpha > 0f) {
-            wordPaint.alpha = (255 * wordAlpha).toInt()
+        drawLock(canvas, t, glowAt = 2050f, glowMs = 650f, alpha = 1f)
+        // Hit 1: the play button pops (1600 ms).
+        drawPlay(canvas, eBack.at(t, 1600f, 380f), size = 92f, alpha = 1f)
+        // Hit 2: MOSAIC rises in (1750 ms, 500 ms) and stays until the fade.
+        val wordIn = eOut.at(t, 1750f, 500f)
+        if (wordIn > 0f) {
+            wordPaint.alpha = (255 * wordIn).toInt()
             canvas.drawText("MOSAIC", 812f, 748f + 24f * (1f - wordIn), wordPaint)
         }
     }
 
     private fun drawNight(canvas: Canvas, t: Float) {
-        // The logo closes like an iris: smaller, turning back (2550 ms, 750 ms).
-        val close = eIn.at(t, 2550f, 750f)
-        val scale = 1f - close
-        if (scale > 0.001f) {
-            canvas.save()
-            canvas.translate(800f, cy)
-            canvas.rotate(-135f * close)
-            canvas.scale(scale, scale)
-            canvas.translate(-800f, -cy)
-            val fill = eOut.at(t, 1500f, 450f)
-            if (fill > 0f) {
-                star(starPath, 800f, cy, H * SQRT2)
-                starFillPaint.alpha = (255 * fill).toInt()
-                canvas.drawPath(starPath, starFillPaint)
-            }
-            drawLock(canvas, t, glowAt = 2000f, glowMs = 600f, alpha = 1f)
-            drawPlay(canvas, eBack.at(t, 1750f, 380f), size = 96f, alpha = 1f)
-            canvas.restore()
+        val fill = eOut.at(t, 1500f, 450f)
+        if (fill > 0f) {
+            star(starPath, 800f, cy, H * SQRT2)
+            starFillPaint.alpha = (255 * fill).toInt()
+            canvas.drawPath(starPath, starFillPaint)
         }
-        // The gold spark (3150 ms, 700 ms): up to 1.4x and bright at 35%, then down to nothing.
-        val sp = ((t - 3150f) / 700f)
-        if (sp in 0f..1f) {
-            val e = easeOutCss.getInterpolation(sp)
-            val (sc, op) = if (e < 0.35f) {
-                val k = e / 0.35f
-                1.4f * k to k
-            } else {
-                val k = (e - 0.35f) / 0.65f
-                (1.4f + (0.2f - 1.4f) * k) to (1f - k)
-            }
-            canvas.save()
-            canvas.translate(800f, cy)
-            canvas.scale(sc, sc)
-            sparkPaint.alpha = (255 * op.coerceIn(0f, 1f)).toInt()
-            canvas.drawCircle(0f, 0f, 60f, sparkPaint)
-            canvas.restore()
-        }
-        if (t >= 3600f) canvas.drawColor(android.graphics.Color.BLACK)
+        // Hit 2: the glint (2000 ms).
+        drawLock(canvas, t, glowAt = 2000f, glowMs = 600f, alpha = 1f)
+        // Hit 1: the play button pops (1750 ms).
+        drawPlay(canvas, eBack.at(t, 1750f, 380f), size = 96f, alpha = 1f)
     }
 
     /** The two squares: the first draws from its start, the second back from its end, then turns 45° to lock. */
@@ -267,32 +228,19 @@ internal class PortalRenderer(
         canvas.restore()
     }
 
-    /** Portal's end: black through a star that opens from the logo's centre until it covers the screen. */
-    private fun drawFilm(canvas: Canvas, t: Float, w: Float, h: Float, s: Float, oy: Float) {
-        val p = (t - 3100f) / 1000f
-        if (p < 0f) return
-        val e = eIn.getInterpolation(p.coerceIn(0f, 1f))
-        val r0 = H * SQRT2 * s
-        val (r, opacity) = if (e < 0.08f) {
-            val k = e / 0.08f
-            (r0 * (0.2f + 0.1f * k)) to k
-        } else {
-            val k = (e - 0.08f) / 0.92f
-            (r0 * 0.3f + (w * 1.6f - r0 * 0.3f) * k) to 1f
-        }
-        star(starPath, w / 2f, oy + cy * s, r)
-        blackPaint.alpha = (255 * opacity.coerceIn(0f, 1f)).toInt()
-        canvas.drawPath(starPath, blackPaint)
-    }
-
     private fun PathInterpolator.at(t: Float, start: Float, duration: Float): Float {
         val x = ((t - start) / duration).coerceIn(0f, 1f)
         return getInterpolation(x)
     }
 
     private companion object {
-        const val LAUNCH_MS = 4200f
+        const val LAUNCH_MS = 3800f
         const val NIGHT_MS = 3800f
+        /** The fade to black, on each design's own clock. */
+        const val LAUNCH_FADE_START = 2700f
+        const val LAUNCH_FADE_END = 3700f
+        const val NIGHT_FADE_START = 2300f
+        const val NIGHT_FADE_END = 3500f
         /** Half a square's side on the stage. */
         const val H = 150f
         val SQRT2 = sqrt(2f)
@@ -349,10 +297,12 @@ fun LaunchIntroHost() {
         val intro = IntroSurfaceView(
             context = hostView.context,
             totalMs = PortalLaunchMs,
-            // Noble fork (Nabil signed off L1, 1 Dec): the long oud run; its strike (2.95 s into the file) lands as the
-            // logo flies out (3.15 s). scripts/intro/mosaic/long_sting.py.
-            soundRes = com.nuvio.tv.R.raw.mosaic_launch,
-            soundDelayMs = 200L,
+            // Noble fork (4 Dec, Nabil picked G1): the two-hit sting (hits 0.10 s and 0.25 s into the file) lands on the
+            // play button's pop (1.60 s) and MOSAIC rising (1.75 s). scripts/intro/mosaic/twohit4.py, g1.
+            soundRes = com.nuvio.tv.R.raw.mosaic_sting,
+            soundDelayMs = 1500L,
+            soundFadeFromMs = 2700f,
+            soundFadeToMs = 3700f,
             makeRenderer = { PortalRenderer(it, night = false, variant = com.nuvio.tv.ui.theme.MosaicLastVariant.load(hostView.context)) }
         ) { LaunchIntroState.finish() }
         content?.addView(intro, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -360,6 +310,9 @@ fun LaunchIntroHost() {
     }
 }
 
-internal const val PortalLaunchMs = 4200f
-/** Noble fork (1 Dec): the Night Portal's design (3.8 s) played faster, at 2.4 s, with the short N1 sting. */
+internal const val PortalLaunchMs = 3800f
+/** Noble fork (1 Dec): the Night Portal's design (3.8 s) played faster, at 2.4 s. */
 internal const val NightPortalMs = 2400f
+/** The Night Portal's fade to black (design 2300-3500 ms) on the 2.4 s clock: the sound fades over the same window. */
+internal const val NightPortalFadeFromMs = 2300f * NightPortalMs / 3800f
+internal const val NightPortalFadeToMs = 3500f * NightPortalMs / 3800f
