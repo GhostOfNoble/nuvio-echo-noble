@@ -1033,7 +1033,10 @@ internal fun NewLookHomeContent(
             }
             .then(
                 when {
-                    // Noble fork: Mosaic's page is the Majorelle spotlight rather than near-black.
+                    // Noble fork: Mosaic's page is the Majorelle spotlight rather than near-black. With the ambient
+                    // background on, the page wash below already paints it, so it isn't painted twice (noble.27
+                    // profile: Home's background was 4+ layers deep and the TV's GPU took ~65 ms a frame).
+                    com.nuvio.tv.ui.theme.isMosaic && settings.homeAmbientBackground -> Modifier
                     com.nuvio.tv.ui.theme.isMosaic -> Modifier.mosaicSpotlight()
                     settings.homeAmbientBackground -> Modifier.background(PageBase)
                     else -> Modifier.background(PageGradient)

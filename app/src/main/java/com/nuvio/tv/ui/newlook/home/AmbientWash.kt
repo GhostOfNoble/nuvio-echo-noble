@@ -12,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import com.nuvio.tv.ui.theme.zelligeWatermark
+import com.nuvio.tv.ui.theme.mosaicSpotlight
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,12 +100,9 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
     val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
         // Noble fork (noble.25 speed test): its own layer, so the page scrolling over it never redraws it.
-        modifier = modifier.then(androidx.compose.ui.Modifier.graphicsLayer()).drawBehind {
-            // Noble fork: Mosaic keeps every page in the brand blue, so the artwork's colours aren't drawn at all.
-            if (mosaic) {
-                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
-                return@drawBehind
-            }
+        // Noble fork: Mosaic keeps every page in the brand blue, so the artwork's colours aren't drawn at all; the
+        // spotlight and lattice are one pre-drawn bitmap (see mosaicSpotlight).
+        modifier = if (mosaic) modifier.mosaicSpotlight() else modifier.then(androidx.compose.ui.Modifier.graphicsLayer()).drawBehind {
             val dst = IntSize(size.width.roundToInt(), size.height.roundToInt())
             // Read only here: the crossfade redraws the page's background, it never recomposes it.
             val alpha = fade.value
@@ -115,7 +112,7 @@ internal fun AmbientPageWash(url: String?, modifier: Modifier = Modifier) {
             shown?.let {
                 drawImage(it, IntOffset.Zero, IntSize(it.width, it.height), IntOffset.Zero, dst, alpha = alpha, filterQuality = FilterQuality.Low)
             }
-        }.then(if (mosaic) Modifier.zelligeWatermark(alpha = com.nuvio.tv.ui.theme.MosaicPageLatticeAlpha) else Modifier)
+        }
     )
 }
 
@@ -132,11 +129,7 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
     }
     val mosaic = com.nuvio.tv.ui.theme.isMosaic
     Box(
-        modifier = modifier.drawBehind {
-            if (mosaic) {
-                with(com.nuvio.tv.ui.theme.Mosaic) { drawMajorelleSpotlight() }
-                return@drawBehind
-            }
+        modifier = if (mosaic) modifier.mosaicSpotlight() else modifier.drawBehind {
             drawRect(
                 brush = Brush.linearGradient(
                     colors = colors,
@@ -151,7 +144,7 @@ internal fun StaticHomePaletteWash(palette: List<Int>, modifier: Modifier = Modi
                     1f to Color.Black.copy(alpha = 0.82f)
                 )
             )
-        }.then(if (mosaic) Modifier.zelligeWatermark(alpha = com.nuvio.tv.ui.theme.MosaicPageLatticeAlpha) else Modifier)
+        }
     )
 }
 

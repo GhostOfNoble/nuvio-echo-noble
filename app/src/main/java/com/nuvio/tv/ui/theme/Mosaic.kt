@@ -249,47 +249,81 @@ fun MosaicStarMarker(size: Dp = 8.dp, modifier: Modifier = Modifier, color: Colo
 }
 
 /**
- * A very faint zellige lattice behind a page (Mosaic only): stars on a grid, cream at a few percent. Built once per
- * size as a single path (drawWithCache), so it costs one draw call a frame.
+ * A very faint zellige lattice behind a page (Mosaic only): stars on a grid, cream at a few percent. Drawn once per
+ * size into a bitmap, so a frame only copies it.
  */
 @Composable
 fun Modifier.zelligeWatermark(spacing: Dp = 72.dp, alpha: Float = 0.045f): Modifier {
     if (!isMosaic) return this
     return drawWithCache {
-        val step = spacing.toPx()
-        val radius = step * 0.36f
-        val path = Path()
-        var row = 0
-        var y = 0f
-        while (y < size.height + step) {
-            var x = if (row % 2 == 0) 0f else step / 2f
-            while (x < size.width + step) {
-                path.addPath(zelligeStarOutline(Offset(x, y), radius))
-                x += step
-            }
-            y += step / 2f
-            row++
-        }
-        val stroke = Stroke(width = 1.dp.toPx())
-        // Noble fork (noble.25 speed test: Home scrolled at ~11 fps): the lattice is a few hundred stroked stars, so
-        // it's drawn once into a bitmap for this size and every frame after only copies the bitmap.
-        val w = size.width.toInt().coerceAtLeast(1)
-        val h = size.height.toInt().coerceAtLeast(1)
-        val bitmap = androidx.compose.ui.graphics.ImageBitmap(w, h)
-        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
-            this, layoutDirection, androidx.compose.ui.graphics.Canvas(bitmap), size
-        ) {
-            drawPath(path, Mosaic.Cream, alpha = alpha, style = stroke)
-        }
+        val bitmap = MosaicPageCache.bitmap(this, spotlight = false, spacing = spacing, latticeAlpha = alpha)
         onDrawBehind { drawImage(bitmap) }
     }
 }
 
-/** A page background in the deep Majorelle spotlight with the faint zellige lattice over it. */
+/**
+ * A page background in the deep Majorelle spotlight with the faint zellige lattice over it.
+ *
+ * Noble fork (noble.27 profile on the Google TV Streamer, 4 Dec): the TV's GPU took ~65 ms a frame on Home against
+ * ~22 ms for stock Echo, and the overdraw view showed every pixel painted 4+ times before any poster. The spotlight
+ * was a radial gradient, two full-screen dims and a lattice bitmap (four full-screen passes), and Home drew it twice
+ * (its own background and the page wash). Now the whole background is one opaque bitmap, drawn once per frame
+ * without blending.
+ */
 @Composable
-fun Modifier.mosaicSpotlight(): Modifier = this.then(
-    Modifier.drawBehind { with(Mosaic) { drawMajorelleSpotlight() } }
-).zelligeWatermark(alpha = MosaicPageLatticeAlpha)
+fun Modifier.mosaicSpotlight(spacing: Dp = 72.dp, latticeAlpha: Float = MosaicPageLatticeAlpha): Modifier =
+    this.then(
+        Modifier.drawWithCache {
+            val bitmap = MosaicPageCache.bitmap(this, spotlight = true, spacing = spacing, latticeAlpha = latticeAlpha)
+            onDrawBehind { drawImage(bitmap, blendMode = androidx.compose.ui.graphics.BlendMode.Src) }
+        }
+    )
+
+/** Noble fork: the page backgrounds already drawn, by size and theme (a couple of page sizes are in use at once). */
+private object MosaicPageCache {
+    private data class Key(val w: Int, val h: Int, val spotlight: Boolean, val variant: MosaicVariant, val step: Float, val alpha: Float)
+    private const val MAX = 3
+    private val entries = LinkedHashMap<Key, androidx.compose.ui.graphics.ImageBitmap>(MAX, 0.75f, true)
+
+    fun bitmap(
+        scope: androidx.compose.ui.draw.CacheDrawScope,
+        spotlight: Boolean,
+        spacing: Dp,
+        latticeAlpha: Float
+    ): androidx.compose.ui.graphics.ImageBitmap = with(scope) {
+        val w = size.width.toInt().coerceAtLeast(1)
+        val h = size.height.toInt().coerceAtLeast(1)
+        val step = spacing.toPx()
+        val key = Key(w, h, spotlight, Mosaic.variant, step, latticeAlpha)
+        synchronized(entries) { entries[key] }?.let { return it }
+        val bitmap = androidx.compose.ui.graphics.ImageBitmap(w, h)
+        val drawSize = androidx.compose.ui.geometry.Size(w.toFloat(), h.toFloat())
+        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+            this, layoutDirection, androidx.compose.ui.graphics.Canvas(bitmap), drawSize
+        ) {
+            if (spotlight) with(Mosaic) { drawMajorelleSpotlight() }
+            val radius = step * 0.36f
+            val path = Path()
+            var row = 0
+            var y = 0f
+            while (y < drawSize.height + step) {
+                var x = if (row % 2 == 0) 0f else step / 2f
+                while (x < drawSize.width + step) {
+                    path.addPath(zelligeStarOutline(Offset(x, y), radius))
+                    x += step
+                }
+                y += step / 2f
+                row++
+            }
+            drawPath(path, Mosaic.Cream, alpha = latticeAlpha, style = Stroke(width = 1.dp.toPx()))
+        }
+        synchronized(entries) {
+            entries[key] = bitmap
+            while (entries.size > MAX) entries.remove(entries.keys.first())
+        }
+        bitmap
+    }
+}
 
 /** The lattice as Watchlist and Calendar showed it: 4.5 % under their 42 % dim. */
 internal const val MosaicPageLatticeAlpha = 0.026f
