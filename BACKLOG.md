@@ -418,5 +418,5 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - (S) Continue Watching: ignore stale episode resumes, compare completed episode order, drop a resume finished later (c894e43c5, 70f3522c8, 199c12b92).
 - (S) Add-ons: fix the crash when deleting an addon (7f7e3c6f4).
 - (S) Details: stop MDBList stutter and late watched icons (09266a242, aa5680749).
-- (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea). Only if an IPTV/addon source needs it.
+- PARKED (Nabil, 4 Dec 22:15: no use for it) (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea).
 - (M) Calendar: month view, premiere badges, many follow fixes (6f35be29a and others). Our Calendar is Echo's; compare before porting.
