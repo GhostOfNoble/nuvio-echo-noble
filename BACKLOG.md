@@ -408,3 +408,4 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - Overdraw view: Mosaic's Home was 4x+ (red) edge to edge before any poster; Echo's background is 1-2x.
 - Cause: the Mosaic spotlight (radial gradient + two full-screen dims + lattice bitmap) was painted twice on Home (container background and page wash).
 - Fix on noble-28-batch: spotlight + lattice pre-drawn into one cached opaque bitmap (BlendMode.Src); Home leaves the background to the page wash. Re-measure on the TV after noble.28.
+- 4 Dec 02:50, measured on the TV: noble.29 Home p50 32 ms (noble.27 101 ms, Echo 36 ms), janky 5.4%, GPU median 22 ms. Background overdraw now 0-1x. DONE.
