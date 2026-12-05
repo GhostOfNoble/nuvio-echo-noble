@@ -3259,4 +3259,7 @@
         <item quantity="one">Added %1$d avatar</item>
         <item quantity="other">Added %1$d avatars</item>
     </plurals>
+    <string name="noble_mark_watched_up_to_here">Mark watched up to here</string>
+    <string name="noble_mark_season_watched">Mark season as watched</string>
+    <string name="noble_mark_season_unwatched">Mark season as unwatched</string>
 </resources>

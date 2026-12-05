@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.runtime.Composable
@@ -152,7 +153,12 @@ internal fun EpisodesPanel(
     onPlayTrailer: (com.nuvio.tv.domain.model.MetaTrailer) -> Unit,
     onClose: () -> Unit,
     /** Focus has landed on an episode (its sources are warmed once focus rests there). */
-    onEpisodeFocused: (Video) -> Unit = {}
+    onEpisodeFocused: (Video) -> Unit = {},
+    /** Noble fork (5 Dec): hold an episode for "Mark watched up to here", hold a season for "Mark season as watched". */
+    onMarkWatchedUpTo: (Video) -> Unit = {},
+    onMarkSeasonWatched: (Int) -> Unit = {},
+    onMarkSeasonUnwatched: (Int) -> Unit = {},
+    isSeasonFullyWatched: (Int) -> Boolean = { false }
 ) {
     val seasons = remember(meta.videos, trailers.isNotEmpty()) {
         meta.videos.mapNotNull { it.season }.distinct().sortedWith(compareBy { if (it == 0) Int.MAX_VALUE else it }) +
@@ -164,6 +170,9 @@ internal fun EpisodesPanel(
     }
     var season by remember { mutableStateOf(state.selectedSeason.takeIf { it in seasons } ?: seasons.firstOrNull() ?: 1) }
     var menuFor by remember { mutableStateOf<Video?>(null) }
+    var seasonMenuFor by remember { mutableStateOf<Int?>(null) }
+    val seasonFocus = remember { HashMap<Int, FocusRequester>() }
+    fun seasonRequester(s: Int) = seasonFocus.getOrPut(s) { FocusRequester() }
     var menuAnchor by remember { mutableStateOf(Rect.Zero) }
     var reviewsFor by remember { mutableStateOf<Video?>(null) }
     var refocusEpisode by remember { mutableStateOf<String?>(null) }
@@ -172,7 +181,7 @@ internal fun EpisodesPanel(
     val totalEpisodes = remember(meta.videos) { meta.videos.count { (it.season ?: 0) > 0 } }
     val seasonCount = seasons.count { it > 0 }
 
-    BackHandler(enabled = menuFor == null && reviewsFor == null) { onClose() }
+    BackHandler(enabled = menuFor == null && reviewsFor == null && seasonMenuFor == null) { onClose() }
     BackHandler(enabled = reviewsFor != null && menuFor == null) {
         refocusEpisode = reviewsFor?.id
         reviewsFor = null
@@ -181,11 +190,14 @@ internal fun EpisodesPanel(
         refocusEpisode = menuFor?.id
         menuFor = null
     }
+    BackHandler(enabled = seasonMenuFor != null) {
+        val s = seasonMenuFor
+        seasonMenuFor = null
+        s?.let { runCatching { seasonRequester(it).requestFocus() } }
+    }
 
     val episodes = bySeason[season].orEmpty()
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    val seasonFocus = remember { HashMap<Int, FocusRequester>() }
-    fun seasonRequester(s: Int) = seasonFocus.getOrPut(s) { FocusRequester() }
     val seasonListState = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(Unit) {
         // The next episode may be far down the list: bring it in first, since only built rows can take focus.
@@ -264,7 +276,7 @@ internal fun EpisodesPanel(
     }
 
     PanelFrame {
-        Row(Modifier.fillMaxSize().alpha(if (menuFor != null) 0.3f else 1f)) {
+        Row(Modifier.fillMaxSize().alpha(if (menuFor != null || seasonMenuFor != null) 0.3f else 1f)) {
             Column(
                 modifier = Modifier.width(272.dp).fillMaxHeight().padding(start = 32.dp, top = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -306,6 +318,7 @@ internal fun EpisodesPanel(
                                         focused = f
                                         if (f && reviewsFor == null && !steppingSeason) season = s
                                     },
+                                    onLongClick = if (s == TRAILERS_TAB) null else ({ seasonMenuFor = s }),
                                     onClick = {
                                         val first = if (s == TRAILERS_TAB) trailerFocusId(0).takeIf { trailers.isNotEmpty() }
                                             else bySeason[s]?.firstOrNull()?.id
@@ -374,6 +387,18 @@ internal fun EpisodesPanel(
                 }
             }
         }
+        seasonMenuFor?.let { s ->
+            val fully = isSeasonFullyWatched(s)
+            SeasonHoldMenu(
+                season = s,
+                fullyWatched = fully,
+                onToggle = {
+                    seasonMenuFor = null
+                    if (fully) onMarkSeasonUnwatched(s) else onMarkSeasonWatched(s)
+                    runCatching { seasonRequester(s).requestFocus() }
+                }
+            )
+        }
         menuFor?.let { video ->
             val upcoming = upcomingReminder(meta, video)
             EpisodeHoldMenu(
@@ -401,6 +426,11 @@ internal fun EpisodesPanel(
                 onAddToBin = {
                     menuFor = null
                     onAddToBin()
+                },
+                onMarkWatchedUpTo = {
+                    refocusEpisode = video.id
+                    menuFor = null
+                    onMarkWatchedUpTo(video)
                 }
             )
         }
@@ -759,7 +789,8 @@ private fun EpisodeHoldMenu(
     onPlay: () -> Unit,
     onRate: (TitleRating) -> Unit,
     onReviews: () -> Unit,
-    onAddToBin: () -> Unit
+    onAddToBin: () -> Unit,
+    onMarkWatchedUpTo: () -> Unit = {}
 ) {
     val density = LocalDensity.current
     val first = remember { FocusRequester() }
@@ -812,12 +843,54 @@ private fun EpisodeHoldMenu(
         HoldItem(stringResource(R.string.nd_hold_not_for_me), current == TitleRating.DISLIKE, null, { onRate(TitleRating.DISLIKE) }) { c ->
             DetailGlyphIcon(DetailGlyph.THUMB_DOWN, current == TitleRating.DISLIKE, c, 17.dp)
         }
+        if (!upcoming) {
+            // Noble fork (5 Dec): this episode and everything before it, for shows watched somewhere else.
+            HoldItem(stringResource(R.string.noble_mark_watched_up_to_here), false, null, onMarkWatchedUpTo) { c ->
+                Icon(Icons.Filled.Check, null, tint = c, modifier = Modifier.size(18.dp))
+            }
+        }
         Box(Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.12f)))
         HoldItem(stringResource(R.string.nd_bin_picker_title), false, null, onAddToBin) { c ->
             Icon(Icons.AutoMirrored.Filled.List, null, tint = c, modifier = Modifier.size(17.dp))
         }
         HoldItem(stringResource(R.string.nd_hold_reviews), false, null, onReviews) { c ->
             Icon(Icons.Outlined.ChatBubbleOutline, null, tint = c, modifier = Modifier.size(17.dp))
+        }
+    }
+}
+
+/** Noble fork (5 Dec): holding OK on a season: mark the whole season watched (or unwatched when it already is). */
+@Composable
+private fun SeasonHoldMenu(season: Int, fullyWatched: Boolean, onToggle: () -> Unit) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(season) {
+        repeat(5) {
+            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            delay(40)
+        }
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+        Column(
+            modifier = Modifier
+                .padding(start = 300.dp)
+                .width(260.dp)
+                .detailGlassPanel(shape, strength = 1.6f)
+                .ignoreHeldSelect()
+                .trapDpadFocus()
+                .focusGroup()
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                if (season == 0) stringResource(R.string.nd_panel_specials) else stringResource(R.string.nd_panel_season, season),
+                color = NdText3, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp)
+            )
+            HoldItem(
+                stringResource(if (fullyWatched) R.string.noble_mark_season_unwatched else R.string.noble_mark_season_watched),
+                false, first, onToggle
+            ) { c -> Icon(Icons.Filled.Check, null, tint = c, modifier = Modifier.size(18.dp)) }
         }
     }
 }

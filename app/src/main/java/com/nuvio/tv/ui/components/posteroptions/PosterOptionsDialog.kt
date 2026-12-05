@@ -49,7 +49,11 @@ fun PosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    /** Noble fork (noble.30 test): a live channel has nothing to add to a library or mark watched. */
+    isLive: Boolean = false,
+    isFavourite: Boolean = false,
+    onToggleFavourite: (() -> Unit)? = null
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -72,10 +76,25 @@ fun PosterOptionsDialog(
                 contentColor = NuvioTheme.colors.TextPrimary
             )
         ) {
-            Text(stringResource(R.string.cw_action_go_to_details))
+            Text(stringResource(if (isLive) R.string.noble_hold_play else R.string.cw_action_go_to_details))
         }
 
-        Button(
+        if (isLive) {
+            if (onToggleFavourite != null) {
+                Button(
+                    onClick = onToggleFavourite,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.colors(
+                        containerColor = NuvioTheme.colors.BackgroundCard,
+                        contentColor = NuvioTheme.colors.TextPrimary
+                    )
+                ) {
+                    Text(stringResource(if (isFavourite) R.string.noble_hold_favourite_remove else R.string.noble_hold_favourite_add))
+                }
+            }
+        }
+
+        if (!isLive) Button(
             onClick = onToggleLibrary,
             enabled = !isLibraryPending,
             modifier = Modifier.fillMaxWidth(),
@@ -97,7 +116,7 @@ fun PosterOptionsDialog(
             )
         }
 
-        if (isMovie || isSeries) {
+        if (!isLive && (isMovie || isSeries)) {
             Button(
                 onClick = onToggleWatched,
                 enabled = !isWatchedPending,
@@ -213,7 +232,17 @@ fun PosterOptionsHost(
         val isSeries = target.apiType.equals("series", ignoreCase = true) ||
             target.apiType.equals("tv", ignoreCase = true) ||
             target.apiType.equals("anime", ignoreCase = true)
+        val isLive = com.nuvio.tv.core.live.LiveContent.isLive(target.id, target.apiType, state.addonBaseUrl)
+        val liveChannel = if (isLive) com.nuvio.tv.core.live.LiveChannels.find(target.id) else null
         PosterOptionsDialog(
+            isLive = isLive,
+            isFavourite = liveChannel != null && com.nuvio.tv.core.live.LiveChannels.isFavourite(liveChannel.id),
+            onToggleFavourite = liveChannel?.let { channel ->
+                {
+                    com.nuvio.tv.core.live.LiveChannels.toggleFavourite(channel)
+                    controller.dismiss()
+                }
+            },
             title = target.name,
             isInLibrary = state.isInLibrary,
             isLibraryPending = state.isLibraryPending,

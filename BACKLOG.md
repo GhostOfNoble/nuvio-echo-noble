@@ -367,7 +367,7 @@ App-wide consistency (he asked when this happens)
   4. Add-ons card version + catalogue line: merge into one 13 sp line.
   5. Customise Home mock: keep button hints clear of the cards; scroll the row so the Show button is never cut off.
   Contrast passed (secondary text about 7:1 on navy cards).
-- **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl.
+- **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl. Level 3 (Nabil, 5 Dec): inside an IPTV category (e.g. Sports channels), hide and reorder channels.
 - Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
@@ -410,3 +410,27 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - Fix on noble-28-batch: spotlight + lattice pre-drawn into one cached opaque bitmap (BlendMode.Src); Home leaves the background to the page wash. Re-measure on the TV after noble.28.
 - 4 Dec 02:50, measured on the TV: noble.29 Home p50 32 ms (noble.27 101 ms, Echo 36 ms), janky 5.4%, GPU median 22 ms. Background overdraw now 0-1x. DONE.
 - noble.30 batch: Live thread commit 6b39aab (wide channel tiles use /channel-logo.svg; addon iptv 1.16.0 already live). Nabil said make the change 4 Dec 06:39. Test: Sports channels > Sky Sports and TNT logos sharp and filling the tile; My Club and Today's Games open in about a second.
+- Update check error (4 Dec 07:20): Mosaic's About > Check for updates showed "GitHub API error: 404", then 403. Unconfirmed guess: GitHub's unauthenticated API limit (60/hour per home IP) after many launches overnight. Proposed fix (publish a small version file with each release and read that instead of the API); Nabil chose "Leave it for now" 07:24. Revisit if it keeps happening.
+
+### From upstream: NuvioTV 1.2.0-beta.5 (seen 4 Dec 18:48; 169 commits since beta.4)
+- (S) Player: pause is honoured while buffering, and the direction of seeks is kept (#4982; 69e2d5739, 36c0914d8).
+- (S-M) Playback: retry with a fallback User-Agent when a stream answers 403/428, also for MPV and subtitles (64bd09ada, bfb71eb69). Could help IPTV links.
+- (S) Continue Watching: ignore stale episode resumes, compare completed episode order, drop a resume finished later (c894e43c5, 70f3522c8, 199c12b92).
+- (S) Add-ons: fix the crash when deleting an addon (7f7e3c6f4).
+- (S) Details: stop MDBList stutter and late watched icons (09266a242, aa5680749).
+- PARKED (Nabil, 4 Dec 22:15: no use for it) (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea).
+- (M) Calendar: month view, premiere badges, many follow fixes (6f35be29a and others). Our Calendar is Echo's; compare before porting.
+
+### noble.31 batch (Nabil, 5 Dec 00:08, "fix now")
+- Episodes panel (every show, IPTV or not): hold OK on an episode > "Mark watched up to here" (that episode, earlier ones in its season and all earlier seasons; specials left alone). Hold OK on a season > "Mark season as watched" (or "unwatched" when it already is). Before this, only the hero's watched toggle (whole show) existed; the ViewModel already had per-season marking, unused in this panel.
+- In-app update check: each release now also publishes version.json; the app reads .../releases/latest/download/version.json (plain download, no API limit) and falls back to the API. Cause of "GitHub API error: 403" not confirmed; likely the API's 60 requests/hour for one home connection. Our builds are prereleases by version name, so the app was on the Beta channel, which lists all releases through the API. The first update onto noble.31 still goes through the old check (or Downloader).
+
+### From noble.30 test (Nabil, 5 Dec 00:23)
+1. IPTV collection has a "Live football" card again: regression. Should be Today's Games, My Club, Sports channels; the rest of live football lives in Live TV.
+2. Channel pages: back to PORTRAIT tiles for everything (series and live), just fill the screen. Wide logo-only tiles (noble.27 concept d1bb9c4, noble.30 6b39aab) lose the names: every tile needs its channel name under/over the logo; several 4K channels share the same logo or have none.
+3. Channel order: TNT Sports 1, 2, 3, 4, 5 first, then the rest (Events channels don't belong mixed in). Sky Sports: Main Event, Premier League, Football, Arena, News, then the rest.
+4. Let him hide channels (Action, Arena, Golf, Tennis, Racing, Cricket...) and move them around himself.
+5. Hold on a channel shows "Add to library" and "Mark as watched", and "Go to details" just plays it: channel hold menu needs channel-relevant options only.
+6. Sports channels heading became a long breadcrumb ("Sports channels > Sky Sports · TV" ...) with no consistent capitals; he wants the old single heading with a sliding pill to pick the group.
+7. Holding on Home collections does nothing: Customise Home was never built (parked 2 Dec, see Customise Home item). Asked Nabil 5 Dec whether to promote it.
+Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more changes" 00:23.

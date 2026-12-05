@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -631,7 +633,7 @@ private fun FolderTabs(
     }
 
     // Noble fork (noble.26 test): a page of live channels (MBC, Rotana...) has nothing to say in the side panel (it was
-    // a grey block with the channel's name), so the channels take the whole width as wide logo tiles.
+    // a grey block with the channel's name), so the channels take the whole width.
     val channelGrid = remember(titles, matchBase) {
         titles.isNotEmpty() && titles.all {
             LiveMatch.of(it, matchBase) == null &&
@@ -642,9 +644,10 @@ private fun FolderTabs(
         val panelWidth = if (channelGrid) 0.dp else 230.dp
         val gap = if (channelGrid) 0.dp else 24.dp
         val gridWidth = maxWidth - FolderStart - panelWidth - gap - FolderEnd
-        val columns = if (channelGrid) {
-            ((gridWidth + dims.gap) / (ChannelTileMinWidth + dims.gap)).toInt().coerceIn(3, 5)
-        } else ((gridWidth + dims.gap) / (dims.posterWidth + dims.gap)).toInt().coerceAtLeast(3)
+        // Noble fork (noble.30 test): channels are portrait posters like everything else (the poster carries the
+        // channel's name); a page of channels just has no side panel, so more of them fit across.
+        val columns = if (channelGrid) ((gridWidth + dims.gap) / (ChannelTileWidth + dims.gap)).toInt().coerceAtLeast(4)
+        else ((gridWidth + dims.gap) / (dims.posterWidth + dims.gap)).toInt().coerceAtLeast(3)
         val cardWidth = (gridWidth - dims.gap * (columns - 1)) / columns
         Row(modifier = Modifier.fillMaxSize().padding(start = FolderStart, end = FolderEnd, top = FolderTop)) {
             if (!channelGrid) Column(modifier = Modifier.width(panelWidth).fillMaxHeight()) {
@@ -821,8 +824,8 @@ private fun FolderTabs(
     }
 }
 
-/** Noble fork (noble.26): the narrowest a channel tile gets in a page of channels. */
-private val ChannelTileMinWidth = 190.dp
+/** Noble fork (noble.30 test): how wide a channel tile is in a page of channels (about 7 to a row). */
+private val ChannelTileWidth = 104.dp
 
 /** A poster in the tabbed grid: Home's card, without opening out (a grid has no room for it). */
 @Composable
@@ -831,7 +834,7 @@ private fun FolderGridCard(
     width: Dp,
     watched: Boolean,
     match: LiveMatch? = null,
-    /** Noble fork (noble.26): a live channel: a wide tile with its logo whole and centred, not a cropped poster. */
+    /** Noble fork (noble.30 test): a live channel: a small portrait tile, its logo whole and its name underneath. */
     channel: Boolean = false,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -841,33 +844,43 @@ private fun FolderGridCard(
     if (channel) {
         NewLookCard(
             width = width,
-            height = width * 0.62f,
+            height = width * 1.5f,
             onClick = onClick,
             onLongClick = onLongClick,
             onFocusChanged = { if (it) onFocused() },
             modifier = modifier,
             depth = com.nuvio.tv.domain.model.CardDepthSurface.POSTERS
         ) {
-            Box(
+            Column(
                 Modifier.fillMaxSize().background(
                     androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A2F3D), Color(0xFF171A22)))
-                ),
-                contentAlignment = Alignment.Center
+                ).padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Wide tile: ask the addon for the bare logo, not the portrait poster card.
-                val logo = item.poster?.takeIf { "/channel.svg?" in it }
-                    ?.replace("/channel.svg?", "/channel-logo.svg?")
+                // The addon's channel poster is a whole picture; its bare logo fits a small tile better.
+                val logo = item.poster?.takeIf { "/channel.svg?" in it }?.replace("/channel.svg?", "/channel-logo.svg?")
                     ?: item.logo ?: item.poster
-                if (logo != null) {
-                    coil3.compose.AsyncImage(
-                        model = logo,
-                        contentDescription = item.name,
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize().padding(horizontal = width * 0.14f, vertical = width * 0.1f)
-                    )
-                } else {
-                    Text(text = item.name, color = Color.White, fontSize = 18.sp, maxLines = 2)
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (logo != null) {
+                        AsyncImage(
+                            model = logo,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1.4f)
+                        )
+                    }
                 }
+                Text(
+                    text = item.name.withoutEmoji(),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 14.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                )
             }
         }
         return
@@ -957,7 +970,10 @@ private fun FolderTitle(folder: CollectionFolder, collectionTitle: String, modif
 /** A source's name, with its type when the collection shows types. */
 private fun rowTitle(tab: FolderTab, typeSuffix: Boolean, context: android.content.Context): String {
     val type = localizedContentType(context, tab.rawType)
-    return if (typeSuffix && tab.label != tab.typeLabel && type.isNotEmpty()) "${tab.label} · $type" else tab.label
+    // Noble fork (noble.30 test): the addon names its rows "Sports channels › Sky Sports"; on a pill only the last
+    // part is wanted ("Sky Sports"), or the tab row reads like a long breadcrumb.
+    val label = tab.label.substringAfterLast(" › ").trim().ifEmpty { tab.label }
+    return if (typeSuffix && tab.label != tab.typeLabel && type.isNotEmpty()) "$label · $type" else label
 }
 
 /** The addon a hero title came from, for its details page to ask first. */

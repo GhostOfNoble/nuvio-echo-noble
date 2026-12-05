@@ -19,7 +19,11 @@ class UpdateRepository @Inject constructor(
             val owner = BuildConfig.GITHUB_OWNER
             val repo = BuildConfig.GITHUB_REPO
 
-            val releases = when (channel) {
+            // Noble fork (5 Dec): read the small version.json each release publishes, from the releases/latest/download
+            // link. That's a plain download, not GitHub's API, so it has no hourly limit (the API's 60 an hour for one
+            // home connection is the likely cause of the "GitHub API error: 403" Nabil saw). The API stays as a fallback.
+            val manifest = latestFromManifest(owner, repo)
+            val releases = manifest?.let(::listOf) ?: when (channel) {
                 UpdateChannel.STABLE -> {
                     val response = gitHubReleaseApi.getLatestRelease(owner = owner, repo = repo)
                     // No stable release published yet (only pre-releases): GitHub has no "latest" to give.
@@ -38,7 +42,8 @@ class UpdateRepository @Inject constructor(
                 }
             }
             val releaseWithAsset = ReleaseSelector
-                .eligibleReleases(releases, channel)
+                // The version file only ever names this fork's latest build, so it isn't filtered by channel.
+                .eligibleReleases(releases, if (manifest != null) UpdateChannel.BETA else channel)
                 .firstNotNullOfOrNull { release ->
                     AbiSelector.chooseBestApkAsset(release.assets)?.let { asset ->
                         release to asset
@@ -62,4 +67,44 @@ class UpdateRepository @Inject constructor(
             )
         }
     }
+
+    private suspend fun latestFromManifest(owner: String, repo: String): com.nuvio.tv.data.remote.dto.GitHubReleaseDto? =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val url = java.net.URL("https://github.com/$owner/$repo/releases/latest/download/version.json")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    setRequestProperty("User-Agent", "Mosaic-TV-updater")
+                    setRequestProperty("Accept", "application/json")
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val json = org.json.JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val tag = json.optString("tag").takeIf { it.isNotBlank() } ?: return@runCatching null
+                    val assetsJson = json.optJSONArray("assets") ?: return@runCatching null
+                    val assets = (0 until assetsJson.length()).mapNotNull { i ->
+                        val a = assetsJson.optJSONObject(i) ?: return@mapNotNull null
+                        val name = a.optString("name").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        com.nuvio.tv.data.remote.dto.GitHubAssetDto(
+                            name = name,
+                            browserDownloadUrl = "https://github.com/$owner/$repo/releases/download/$tag/$name",
+                            size = a.optLong("size", -1L).takeIf { it > 0 },
+                            contentType = "application/vnd.android.package-archive"
+                        )
+                    }
+                    if (assets.isEmpty()) return@runCatching null
+                    com.nuvio.tv.data.remote.dto.GitHubReleaseDto(
+                        tagName = tag,
+                        name = tag,
+                        body = json.optString("notes"),
+                        htmlUrl = "https://github.com/$owner/$repo/releases/tag/$tag",
+                        assets = assets
+                    )
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+        }
 }

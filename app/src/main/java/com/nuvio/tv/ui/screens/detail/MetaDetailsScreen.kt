@@ -821,6 +821,7 @@ fun MetaDetailsScreen(
                     onMarkSeasonWatched = { viewModel.onEvent(MetaDetailsEvent.OnMarkSeasonWatched(it)) },
                     onMarkSeasonUnwatched = { viewModel.onEvent(MetaDetailsEvent.OnMarkSeasonUnwatched(it)) },
                     isSeasonFullyWatched = { viewModel.isSeasonFullyWatched(it) },
+                    onMarkWatchedUpTo = { viewModel.onEvent(MetaDetailsEvent.OnMarkWatchedUpTo(it)) },
                     onTrailerClick = { viewModel.onEvent(MetaDetailsEvent.OnTrailerButtonClick) },
                     restorePlayFocusToken = restorePlayFocusAfterTrailerBackToken,
                     onNavigateToCastDetail = onNavigateToCastDetail,

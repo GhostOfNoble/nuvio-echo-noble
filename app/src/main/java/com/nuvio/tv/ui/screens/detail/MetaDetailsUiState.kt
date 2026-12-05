@@ -121,6 +121,8 @@ sealed class MetaDetailsEvent {
     data class OnMarkSeasonUnwatched(val season: Int) : MetaDetailsEvent()
     data class OnMarkPreviousEpisodesWatched(val video: Video) : MetaDetailsEvent()
     data class OnMarkPreviousSeasonsWatched(val season: Int) : MetaDetailsEvent()
+    /** Noble fork: this episode and every one before it (earlier seasons too, not specials) as watched. */
+    data class OnMarkWatchedUpTo(val video: Video) : MetaDetailsEvent()
     data object OnLibraryLongPress : MetaDetailsEvent()
     data class OnBinPicked(val binId: String) : MetaDetailsEvent()
     data object OnBinPickerDismiss : MetaDetailsEvent()
