@@ -293,6 +293,7 @@ internal fun NewDetailsContent(
     onMarkSeasonWatched: (Int) -> Unit,
     onMarkSeasonUnwatched: (Int) -> Unit,
     isSeasonFullyWatched: (Int) -> Boolean,
+    onMarkWatchedUpTo: (Video) -> Unit = {},
     onTrailerClick: () -> Unit,
     restorePlayFocusToken: Int,
     onNavigateToCastDetail: (personId: Int, personName: String, preferCrew: Boolean) -> Unit,
@@ -619,7 +620,11 @@ internal fun NewDetailsContent(
                 trailers = trailers,
                 onPlayTrailer = onTrailerSelected,
                 onClose = { panel = null },
-                onEpisodeFocused = onEpisodeFocused
+                onEpisodeFocused = onEpisodeFocused,
+                onMarkWatchedUpTo = onMarkWatchedUpTo,
+                onMarkSeasonWatched = onMarkSeasonWatched,
+                onMarkSeasonUnwatched = onMarkSeasonUnwatched,
+                isSeasonFullyWatched = isSeasonFullyWatched
             )
             NdPanel.CAST -> CastCrewPanel(
                 meta = meta,

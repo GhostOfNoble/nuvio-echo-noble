@@ -118,4 +118,12 @@ jobs:
             echo "TV boxes and Fire Stick: **Noble-armeabi-v7a.apk** (smaller). If that does not install, use **Noble-universal.apk**."
             if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
           } > notes.md
-          gh release create "$TAG" out/*.apk --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"
+          # Noble fork (5 Dec): a small version file next to the APKs. The app's update check reads it from
+          # .../releases/latest/download/version.json, which isn't rate-limited like GitHub's API.
+          jq -n --arg tag "$TAG" --rawfile notes notes.md \
+            --argjson armv7 "$(stat -c %s out/Noble-armeabi-v7a.apk)" \
+            --argjson universal "$(stat -c %s out/Noble-universal.apk)" \
+            '{tag: $tag, notes: $notes, assets: [{name: "Noble-armeabi-v7a.apk", size: $armv7}, {name: "Noble-universal.apk", size: $universal}]}' \
+            > out/version.json
+          cat out/version.json
+          gh release create "$TAG" out/*.apk out/version.json --title "$TAG" --notes-file notes.md --target "$GITHUB_SHA"

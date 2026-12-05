@@ -424,6 +424,7 @@ class MetaDetailsViewModel @Inject constructor(
             is MetaDetailsEvent.OnMarkSeasonUnwatched -> markSeasonUnwatched(event.season)
             is MetaDetailsEvent.OnMarkPreviousEpisodesWatched -> markPreviousEpisodesWatched(event.video)
             is MetaDetailsEvent.OnMarkPreviousSeasonsWatched -> markPreviousSeasonsWatched(event.season)
+            is MetaDetailsEvent.OnMarkWatchedUpTo -> markWatchedUpTo(event.video)
             MetaDetailsEvent.OnLibraryLongPress -> openBinPicker()
             is MetaDetailsEvent.OnBinPicked -> pickBin(event.binId)
             MetaDetailsEvent.OnBinPickerDismiss -> dismissBinPicker()
@@ -2470,6 +2471,55 @@ class MetaDetailsViewModel @Inject constructor(
             }
             reevaluateSeriesWatchedBadge()
             showMessage(localizedContext.getString(R.string.detail_marked_previous_watched, unwatched.size))
+        }
+    }
+
+    /**
+     * Noble fork (Nabil, 5 Dec): "mark watched up to here", for shows watched somewhere else that kept coming back in
+     * Continue Watching. Marks the held episode and every earlier one: earlier episodes of its season and all of the
+     * earlier seasons (specials, season 0, are left alone unless the held episode is a special).
+     */
+    private fun markWatchedUpTo(video: Video) {
+        val meta = _uiState.value.meta ?: return
+        val targetSeason = video.season ?: return
+        val targetEpisode = video.episode ?: return
+        suppressSeasonAutoSwitch = true
+        viewModelScope.launch {
+            val all = if (meta.apiType.equals("other", ignoreCase = true)) {
+                (_uiState.value.episodesForSeason + meta.videos).distinctBy { it.id }
+            } else {
+                meta.videos
+            }
+            val upTo = all.filter { v ->
+                val s = v.season ?: return@filter false
+                val e = v.episode ?: return@filter false
+                when {
+                    s == targetSeason -> e <= targetEpisode
+                    targetSeason == 0 -> false
+                    else -> s in 1 until targetSeason
+                }
+            }
+            val unwatched = upTo.filter { v ->
+                val key = v.season!! to v.episode!!
+                _uiState.value.episodeProgressMap[key]?.isCompleted() != true && !_uiState.value.watchedEpisodes.contains(key)
+            }
+            if (unwatched.isEmpty()) {
+                showMessage(localizedContext.getString(R.string.detail_all_previous_watched))
+                return@launch
+            }
+            val optimisticKeys = unwatched.map { it.season!! to it.episode!! }.toSet()
+            _optimisticUnmarks -= optimisticKeys
+            _optimisticMarks += optimisticKeys
+            val pendingKeys = unwatched.map { episodePendingKey(it) }.toSet()
+            _uiState.update { it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKeys) }
+            runCatching {
+                watchProgressRepository.markAsCompletedBatch(unwatched.map { buildCompletedEpisodeProgress(meta, it) })
+            }.onFailure { error ->
+                Log.w(TAG, "Failed to mark watched up to S${targetSeason}E${targetEpisode}: ${error.message}")
+            }
+            _uiState.update { it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys - pendingKeys) }
+            reevaluateSeriesWatchedBadge()
+            showMessage(localizedContext.getString(R.string.detail_marked_episodes_watched, unwatched.size))
         }
     }
 

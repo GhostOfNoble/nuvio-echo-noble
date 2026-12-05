@@ -420,3 +420,7 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - (S) Details: stop MDBList stutter and late watched icons (09266a242, aa5680749).
 - PARKED (Nabil, 4 Dec 22:15: no use for it) (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea).
 - (M) Calendar: month view, premiere badges, many follow fixes (6f35be29a and others). Our Calendar is Echo's; compare before porting.
+
+### noble.31 batch (Nabil, 5 Dec 00:08, "fix now")
+- Episodes panel (every show, IPTV or not): hold OK on an episode > "Mark watched up to here" (that episode, earlier ones in its season and all earlier seasons; specials left alone). Hold OK on a season > "Mark season as watched" (or "unwatched" when it already is). Before this, only the hero's watched toggle (whole show) existed; the ViewModel already had per-season marking, unused in this panel.
+- In-app update check: each release now also publishes version.json; the app reads .../releases/latest/download/version.json (plain download, no API limit) and falls back to the API. Cause of "GitHub API error: 403" not confirmed; likely the API's 60 requests/hour for one home connection. Our builds are prereleases by version name, so the app was on the Beta channel, which lists all releases through the API. The first update onto noble.31 still goes through the old check (or Downloader).
