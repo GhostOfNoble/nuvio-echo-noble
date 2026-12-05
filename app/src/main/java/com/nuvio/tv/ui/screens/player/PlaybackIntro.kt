@@ -79,8 +79,8 @@ fun PlaybackIntroHost() {
             context = hostView.context,
             totalMs = NightPortalMs,
             soundRes = timeline.soundRes,
-            // Noble fork (4 Dec, G1): the hits (0.10 s and 0.25 s into the file) land on the play pop (1750 x 2400/3800
-            // = 1.105 s) and the glint (2000 x 2400/3800 = 1.263 s). The sound fades with the picture.
+            // Noble fork (5 Dec, five-point star): G1's first hit (0.10 s into the file) lands as the star's line closes
+            // (1.05 s). The sound fades over the fly-through.
             soundDelayMs = MOSAIC_NIGHT_DELAY_MS,
             soundFadeFromMs = NightPortalFadeFromMs,
             soundFadeToMs = NightPortalFadeToMs,
@@ -93,8 +93,8 @@ fun PlaybackIntroHost() {
 
 private const val INTRO_TAG = "NuvioIntro"
 private const val WATCHDOG_EXTRA_MS = 2_500L
-/** The play pop (1105 ms into the 2.4 s Night Portal) minus where G1's first hit sits in its file (100 ms). */
-private const val MOSAIC_NIGHT_DELAY_MS = 1006L
+/** The star closing (1050 ms into the 2.4 s Night Portal) minus where G1's first hit sits in its file (100 ms). */
+private const val MOSAIC_NIGHT_DELAY_MS = 950L
 /** Where "nuvio" ends inside its image (its right edge is clear), and "echo"'s height and gap as parts of the word's. */
 private const val WORD_INK_RIGHT = 0.971f
 private const val ECHO_HEIGHT = 0.30f

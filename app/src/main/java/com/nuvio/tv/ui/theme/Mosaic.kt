@@ -211,28 +211,27 @@ val AppTheme.mosaicVariant: MosaicVariant?
         else -> null
     }
 
-/** One square of the zellige star: [turn] 0 for the straight one, π/4 for the one turned 45°. */
-internal fun zelligeSquare(center: Offset, radius: Float, turn: Double): Path = Path().apply {
-    for (i in 0..3) {
-        val a = turn + i * PI / 2 - PI / 2
-        val x = center.x + radius * cos(a).toFloat()
-        val y = center.y + radius * sin(a).toFloat()
-        if (i == 0) moveTo(x, y) else lineTo(x, y)
-    }
+/**
+ * Noble fork (5 Dec 2026, replacing the 8-point zellige star): the Mosaic star, a five-point star drawn as one line
+ * (a pentagram, point up): corner 0 > 2 > 4 > 1 > 3 > back to 0.
+ */
+internal fun mosaicStarLine(center: Offset, radius: Float): Path = Path().apply {
+    val p = mosaicStarCorners(center, radius)
+    moveTo(p[0].x, p[0].y)
+    for (k in intArrayOf(2, 4, 1, 3)) lineTo(p[k].x, p[k].y)
     close()
 }
 
-/** The two squares of the zellige star, as the icon draws them. */
-internal fun zelligeSquares(center: Offset, radius: Float): List<Path> =
-    listOf(zelligeSquare(center, radius, 0.0), zelligeSquare(center, radius, PI / 4))
+private fun mosaicStarCorners(center: Offset, radius: Float): List<Offset> = List(5) { k ->
+    val a = -PI / 2 + k * 2 * PI / 5
+    Offset(center.x + radius * cos(a).toFloat(), center.y + radius * sin(a).toFloat())
+}
 
-/** The star's outline: the 8-point shape the two squares make together (16 corners). */
-internal fun zelligeStarOutline(center: Offset, radius: Float): Path = Path().apply {
-    // Where the two squares' edges cross: r·cos45°/cos22.5°.
-    val inner = radius * 0.7654f
-    for (i in 0 until 16) {
-        val r = if (i % 2 == 0) radius else inner
-        val a = i * PI / 8 - PI / 2
+/** The star's outline: the five-point shape (10 corners, the inner ones 38.2 % out). */
+internal fun mosaicStarOutline(center: Offset, radius: Float): Path = Path().apply {
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) radius else radius * 0.382f
+        val a = -PI / 2 + i * PI / 5
         val x = center.x + r * cos(a).toFloat()
         val y = center.y + r * sin(a).toFloat()
         if (i == 0) moveTo(x, y) else lineTo(x, y)
@@ -240,16 +239,43 @@ internal fun zelligeStarOutline(center: Offset, radius: Float): Path = Path().ap
     close()
 }
 
+/**
+ * The Mosaic mark as the icon draws it: the star's line, interlaced (each line passes over one crossing and under
+ * the next), in [brush], [width] thick.
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMosaicStar(
+    center: Offset,
+    radius: Float,
+    brush: androidx.compose.ui.graphics.Brush,
+    width: Float
+) {
+    val p = mosaicStarCorners(center, radius)
+    val order = intArrayOf(0, 2, 4, 1, 3, 0)
+    val bounds = androidx.compose.ui.geometry.Rect(center, radius + width * 2)
+    drawContext.canvas.saveLayer(bounds, androidx.compose.ui.graphics.Paint())
+    drawPath(mosaicStarLine(center, radius), brush, style = Stroke(width = width, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    val len = (p[2] - p[0]).getDistance()
+    val h = width * 1.9f / len
+    for (i in 0 until 5) {
+        val a = p[order[i]]
+        val b = p[order[i + 1]]
+        fun at(f: Float) = Offset(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f)
+        drawLine(Color.Black, at(0.382f - h), at(0.382f + h), strokeWidth = width * 2.3f, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
+        drawLine(brush, at(0.382f - h * 1.6f), at(0.382f + h * 1.6f), strokeWidth = width)
+    }
+    drawContext.canvas.restore()
+}
+
 /** A small filled gold star: Mosaic's marker for "this is the one you're on". */
 @Composable
 fun MosaicStarMarker(size: Dp = 8.dp, modifier: Modifier = Modifier, color: Color = Mosaic.Gold) {
     Canvas(modifier.size(size)) {
-        drawPath(zelligeStarOutline(center, this.size.minDimension / 2f), color)
+        drawPath(mosaicStarOutline(center, this.size.minDimension / 2f), color)
     }
 }
 
 /**
- * A very faint zellige lattice behind a page (Mosaic only): stars on a grid, cream at a few percent. Drawn once per
+ * A very faint lattice behind a page (Mosaic only): five-point stars on a grid, cream at a few percent. Drawn once per
  * size into a bitmap, so a frame only copies it.
  */
 @Composable
@@ -309,7 +335,7 @@ private object MosaicPageCache {
             while (y < drawSize.height + step) {
                 var x = if (row % 2 == 0) 0f else step / 2f
                 while (x < drawSize.width + step) {
-                    path.addPath(zelligeStarOutline(Offset(x, y), radius))
+                    path.addPath(mosaicStarOutline(Offset(x, y), radius))
                     x += step
                 }
                 y += step / 2f

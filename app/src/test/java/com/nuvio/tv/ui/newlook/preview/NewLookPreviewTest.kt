@@ -167,7 +167,7 @@ class NewLookPreviewTest {
             }
         }
         frames(false, "90-portal", listOf(700, 1100, 1500, 1850, 1950, 3000, 4100, 4400, 4700, 5000, 5190))
-        frames(true, "91-night-portal", listOf(600, 1300, 1800, 2300, 2800, 3300, 3700))
+        frames(true, "91-night-portal", listOf(400, 800, 1050, 1400, 1800, 2100, 2350))
     }
 
     /**
