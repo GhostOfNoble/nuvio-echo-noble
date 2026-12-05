@@ -266,6 +266,19 @@ internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawMosaicStar(
     drawContext.canvas.restore()
 }
 
+/** The old 8-point zellige outline (16 corners), kept only for the faint page lattice Nabil likes (5 Dec). */
+private fun zelligeLatticeStar(center: Offset, radius: Float): Path = Path().apply {
+    val inner = radius * 0.7654f
+    for (i in 0 until 16) {
+        val r = if (i % 2 == 0) radius else inner
+        val a = i * PI / 8 - PI / 2
+        val x = center.x + r * cos(a).toFloat()
+        val y = center.y + r * sin(a).toFloat()
+        if (i == 0) moveTo(x, y) else lineTo(x, y)
+    }
+    close()
+}
+
 /** A small filled gold star: Mosaic's marker for "this is the one you're on". */
 @Composable
 fun MosaicStarMarker(size: Dp = 8.dp, modifier: Modifier = Modifier, color: Color = Mosaic.Gold) {
@@ -275,7 +288,7 @@ fun MosaicStarMarker(size: Dp = 8.dp, modifier: Modifier = Modifier, color: Colo
 }
 
 /**
- * A very faint lattice behind a page (Mosaic only): five-point stars on a grid, cream at a few percent. Drawn once per
+ * A very faint zellige lattice behind a page (Mosaic only): 8-point stars on a grid (kept, 5 Dec), cream at a few percent. Drawn once per
  * size into a bitmap, so a frame only copies it.
  */
 @Composable
@@ -335,7 +348,7 @@ private object MosaicPageCache {
             while (y < drawSize.height + step) {
                 var x = if (row % 2 == 0) 0f else step / 2f
                 while (x < drawSize.width + step) {
-                    path.addPath(mosaicStarOutline(Offset(x, y), radius))
+                    path.addPath(zelligeLatticeStar(Offset(x, y), radius))
                     x += step
                 }
                 y += step / 2f
