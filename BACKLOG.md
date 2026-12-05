@@ -435,3 +435,7 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 7. Holding on Home collections does nothing: Customise Home was never built (parked 2 Dec, see Customise Home item). Asked Nabil 5 Dec whether to promote it.
 Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more changes" 00:23.
 - noble.30 feedback done for noble.31: 8d98ab3 + bbe9ac8 (portrait channel tiles ~7 a row with logo and name, short pills, channel hold menu Play/Favourites). Addon 1.17.0 live (channel order). Live Football folder removed from Nabil's IPTV collection. Hide/reorder channels stays with Customise Home.
+
+### From noble.31 test (Nabil, 5 Dec 03:09)
+- Passed: mark watched up to here / season; portrait channel tiles with names; TNT 1-5 and Sky order; channel hold menu Play/Favourites; Live football card gone; hide/move channel in Sky Sports; hide 4K tab; in-app update check works.
+- FAILS: moving and hiding a collection (Home collection cards). Sent to the design thread.
