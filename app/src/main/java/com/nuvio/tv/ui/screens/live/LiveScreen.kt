@@ -38,6 +38,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.nuvio.tv.ui.newlook.CustomiseHintBar
+import com.nuvio.tv.ui.newlook.CustomiseMenu
+import com.nuvio.tv.ui.newlook.customiseMark
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -141,6 +144,9 @@ fun LiveScreen(
     val scope = rememberCoroutineScope()
 
     val groupRequesters = remember { HashMap<Int, FocusRequester>() }
+    // Noble fork (Customise): the group held for Hide / Move, and whether OK's release belongs to that hold.
+    var heldGroup by remember { mutableStateOf<LiveGroup?>(null) }
+    val groupOkHeld = remember { booleanArrayOf(false) }
     fun groupRequester(index: Int) = groupRequesters.getOrPut(index) { FocusRequester() }
     val channelRequesters = remember { HashMap<String, FocusRequester>() }
     fun channelRequester(id: String) = channelRequesters.getOrPut(id) { FocusRequester() }
@@ -310,6 +316,8 @@ fun LiveScreen(
 
     // Back steps out one level: channels to groups. From the groups, Back goes on to the menu as on other screens.
     BackHandler(enabled = inChannels) { focusGroups() }
+    // Noble fork (Customise): Back leaves customising (hidden groups go again).
+    BackHandler(enabled = state.customising && state.movingGroup == null) { viewModel.setCustomising(false) }
     // Looking later in the guide: Back comes back to now first (declared after, so it goes first).
     BackHandler(enabled = inChannels && cursorSec != null) { cursorSec = null }
     // Full screen: Back shrinks the picture into the guide, onto the channel that's playing.
@@ -392,6 +400,11 @@ fun LiveScreen(
                             selected = index == state.selectedGroup,
                             modifier = Modifier
                                 .focusRequester(groupRequester(index))
+                                .customiseMark(
+                                    hidden = state.customising && group.key in state.hiddenGroups,
+                                    moving = group.key == state.movingGroup,
+                                    radius = 17.dp
+                                )
                                 .onFocusChanged {
                                     if (it.isFocused) {
                                         inGroups = true
@@ -403,11 +416,44 @@ fun LiveScreen(
                                 }
                                 .onPreviewKeyEvent { event ->
                                     val native = event.nativeKeyEvent
+                                    val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
+                                        native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                                    // Noble fork (Customise): moving this group: Up/Down; OK or Back drops it.
+                                    if (state.movingGroup != null) {
+                                        if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
+                                        when (native.keyCode) {
+                                            AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                val to = viewModel.moveGroup(if (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                                                if (to != null) scope.launch {
+                                                    withFrameNanos { }
+                                                    withFrameNanos { }
+                                                    tryFocus(groupRequester(to))
+                                                }
+                                            }
+                                            AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER,
+                                            AndroidKeyEvent.KEYCODE_BACK -> {
+                                                if (native.keyCode != AndroidKeyEvent.KEYCODE_BACK) groupOkHeld[0] = true
+                                                viewModel.stopMovingGroup()
+                                            }
+                                        }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    // Noble fork (Customise): OK opens the group's channels when let go; held, it
+                                    // offers Hide / Move.
+                                    if (isOk) {
+                                        if (native.action == AndroidKeyEvent.ACTION_DOWN) {
+                                            if ((native.repeatCount > 0 || native.isLongPress) && !groupOkHeld[0]) {
+                                                groupOkHeld[0] = true
+                                                heldGroup = group
+                                            }
+                                        } else if (native.action == AndroidKeyEvent.ACTION_UP) {
+                                            if (groupOkHeld[0]) groupOkHeld[0] = false else focusChannels()
+                                        }
+                                        return@onPreviewKeyEvent true
+                                    }
                                     if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
                                     when (native.keyCode) {
-                                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
-                                        AndroidKeyEvent.KEYCODE_DPAD_CENTER,
-                                        AndroidKeyEvent.KEYCODE_ENTER -> {
+                                        AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
                                             focusChannels()
                                             true
                                         }
@@ -613,6 +659,45 @@ fun LiveScreen(
                         viewModel.onWatch(p.channel)
                         onWatchStream(p.channel, p.url, p.headers)
                     }
+                }
+            )
+        }
+        if (state.customising) {
+            CustomiseHintBar(
+                moving = state.movingGroup != null,
+                vertical = true,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 120.dp)
+            )
+        }
+        heldGroup?.let { group ->
+            CustomiseMenu(
+                title = group.name,
+                hidden = group.key in state.hiddenGroups,
+                onHide = {
+                    heldGroup = null
+                    groupOkHeld[0] = false
+                    viewModel.setGroupHidden(group.key, true)
+                },
+                onShow = {
+                    heldGroup = null
+                    groupOkHeld[0] = false
+                    viewModel.setGroupHidden(group.key, false)
+                },
+                onMove = {
+                    heldGroup = null
+                    groupOkHeld[0] = false
+                    viewModel.startMovingGroup(group.key)
+                },
+                onDismiss = {
+                    heldGroup = null
+                    groupOkHeld[0] = false
+                },
+                customising = state.customising,
+                anyHidden = state.hiddenGroups.isNotEmpty(),
+                onShowHidden = {
+                    heldGroup = null
+                    groupOkHeld[0] = false
+                    viewModel.setCustomising(true)
                 }
             )
         }

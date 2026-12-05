@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -112,6 +113,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import com.nuvio.tv.ui.newlook.CustomiseHintBar
+import com.nuvio.tv.ui.newlook.CustomiseMenu
+import com.nuvio.tv.ui.newlook.customiseMark
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -438,7 +442,7 @@ internal fun NewLookHomeContent(
     val homePosterPattern = uiState.customPosterUrlPattern
         .takeIf { com.nuvio.tv.core.poster.CustomPosterScreen.HOME in uiState.customPosterEnabledScreens }
         .orEmpty()
-    val rows = remember(
+    val baseRows = remember(
         presentation.rows, builtIns, titles,
         settings.highlightedRows, settings.hiddenBuiltInRows, settings.plainBuiltInRows, settings.grandRows,
         settings.homeRowOrder, smartHighlights, settings.enrichment, settings.smartHighlightAiNames,
@@ -463,6 +467,21 @@ internal fun NewLookHomeContent(
                 simpleModeRows(all, favouritesTitle, mostWatchedTitle)
             }
         }
+    }
+    // Noble fork (Customise everywhere): hold OK on any card for Hide / Move, of the card or of its row; saved per
+    // profile on this TV. While customising, hidden rows and cards stay on the page, frosted, so they can be shown again.
+    var customising by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<HomeMove?>(null) }
+    var customiseFor by remember { mutableStateOf<HomeCustomiseTarget?>(null) }
+    val customiseChanges by com.nuvio.tv.core.noble.Customise.changes.collectAsState()
+    val rows = remember(baseRows, customiseChanges, customising) {
+        com.nuvio.tv.core.noble.Customise.apply(HOME_ROWS_SCOPE, baseRows, keepHidden = customising) { it.key }
+            .map { row ->
+                val items = com.nuvio.tv.core.noble.Customise.apply(rowScope(row.key), row.items, keepHidden = customising) { it.key }
+                if (items === row.items) row else row.copy(items = items)
+            }
+            // A row whose cards are all hidden goes too (while not customising).
+            .filter { customising || it.items.isNotEmpty() || baseRows.firstOrNull { b -> b.key == it.key }?.items.isNullOrEmpty() }
     }
     var sourcesIn by remember { mutableStateOf(false) }
     LaunchedEffect(source) {
@@ -1008,6 +1027,12 @@ internal fun NewLookHomeContent(
         focusRow(index, 0)
     }
 
+    // Noble fork (Customise): Back drops a card being moved, then leaves customising (hidden items go again).
+    BackHandler(enabled = customising) {
+        if (moving != null) moving = null else customising = false
+    }
+    val swallowOkUp = remember { booleanArrayOf(false) }
+
     // ---- Layout ----
     val contentFocusRequester = LocalContentFocusRequester.current
     val pageDrop by animateFloatAsState(
@@ -1055,6 +1080,46 @@ internal fun NewLookHomeContent(
             }
             .focusGroup()
             .onPreviewKeyEvent { event ->
+                // Noble fork (Customise): moving a card (Left/Right) or a row (Up/Down); OK or Back drops it.
+                val isOk = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (swallowOkUp[0] && isOk && event.type == KeyEventType.KeyUp) {
+                    swallowOkUp[0] = false
+                    return@onPreviewKeyEvent true
+                }
+                moving?.let { m ->
+                    if (isOk || event.key == Key.Back || event.key == Key.Escape) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            moving = null
+                            if (isOk) swallowOkUp[0] = true
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
+                    if (m.itemKey == null) {
+                        val delta = when (event.key) {
+                            Key.DirectionUp -> -1
+                            Key.DirectionDown -> 1
+                            else -> return@onPreviewKeyEvent true
+                        }
+                        val keys = rows.map { it.key }
+                        // The rows are keyed, so focus stays on the moved row's card as it moves.
+                        com.nuvio.tv.core.noble.Customise.move(HOME_ROWS_SCOPE, keys, m.rowKey, delta)
+                    } else {
+                        val row = rows.firstOrNull { it.key == m.rowKey } ?: return@onPreviewKeyEvent true
+                        val delta = when (event.key) {
+                            Key.DirectionLeft -> -1
+                            Key.DirectionRight -> 1
+                            else -> return@onPreviewKeyEvent true
+                        }
+                        val keys = row.items.map { it.key }
+                        if (com.nuvio.tv.core.noble.Customise.move(rowScope(row.key), keys, m.itemKey, delta)) {
+                            val target = keys.indexOf(m.itemKey) + delta
+                            cols[row.key] = target
+                            memory.cols[row.key] = target
+                        }
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 if (chrome?.topBarFocused == true || cwOptions != null) return@onPreviewKeyEvent false
                 if (heroHasFocus) {
@@ -1154,6 +1219,13 @@ internal fun NewLookHomeContent(
             }
     ) {
         val screenWidth = maxWidth
+        if (customising) {
+            CustomiseHintBar(
+                moving = moving != null,
+                vertical = moving?.itemKey == null,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 32.dp).zIndex(10f)
+            )
+        }
         if (settings.homeAmbientBackground) {
             // The carousel's current title, blurred to its colours, behind the whole page (Appearance → Ambient colour).
             val dynamicBackdrop = if (STILL_HERO) (cwHeroSlide ?: slides.firstOrNull())?.backdrop else slides.getOrNull(slide)?.backdrop
@@ -1294,6 +1366,7 @@ internal fun NewLookHomeContent(
                         },
                         onLongClick = { item ->
                             if (row.onlyPlaceholders) return@NewLookRowView
+                            val legacy: () -> Unit = {
                             when (val payload = item.payload) {
                                 is ModernPayload.ContinueWatching -> cwOptions = payload.item
                                 is ModernPayload.Catalog -> if (row.smart != null) {
@@ -1316,11 +1389,70 @@ internal fun NewLookHomeContent(
                                 }
                                 is ModernPayload.CollectionFolder -> Unit
                             }
-                        }
+                            }
+                            val more = legacy.takeIf { item.payload !is ModernPayload.CollectionFolder }
+                            // Mum mode keeps its one hold action (favourite a channel): no menus to read.
+                            if (simpleMode) more?.invoke() else customiseFor = HomeCustomiseTarget(row, item, more)
+                        },
+                        hiddenRow = customising && com.nuvio.tv.core.noble.Customise.isHidden(HOME_ROWS_SCOPE, row.key),
+                        isHiddenItem = { key -> customising && com.nuvio.tv.core.noble.Customise.isHidden(rowScope(row.key), key) },
+                        movingKey = moving?.takeIf { it.rowKey == row.key }?.let { it.itemKey ?: MOVING_WHOLE_ROW }
                     )
                 }
             }
         }
+    }
+
+    customiseFor?.let { t ->
+        val rowKey = t.row.key
+        val scopeKey = rowScope(rowKey)
+        val anyHidden = remember(customiseChanges) {
+            com.nuvio.tv.core.noble.Customise.hiddenCount(HOME_ROWS_SCOPE) > 0 ||
+                baseRows.any { com.nuvio.tv.core.noble.Customise.hiddenCount(rowScope(it.key)) > 0 }
+        }
+        CustomiseMenu(
+            title = t.item.title,
+            image = t.item.imageUrl,
+            hidden = com.nuvio.tv.core.noble.Customise.isHidden(scopeKey, t.item.key),
+            onHide = {
+                customiseFor = null
+                com.nuvio.tv.core.noble.Customise.setHidden(scopeKey, t.item.key, true)
+                customising = true
+            },
+            onShow = {
+                customiseFor = null
+                com.nuvio.tv.core.noble.Customise.setHidden(scopeKey, t.item.key, false)
+            },
+            onMove = {
+                customiseFor = null
+                customising = true
+                moving = HomeMove(rowKey, t.item.key)
+            },
+            onDismiss = { customiseFor = null },
+            rowLabel = t.row.title,
+            rowHidden = com.nuvio.tv.core.noble.Customise.isHidden(HOME_ROWS_SCOPE, rowKey),
+            onHideRow = {
+                customiseFor = null
+                com.nuvio.tv.core.noble.Customise.setHidden(HOME_ROWS_SCOPE, rowKey, true)
+                customising = true
+            },
+            onShowRow = {
+                customiseFor = null
+                com.nuvio.tv.core.noble.Customise.setHidden(HOME_ROWS_SCOPE, rowKey, false)
+            },
+            onMoveRow = {
+                customiseFor = null
+                customising = true
+                moving = HomeMove(rowKey, null)
+            },
+            customising = customising,
+            anyHidden = anyHidden,
+            onShowHidden = {
+                customiseFor = null
+                customising = true
+            },
+            more = t.more?.let { m -> { customiseFor = null; m() } }
+        )
     }
 
     smartOptions?.let { (row, item) ->
@@ -1626,7 +1758,12 @@ private fun NewLookRowView(
     onClick: (ModernCarouselItem) -> Unit,
     onLongClick: (ModernCarouselItem) -> Unit,
     /** The poster in this row that has opened out, if any. */
-    openItemKey: String?
+    openItemKey: String?,
+    /** Noble fork (Customise): the row is hidden (shown only while customising). */
+    hiddenRow: Boolean = false,
+    isHiddenItem: (String) -> Boolean = { false },
+    /** The card being moved, or [MOVING_WHOLE_ROW] when the whole row is. */
+    movingKey: String? = null
 ) {
     val density = LocalDensity.current
     val rowActive = focusedItemKey != null
@@ -1649,7 +1786,7 @@ private fun NewLookRowView(
         // moving between rows doesn't recompose both titles for every frame of the fade.
         val titleAlpha = animateFloatAsState(if (rowActive) 1f else 0.72f, tween(200), label = "rowTitle")
         Text(
-            text = row.title,
+            text = if (hiddenRow) "${row.title}  ·  Hidden" else row.title,
             color = Color.White,
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,
@@ -1716,6 +1853,11 @@ private fun NewLookRowView(
                     // focus (a held key), cards faded before the row got there and left a gap before the focused one.
                     val modifier = Modifier
                         .graphicsLayer { alpha = passedAlpha(listState, index, stepPx) }
+                        .customiseMark(
+                            hidden = hiddenRow || isHiddenItem(item.key),
+                            moving = movingKey == item.key || movingKey == MOVING_WHOLE_ROW,
+                            radius = dims.cardRadius
+                        )
                         .then(
                             when (index) {
                                 focusCol -> Modifier.focusRequester(focusRequester)
@@ -2024,3 +2166,14 @@ private val SIMPLE_MODE_HEADER = 72.dp
  */
 internal fun heroSizedArt(url: String): String =
     url.replace(Regex("(image\\.tmdb\\.org/t/p/)w\\d+/"), "$1w1280/")
+
+// Noble fork (Customise everywhere): Home's saved views.
+internal const val HOME_ROWS_SCOPE = "home.rows"
+internal fun rowScope(rowKey: String) = "row:$rowKey"
+internal const val MOVING_WHOLE_ROW = "\u0000row"
+
+/** What is being moved on Home: a card ([itemKey]) or, with no card, the whole row. */
+internal data class HomeMove(val rowKey: String, val itemKey: String?)
+
+/** The card held on Home, with the screen's usual options for it ([more]), if it has any. */
+internal class HomeCustomiseTarget(val row: NewLookRow, val item: ModernCarouselItem, val more: (() -> Unit)?)

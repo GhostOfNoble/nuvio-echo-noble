@@ -68,6 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.collectAsState
+import com.nuvio.tv.ui.newlook.CustomiseHintBar
+import com.nuvio.tv.ui.newlook.CustomiseMenu
+import com.nuvio.tv.ui.newlook.customiseMark
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.nuvio.tv.R
@@ -218,8 +222,28 @@ private fun FolderRows(
     val scope = rememberCoroutineScope()
 
     // One row per source; a source that came back empty is left out.
-    val rows = uiState.tabs.filter { tab ->
+    val sourceRows = uiState.tabs.filter { tab ->
         !tab.isAllTab && (tab.isLoading || tab.error != null || tab.catalogRow?.items?.isNotEmpty() == true)
+    }
+    // Noble fork (Customise everywhere): hold OK on any poster for Hide / Move, of it or of its row; saved per profile.
+    var customising by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var held by remember { mutableStateOf<Triple<FolderTab, MetaPreview, String>?>(null) }
+    val customiseChanges by com.nuvio.tv.core.noble.Customise.changes.collectAsState()
+    val rowsScope = "folder:${folder.id}:rows"
+    fun customiseKey(tab: FolderTab) = tab.catalogRow?.key() ?: tab.label
+    fun itemsScope(tab: FolderTab) = "folder:${folder.id}:row:${customiseKey(tab)}"
+    val rows = remember(sourceRows, customiseChanges, customising) {
+        com.nuvio.tv.core.noble.Customise.apply(rowsScope, sourceRows, keepHidden = customising) { customiseKey(it) }
+            .map { tab ->
+                val row = tab.catalogRow ?: return@map tab
+                val items = com.nuvio.tv.core.noble.Customise.apply(itemsScope(tab), row.items, keepHidden = customising) { it.id }
+                if (items === row.items) tab else tab.copy(catalogRow = row.copy(items = items))
+            }
+    }
+    val swallowOkUp = remember { booleanArrayOf(false) }
+    BackHandler(enabled = customising) {
+        if (moving != null) moving = null else customising = false
     }
 
     // The hero: the first few titles with art, taken in turn from each source so every source has a say.
@@ -309,7 +333,52 @@ private fun FolderRows(
     CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoView) {
         LazyColumn(
             state = columnState,
-            modifier = Modifier.fillMaxSize().focusRestorer(),
+            modifier = Modifier.fillMaxSize().focusRestorer()
+                // Noble fork (Customise): moving a poster (Left/Right) or a row (Up/Down); OK or Back drops it.
+                .onPreviewKeyEvent { event ->
+                    val isOk = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                    if (swallowOkUp[0] && isOk && event.type == KeyEventType.KeyUp) {
+                        swallowOkUp[0] = false
+                        return@onPreviewKeyEvent true
+                    }
+                    val m = moving ?: return@onPreviewKeyEvent false
+                    if (isOk || event.key == Key.Back || event.key == Key.Escape) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            moving = null
+                            if (isOk) swallowOkUp[0] = true
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
+                    val tab = rows.firstOrNull { customiseKey(it) == m.first } ?: return@onPreviewKeyEvent true
+                    val itemId = m.second
+                    if (itemId == null) {
+                        val delta = when (event.key) {
+                            Key.DirectionUp -> -1
+                            Key.DirectionDown -> 1
+                            else -> return@onPreviewKeyEvent true
+                        }
+                        com.nuvio.tv.core.noble.Customise.move(rowsScope, rows.map { customiseKey(it) }, m.first, delta)
+                    } else {
+                        val delta = when (event.key) {
+                            Key.DirectionLeft -> -1
+                            Key.DirectionRight -> 1
+                            else -> return@onPreviewKeyEvent true
+                        }
+                        val keys = tab.catalogRow?.items.orEmpty().map { it.id }
+                        val to = keys.indexOf(itemId) + delta
+                        if (com.nuvio.tv.core.noble.Customise.move(itemsScope(tab), keys, itemId, delta)) {
+                            val rowIndex = rows.indexOf(tab)
+                            val rowKey = tab.catalogRow?.key() ?: "row_${rowIndex}_${tab.label}"
+                            scope.launch {
+                                withFrameNanos { }
+                                withFrameNanos { }
+                                runCatching { requester(rowKey, to).requestFocus() }
+                            }
+                        }
+                    }
+                    true
+                },
             contentPadding = PaddingValues(top = FolderTop, bottom = 320.dp)
         ) {
             item(key = "header", contentType = "header") {
@@ -391,8 +460,12 @@ private fun FolderRows(
                         runCatching { requester.requestFocus() }.getOrDefault(false)
                     }) {
                     FolderRow(
-                        title = rowTitle(tab, uiState.catalogTypeSuffixEnabled, context),
+                        title = rowTitle(tab, uiState.catalogTypeSuffixEnabled, context) +
+                            if (customising && com.nuvio.tv.core.noble.Customise.isHidden(rowsScope, customiseKey(tab))) "  ·  Hidden" else "",
                         tab = tab,
+                        rowHidden = customising && com.nuvio.tv.core.noble.Customise.isHidden(rowsScope, customiseKey(tab)),
+                        isHiddenItem = { id -> customising && com.nuvio.tv.core.noble.Customise.isHidden(itemsScope(tab), id) },
+                        movingId = moving?.takeIf { it.first == customiseKey(tab) }?.let { it.second ?: MOVING_ROW },
                         rowKey = rowKey,
                         dims = dims,
                         openDelayMs = openDelayMs,
@@ -418,14 +491,75 @@ private fun FolderRows(
                             }
                         },
                         onClick = { item -> onOpen(item, catalogRow?.addonBaseUrl.orEmpty()) },
-                        onLongClick = { item -> viewModel.posterOptions.show(item, catalogRow?.addonBaseUrl.orEmpty()) }
+                        onLongClick = { item -> held = Triple(tab, item, catalogRow?.addonBaseUrl.orEmpty()) }
                     )
                     }
                 }
             }
         }
     }
+    if (customising) {
+        Box(Modifier.fillMaxSize().padding(top = 22.dp, end = 32.dp), contentAlignment = Alignment.TopEnd) {
+            CustomiseHintBar(moving = moving != null, vertical = moving?.second == null)
+        }
+    }
+    held?.let { (tab, item, addonBase) ->
+        val itemsKey = itemsScope(tab)
+        val rowKey = customiseKey(tab)
+        CustomiseMenu(
+            title = item.name,
+            image = item.poster,
+            hidden = com.nuvio.tv.core.noble.Customise.isHidden(itemsKey, item.id),
+            onHide = {
+                held = null
+                com.nuvio.tv.core.noble.Customise.setHidden(itemsKey, item.id, true)
+                customising = true
+            },
+            onShow = {
+                held = null
+                com.nuvio.tv.core.noble.Customise.setHidden(itemsKey, item.id, false)
+            },
+            onMove = {
+                held = null
+                customising = true
+                moving = rowKey to item.id
+            },
+            onDismiss = { held = null },
+            rowLabel = rowTitle(tab, uiState.catalogTypeSuffixEnabled, context),
+            rowHidden = com.nuvio.tv.core.noble.Customise.isHidden(rowsScope, rowKey),
+            onHideRow = {
+                held = null
+                com.nuvio.tv.core.noble.Customise.setHidden(rowsScope, rowKey, true)
+                customising = true
+            },
+            onShowRow = {
+                held = null
+                com.nuvio.tv.core.noble.Customise.setHidden(rowsScope, rowKey, false)
+            },
+            onMoveRow = {
+                held = null
+                customising = true
+                moving = rowKey to null
+            },
+            customising = customising,
+            anyHidden = remember(customiseChanges) {
+                com.nuvio.tv.core.noble.Customise.hiddenCount(rowsScope) > 0 ||
+                    sourceRows.any { com.nuvio.tv.core.noble.Customise.hiddenCount(itemsScope(it)) > 0 }
+            },
+            onShowHidden = {
+                held = null
+                customising = true
+            },
+            more = {
+                held = null
+                viewModel.posterOptions.show(item, addonBase)
+            }
+        )
+    }
 }
+
+/** Noble fork (Customise): the whole row is being moved. */
+private const val MOVING_ROW = "\u0000row"
 
 /** The page only scrolls where the folder says; focus moving never drags it. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -450,7 +584,10 @@ private fun FolderRow(
     isItemWatched: (MetaPreview) -> Boolean,
     onFocused: (Int, MetaPreview) -> Unit,
     onClick: (MetaPreview) -> Unit,
-    onLongClick: (MetaPreview) -> Unit
+    onLongClick: (MetaPreview) -> Unit,
+    rowHidden: Boolean = false,
+    isHiddenItem: (String) -> Boolean = { false },
+    movingId: String? = null
 ) {
     var focusedIndex by remember { mutableStateOf<Int?>(null) }
     var openIndex by remember { mutableStateOf<Int?>(null) }
@@ -515,7 +652,13 @@ private fun FolderRow(
                                     focusedIndex = null
                                 }
                             },
-                            modifier = Modifier.focusRequester(requester(rowKey, index))
+                            modifier = Modifier
+                                .focusRequester(requester(rowKey, index))
+                                .customiseMark(
+                                    hidden = rowHidden || isHiddenItem(item.id),
+                                    moving = movingId == item.id || movingId == MOVING_ROW,
+                                    radius = dims.cardRadius
+                                )
                         )
                     }
                 }
@@ -570,10 +713,21 @@ private fun FolderTabs(
         allTitles.mapNotNull { LiveMatch.of(it, matchBase)?.competition?.takeIf { c -> c.isNotBlank() } }.distinct()
     }
     var competition by remember(selected) { mutableStateOf<String?>(null) }
-    val titles = remember(allTitles, competition) {
+    val pickedTitles = remember(allTitles, competition) {
         if (competition == null) allTitles
         else allTitles.filter { LiveMatch.of(it, matchBase)?.competition == competition }
     }
+    // Noble fork (Customise everywhere): hold OK on any poster or channel to hide or move it; saved per profile for
+    // this grid. While customising, hidden ones stay, frosted, so they can be shown again.
+    var customising by remember(selected) { mutableStateOf(false) }
+    var movingId by remember(selected) { mutableStateOf<String?>(null) }
+    var heldItem by remember { mutableStateOf<MetaPreview?>(null) }
+    val customiseChanges by com.nuvio.tv.core.noble.Customise.changes.collectAsState()
+    val gridScope = "folder:${folder.id}:${tab?.catalogRow?.key() ?: tab?.label.orEmpty()}"
+    val titles = remember(pickedTitles, customiseChanges, customising, gridScope) {
+        com.nuvio.tv.core.noble.Customise.apply(gridScope, pickedTitles, keepHidden = customising) { it.id }
+    }
+    val swallowOkUp = remember { booleanArrayOf(false) }
     val showCompetitions = tabs.size <= 1 && competitions.size > 1
     val competitionRequesters = remember(competitions) { List(competitions.size + 1) { FocusRequester() } }
 
@@ -630,6 +784,11 @@ private fun FolderTabs(
     // With the competition picker, Back from the grid goes to the picker first.
     BackHandler(enabled = gridHasFocus && showCompetitions) {
         runCatching { competitionRequesters[(competitions.indexOf(competition) + 1).coerceAtLeast(0)].requestFocus() }
+    }
+
+    // Noble fork (Customise): Back drops a poster being moved, then leaves customising.
+    BackHandler(enabled = customising) {
+        if (movingId != null) movingId = null else customising = false
     }
 
     // Noble fork (noble.26 test): a page of live channels (MBC, Rotana...) has nothing to say in the side panel (it was
@@ -764,7 +923,43 @@ private fun FolderTabs(
                         modifier = Modifier
                             .fillMaxSize()
                             .onFocusChanged { gridHasFocus = it.hasFocus }
-                            .focusRestorer(requester(viewModel.tabFocusIndex[selected] ?: 0)),
+                            .focusRestorer(requester(viewModel.tabFocusIndex[selected] ?: 0))
+                            // Noble fork (Customise): moving a poster: Left/Right one place, Up/Down a row; OK drops it.
+                            .onPreviewKeyEvent { event ->
+                                val isOk = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                                if (swallowOkUp[0] && isOk && event.type == KeyEventType.KeyUp) {
+                                    swallowOkUp[0] = false
+                                    return@onPreviewKeyEvent true
+                                }
+                                val id = movingId ?: return@onPreviewKeyEvent false
+                                if (isOk || event.key == Key.Back || event.key == Key.Escape) {
+                                    if (event.type == KeyEventType.KeyDown) {
+                                        movingId = null
+                                        if (isOk) swallowOkUp[0] = true
+                                    }
+                                    return@onPreviewKeyEvent true
+                                }
+                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent true
+                                val delta = when (event.key) {
+                                    Key.DirectionLeft -> -1
+                                    Key.DirectionRight -> 1
+                                    Key.DirectionUp -> -columns
+                                    Key.DirectionDown -> columns
+                                    else -> return@onPreviewKeyEvent true
+                                }
+                                val keys = titles.map { it.id }
+                                val from = keys.indexOf(id)
+                                val to = (from + delta).coerceIn(0, keys.lastIndex)
+                                if (from >= 0 && to != from && com.nuvio.tv.core.noble.Customise.move(gridScope, keys, id, to - from)) {
+                                    viewModel.tabFocusIndex[selected] = to
+                                    scope.launch {
+                                        withFrameNanos { }
+                                        withFrameNanos { }
+                                        runCatching { requester(to).requestFocus() }
+                                    }
+                                }
+                                true
+                            },
                         contentPadding = PaddingValues(top = 4.dp, bottom = 48.dp),
                         horizontalArrangement = Arrangement.spacedBy(dims.gap),
                         verticalArrangement = Arrangement.spacedBy(dims.gap + 4.dp)
@@ -779,7 +974,13 @@ private fun FolderTabs(
                                 watched = isItemWatched(item),
                                 match = itemMatch,
                                 channel = channelGrid,
-                                modifier = Modifier.focusRequester(requester(index)),
+                                modifier = Modifier
+                                    .focusRequester(requester(index))
+                                    .customiseMark(
+                                        hidden = customising && com.nuvio.tv.core.noble.Customise.isHidden(gridScope, item.id),
+                                        moving = item.id == movingId,
+                                        radius = dims.cardRadius
+                                    ),
                                 onClick = {
                                     val programme = itemMatch?.programme()
                                     if (itemMatch != null && !itemMatch.live && programme != null &&
@@ -802,7 +1003,7 @@ private fun FolderTabs(
                                         onOpen(item, addonBase)
                                     }
                                 },
-                                onLongClick = { viewModel.posterOptions.show(item, tab.catalogRow?.addonBaseUrl.orEmpty()) },
+                                onLongClick = { heldItem = item },
                                 onFocused = {
                                     viewModel.tabFocusIndex[selected] = index
                                     focusedMatch = itemMatch
@@ -821,6 +1022,46 @@ private fun FolderTabs(
                 }
             }
         }
+        if (customising) {
+            CustomiseHintBar(
+                moving = movingId != null,
+                vertical = false,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 32.dp)
+            )
+        }
+    }
+    heldItem?.let { item ->
+        val addonBase = tab?.catalogRow?.addonBaseUrl.orEmpty()
+        CustomiseMenu(
+            title = item.name,
+            image = item.poster,
+            hidden = com.nuvio.tv.core.noble.Customise.isHidden(gridScope, item.id),
+            onHide = {
+                heldItem = null
+                com.nuvio.tv.core.noble.Customise.setHidden(gridScope, item.id, true)
+                customising = true
+            },
+            onShow = {
+                heldItem = null
+                com.nuvio.tv.core.noble.Customise.setHidden(gridScope, item.id, false)
+            },
+            onMove = {
+                heldItem = null
+                customising = true
+                movingId = item.id
+            },
+            onDismiss = { heldItem = null },
+            customising = customising,
+            anyHidden = remember(customiseChanges, gridScope) { com.nuvio.tv.core.noble.Customise.hiddenCount(gridScope) > 0 },
+            onShowHidden = {
+                heldItem = null
+                customising = true
+            },
+            more = {
+                heldItem = null
+                viewModel.posterOptions.show(item, addonBase)
+            }
+        )
     }
 }
 

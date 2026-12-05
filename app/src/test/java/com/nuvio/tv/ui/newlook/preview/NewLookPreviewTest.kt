@@ -63,6 +63,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -1479,6 +1482,192 @@ class NewLookPreviewTest {
     }
 
     @Test
+    fun `channel customise - hide and move channels in a category`() {
+        // Noble fork (concept for Customise everywhere, 5 Dec): the same hold-OK Hide / Move works on any grid,
+        // shown here on Sports channels > Sky Sports with portrait tiles that keep the channel name.
+        val sky = listOf(
+            "Sky Sports Main Event", "Sky Sports Premier League", "Sky Sports Football", "Sky Sports Arena",
+            "Sky Sports News", "Sky Sports F1", "Sky Sports Golf", "Sky Sports Cricket", "Sky Sports Racing",
+            "Sky Sports Action", "Sky Sports Tennis", "Sky Sports Mix", "Sky Sports+", "Sky Showcase"
+        )
+        var step by mutableStateOf(GridStep())
+        show(menuOnTop = false, hideMenu = false) { ChannelCustomiseMock(step, sky) }
+        settle(1500); shot("96a-channels-in-order")
+        step = GridStep(customising = true, focus = 6, actions = listOf("Hide", "Move"))
+        settle(800); shot("96b-hold-ok-options")
+        step = GridStep(customising = true, focus = 11, hidden = setOf(6, 7, 8, 9, 10))
+        settle(800); shot("96c-hidden-channels-frosted")
+        step = GridStep(customising = true, focus = 4, hidden = setOf(6, 7, 8, 9, 10), moving = true,
+            order = listOf(0, 1, 2, 3, 5, 4) + (6 until sky.size))
+        settle(800); shot("96d-moving-a-channel")
+        step = GridStep(customising = false, focus = 0, hidden = setOf(6, 7, 8, 9, 10),
+            order = listOf(0, 1, 2, 3, 5, 4) + (6 until sky.size))
+        settle(800); shot("96e-done")
+    }
+
+    private data class GridStep(
+        val customising: Boolean = false,
+        val focus: Int = 0,
+        val hidden: Set<Int> = emptySet(),
+        val actions: List<String>? = null,
+        val moving: Boolean = false,
+        val order: List<Int>? = null
+    )
+
+    @Composable
+    private fun ChannelCustomiseMock(step: GridStep, names: List<String>) {
+        val gold = com.nuvio.tv.ui.theme.Mosaic.Gold
+        val cream = com.nuvio.tv.ui.theme.Mosaic.Cream
+        val start = 106.dp
+        val tw = 96.dp
+        val th = 132.dp
+        val focus = remember { FocusRequester() }
+        val pill = androidx.compose.foundation.shape.RoundedCornerShape(50)
+        val card = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+        Box(Modifier.fillMaxSize().mosaicSpotlight()) {
+            androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(top = 26.dp, start = start, end = 40.dp)) {
+                androidx.compose.material3.Text(
+                    "Sports channels", color = Color.White, fontSize = 30.sp,
+                    fontFamily = com.nuvio.tv.ui.theme.Mosaic.TitleFamily
+                )
+                androidx.compose.material3.Text(
+                    if (step.customising) "Customising Sky Sports" else "Hold OK on any channel to hide or move it",
+                    color = if (step.customising) gold else Color.White.copy(alpha = 0.55f), fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                )
+                // One heading, and a pill that slides across the groups (as before), instead of a breadcrumb.
+                androidx.compose.foundation.layout.Row(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                ) {
+                    listOf("Sky Sports", "TNT Sports", "4K Sports", "DAZN", "Other").forEachIndexed { i, g ->
+                        val on = i == 0
+                        Box(
+                            Modifier.clip(pill).background(if (on) gold else Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, if (on) gold else Color.White.copy(alpha = 0.16f), pill)
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                        ) {
+                            androidx.compose.material3.Text(g, color = if (on) Color(0xFF0A1640) else Color.White.copy(alpha = 0.85f),
+                                fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                        }
+                    }
+                }
+                val order = (step.order ?: names.indices.toList()).filter { step.customising || it !in step.hidden }
+                order.chunked(7).forEach { line ->
+                    androidx.compose.foundation.layout.Row(
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    ) {
+                        line.forEach { c ->
+                            val isFocus = c == step.focus
+                            val hidden = c in step.hidden
+                            val lift = isFocus && step.moving
+                            androidx.compose.foundation.layout.Column(
+                                Modifier.width(tw).graphicsLayer { if (lift) { scaleX = 1.08f; scaleY = 1.08f; translationY = -6f } }
+                            ) {
+                                Box(
+                                    Modifier.size(tw, th).clip(card)
+                                        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1C2A5E), Color(0xFF0E1531))))
+                                        .border(if (isFocus) 2.5.dp else 1.dp, if (isFocus) gold else Color.White.copy(alpha = 0.10f), card)
+                                        .then(if (isFocus && step.actions == null && !step.moving) Modifier.focusRequester(focus).focusable() else Modifier),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    // Stand-in for the channel logo.
+                                    val short = names[c].removePrefix("Sky Sports").removePrefix("Sky").trim().ifEmpty { "+" }
+                                    androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        androidx.compose.material3.Text("sky sports", color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                                        androidx.compose.material3.Text(short.uppercase(), color = Color.White, fontSize = 13.sp,
+                                            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 2,
+                                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    }
+                                    if (hidden) {
+                                        Box(Modifier.matchParentSize().background(Color(0xFF0A1022).copy(alpha = 0.80f)).background(Color.White.copy(alpha = 0.08f)))
+                                        Box(
+                                            Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.5f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            androidx.compose.material3.Icon(Icons.Default.VisibilityOff, null, tint = cream, modifier = Modifier.size(19.dp))
+                                        }
+                                    }
+                                    if (lift) {
+                                        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().align(Alignment.Center),
+                                            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween) {
+                                            androidx.compose.material3.Icon(Icons.Default.ChevronLeft, null, tint = gold, modifier = Modifier.size(26.dp))
+                                            androidx.compose.material3.Icon(Icons.Default.ChevronRight, null, tint = gold, modifier = Modifier.size(26.dp))
+                                        }
+                                    }
+                                }
+                                androidx.compose.material3.Text(
+                                    if (hidden) "Hidden" else names[c], fontSize = 12.sp, maxLines = 2, lineHeight = 14.sp,
+                                    color = if (hidden) cream.copy(alpha = 0.6f) else Color.White.copy(alpha = if (isFocus) 1f else 0.75f),
+                                    modifier = Modifier.padding(top = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // The options for the held channel, beside it.
+            if (step.actions != null) {
+                val col = step.focus % 7
+                val row = step.focus / 7
+                val tileX = start + (96 + 14).dp * col
+                Box(Modifier.offset(x = if (col >= 4) tileX - 152.dp else tileX + 106.dp, y = 150.dp + (132 + 44).dp * row)) {
+                    androidx.compose.foundation.layout.Column(
+                        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                            .background(Color(0xFF0A1022).copy(alpha = 0.95f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                            .padding(8.dp),
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                    ) {
+                        step.actions.forEachIndexed { i, label ->
+                            val first = i == 0
+                            val icon = if (label == "Move") Icons.Default.SwapHoriz else Icons.Default.VisibilityOff
+                            androidx.compose.foundation.layout.Row(
+                                Modifier.width(120.dp).clip(pill).background(if (first) gold else Color.Transparent)
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val c = if (first) Color(0xFF0A1640) else Color.White
+                                androidx.compose.material3.Icon(icon, null, tint = c, modifier = Modifier.size(17.dp))
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                androidx.compose.material3.Text(label, color = c, fontSize = 14.sp,
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+                            }
+                        }
+                    }
+                }
+            }
+            if (step.customising) {
+                Box(Modifier.fillMaxSize().padding(top = 26.dp, end = 32.dp), contentAlignment = Alignment.TopEnd) {
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.clip(pill).background(Color(0xFF0A1022).copy(alpha = 0.85f))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), pill)
+                            .padding(horizontal = 20.dp, vertical = 9.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val keys = if (step.moving) listOf("◀ ▶" to "Move", "OK" to "Drop here", "Back" to "Cancel")
+                            else listOf("◀ ▲ ▼ ▶" to "Pick", "OK" to "Options", "Back" to "Done")
+                        keys.forEach { (k, label) ->
+                            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                                        .background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) { androidx.compose.material3.Text(k, color = cream, fontSize = 12.sp) }
+                                androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                                androidx.compose.material3.Text(label, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+    }
+
+    @Test
     fun `exit hint in the theme`() {
         // Noble fork (noble.26): the "press back again to exit" message is the app's own, in the theme.
         show(menuOnTop = false, hideMenu = false) {
@@ -1490,6 +1679,7 @@ class NewLookPreviewTest {
 
     @Test
     fun `channel page - channels take the whole width`() {
+        com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
         // Noble fork (noble.26 test): a group of live channels (Mum's MBC) had a grey side panel showing only the
         // channel name. Now the channels fill the page as small portrait tiles, each with its name.
         val base = "https://iptv.example/addon"
@@ -1541,6 +1731,49 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
         shot("95b-channel-page-moved")
+        // Noble fork (Customise everywhere): hold OK on a channel, Hide it, then move another; the real screens.
+        holdFocused()
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(900)
+        shot("97a-real-channel-hidden-frosted")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
+        holdFocused()
+        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        shot("97b-real-channel-moving")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        shot("97c-real-channels-done")
+    }
+
+    @Test
+    fun `home customise - hide a card and move a row`() {
+        com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
+        show(menuOnTop = false, hideMenu = false)
+        settle(2500)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        holdFocused()
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(1200)
+        shot("98a-real-home-card-hidden-frosted")
+        holdFocused()
+        runCatching { rule.onNodeWithText("Move the row", substring = true).performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1500)
+        shot("98b-real-home-row-moving-up")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_BACK, settleMs = 1500)
+        shot("98c-real-home-done")
+    }
+
+    /** Holds OK on the focused card (its long click). */
+    private fun holdFocused() {
+        runCatching {
+            rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true)[0]
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        }.onFailure { println("CUSTOMISE hold failed: $it") }
+        settle(800)
     }
 
     @Test
