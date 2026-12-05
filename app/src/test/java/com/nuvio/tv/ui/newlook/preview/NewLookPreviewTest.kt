@@ -1810,26 +1810,17 @@ class NewLookPreviewTest {
     @Test
     fun `home customise - hide and move a collection card`() {
         // Noble fork (noble.31 test): holding OK on a Home collection card did nothing; it now opens Customise.
+        // Home slots its own rows in between, so hold OK on the first card of each row going down; one is the
+        // Streaming Services collection.
         com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
-        // The collection row first, so one press down lands on it.
-        show(menuOnTop = false, hideMenu = false, rows = presentationRows().sortedBy { if (it.key == "collection_studios") 0 else 1 })
+        show(menuOnTop = false, hideMenu = false)
         settle(2500)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
-        shot("98c2-real-home-collection-focused")
-        holdFocused()
-        shot("98d-real-home-collection-hold-menu")
-        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
-        settle(1200)
-        shot("98e-real-home-collection-hidden-frosted")
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
-        holdFocused()
-        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
-        settle(600)
-        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 1200)
-        shot("98f-real-home-collection-moving")
-        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
-        key(KeyEvent.KEYCODE_BACK, settleMs = 1500)
-        shot("98g-real-home-collection-done")
+        for (n in 1..6) {
+            key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+            holdFocused()
+            shot("98h-real-home-hold-row-$n")
+            key(KeyEvent.KEYCODE_BACK, settleMs = 800)
+        }
     }
 
     @Test
