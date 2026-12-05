@@ -439,3 +439,4 @@ Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more
 ### From noble.31 test (Nabil, 5 Dec 03:09)
 - Passed: mark watched up to here / season; portrait channel tiles with names; TNT 1-5 and Sky order; channel hold menu Play/Favourites; Live football card gone; hide/move channel in Sky Sports; hide 4K tab; in-app update check works.
 - FAILS: moving and hiding a collection (Home collection cards). Sent to the design thread.
+- noble.32 test (Nabil, 5 Dec 11:42): hide/move collections works. Testing closed for this batch. He may suggest flow improvements to Customise later.
