@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Tv
@@ -567,6 +568,7 @@ internal fun NewDetailsContent(
                     onBinBounds = { binBounds = it },
                     onPlay = play,
                     onPlayHold = if (upcoming == null) ({ playOptionsOpen = true }) else null,
+                    onSources = if (upcoming == null) playManually else null,
                     onPlayBounds = { playBounds = it },
                     hasTrailersTab = isSeries && trailers.isNotEmpty(),
                     onPlayFocused = onPlayButtonFocused,
@@ -765,6 +767,8 @@ private fun NdHero(
     onBinBounds: (Rect) -> Unit,
     onPlay: () -> Unit,
     onPlayHold: (() -> Unit)?,
+    /** Noble fork (5 Dec, Nabil): "Sources" under Play opens the source list, as hold OK > Play manually does. */
+    onSources: (() -> Unit)?,
     onPlayBounds: (Rect) -> Unit,
     hasTrailersTab: Boolean,
     onPlayFocused: () -> Unit,
@@ -855,6 +859,7 @@ private fun NdHero(
                 )
                 Spacer(Modifier.height(12.dp))
                 val items = buildList {
+                    onSources?.let { add(NdMenuItem(Icons.Outlined.Layers, stringResource(R.string.nd_menu_sources), null, null, it)) }
                     if (isSeries) add(NdMenuItem(Icons.Outlined.Tv, stringResource(R.string.nd_menu_episodes),
                         pluralStringResource(R.plurals.nd_seasons_count, state.seasons.count { it > 0 }, state.seasons.count { it > 0 }),
                         episodesItemFocus, onOpenEpisodes))

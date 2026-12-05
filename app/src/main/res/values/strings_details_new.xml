@@ -13,6 +13,7 @@
     <string name="nd_play">Play</string>
     <string name="nd_menu_episodes">Episodes</string>
     <string name="nd_menu_cast">Cast &amp; Crew</string>
+    <string name="nd_menu_sources">Sources</string>
     <string name="nd_menu_trailer">Play trailer</string>
     <string name="nd_menu_random">Random episode</string>
     <plurals name="nd_seasons_count">
