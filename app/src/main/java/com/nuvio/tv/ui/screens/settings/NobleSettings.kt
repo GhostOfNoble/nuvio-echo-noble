@@ -23,6 +23,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.core.live.LiveChannels
 import com.nuvio.tv.core.mum.SimpleMode
 import com.nuvio.tv.ui.theme.NuvioTheme
+import kotlinx.coroutines.launch
 
 /**
  * Noble fork (1 Dec, Nabil's picks): options he doesn't use are left out of Settings. Their saved values stay as they
@@ -121,6 +122,30 @@ internal fun NobleSettingsContent(
             )
         }
 
+        // Noble fork (noble.33 test): Nuvio's Remember Last Profile was hidden with the Startup section. Each TV keeps
+        // its own last profile, so Who's watching isn't asked every time.
+        val profileManager = remember {
+            dagger.hilt.android.EntryPointAccessors.fromApplication(
+                context.applicationContext,
+                NobleProfileManagerEntryPoint::class.java
+            ).profileManager()
+        }
+        val rememberLastProfile by profileManager.rememberLastProfileEnabled.collectAsState()
+        val profileScope = androidx.compose.runtime.rememberCoroutineScope()
+        SettingsGroupCard(
+            modifier = Modifier.fillMaxWidth(),
+            title = stringResource(R.string.advanced_section_startup)
+        ) {
+            SettingsToggleRow(
+                title = stringResource(R.string.advanced_remember_last_profile),
+                subtitle = stringResource(R.string.advanced_remember_last_profile_subtitle),
+                checked = rememberLastProfile,
+                onToggle = {
+                    profileScope.launch { profileManager.setRememberLastProfileEnabled(!rememberLastProfile) }
+                }
+            )
+        }
+
         } else {
         // Live TV options (per profile).
         SettingsGroupCard(
@@ -171,4 +196,10 @@ internal fun NobleSettingsContent(
         SettingsVerticalScrollIndicators(state = scroll)
         }
     }
+}
+
+@dagger.hilt.EntryPoint
+@dagger.hilt.InstallIn(dagger.hilt.components.SingletonComponent::class)
+internal interface NobleProfileManagerEntryPoint {
+    fun profileManager(): com.nuvio.tv.core.profile.ProfileManager
 }

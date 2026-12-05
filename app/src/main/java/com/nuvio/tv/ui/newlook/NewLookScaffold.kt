@@ -258,19 +258,9 @@ internal fun NewLookScaffold(
     fun openMenu() {
         // Noble fork: Mum mode has no menu; Up from Home's first row goes to the profile icon instead.
         if (simpleMode) {
-            if (onHome) {
-                focusState.avatarArmed = true
-                // Straight away, and again once the icon has laid out (noble.13 waited two frames only, and Up did
-                // nothing on the TV).
-                runCatching { avatarFocus.requestFocus() }
-                focusAfterLayout(avatarFocus)
-                // Noble fork (noble.25 test): on the TV the icon still couldn't be reached in Mum mode (cause not found).
-                // If it hasn't taken focus a few frames later, open Who's watching straight away instead.
-                scope.launch {
-                    repeat(6) { withFrameNanos { } }
-                    if (!focusState.avatar && showProfileSelector) onSwitchProfile()
-                }
-            }
+            // Noble fork (noble.33 test): on the TV the profile icon still couldn't be reached in Mum mode (cause not
+            // found), so Up from the top of her Home opens Who's watching straight away.
+            if (onHome && showProfileSelector) onSwitchProfile()
             return
         }
         val route = selectedOrFirst() ?: return

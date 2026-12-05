@@ -70,8 +70,9 @@ class ProfileDataStore @Inject constructor(
         prefs[hasEverSelectedProfileKey] ?: false
     }
 
+    // Noble fork (noble.33 test): on by default, so each TV opens straight into its last profile.
     val rememberLastProfileEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[rememberLastProfileEnabledKey] ?: false
+        prefs[rememberLastProfileEnabledKey] ?: true
     }
 
     val confirmExitEnabled: Flow<Boolean> = activeProfileId.flatMapLatest { profileId ->
