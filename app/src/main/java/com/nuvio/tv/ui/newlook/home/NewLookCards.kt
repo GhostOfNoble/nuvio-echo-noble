@@ -675,14 +675,16 @@ internal fun CollectionTile(
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     highlighted: Boolean = false,
-    posterScale: Float = 1f
+    posterScale: Float = 1f,
+    // Noble fork (noble.31 test): hold OK on a collection card opens Customise (Hide / Move).
+    onLongClick: (() -> Unit)? = null
 ) {
     val folder = item.payload as? com.nuvio.tv.ui.screens.home.ModernPayload.CollectionFolder
     val gif = folder?.takeIf { it.focusGifEnabled }?.focusGifUrl?.takeIf { it.isNotBlank() }
     val video = folder?.heroVideoUrl?.takeIf { it.isNotBlank() }
     val cover = if (highlighted) item.heroPreview.backdrop ?: item.imageUrl else item.imageUrl ?: item.heroPreview.backdrop
     NewLookCard(
-        width, height, onClick, null, onFocusChanged, modifier,
+        width, height, onClick, onLongClick, onFocusChanged, modifier,
         depth = if (highlighted) CardDepthSurface.FEATURED else CardDepthSurface.POSTERS
     ) {
         Artwork(
