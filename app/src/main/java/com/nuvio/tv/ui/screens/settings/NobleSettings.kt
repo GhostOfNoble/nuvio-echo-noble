@@ -124,26 +124,31 @@ internal fun NobleSettingsContent(
 
         // Noble fork (noble.33 test): Nuvio's Remember Last Profile was hidden with the Startup section. Each TV keeps
         // its own last profile, so Who's watching isn't asked every time.
+        // (No Hilt in the screenshot tests: the card is left out there.)
         val profileManager = remember {
-            dagger.hilt.android.EntryPointAccessors.fromApplication(
-                context.applicationContext,
-                NobleProfileManagerEntryPoint::class.java
-            ).profileManager()
+            runCatching {
+                dagger.hilt.android.EntryPointAccessors.fromApplication(
+                    context.applicationContext,
+                    NobleProfileManagerEntryPoint::class.java
+                ).profileManager()
+            }.getOrNull()
         }
-        val rememberLastProfile by profileManager.rememberLastProfileEnabled.collectAsState()
-        val profileScope = androidx.compose.runtime.rememberCoroutineScope()
-        SettingsGroupCard(
-            modifier = Modifier.fillMaxWidth(),
-            title = stringResource(R.string.advanced_section_startup)
-        ) {
-            SettingsToggleRow(
-                title = stringResource(R.string.advanced_remember_last_profile),
-                subtitle = stringResource(R.string.advanced_remember_last_profile_subtitle),
-                checked = rememberLastProfile,
-                onToggle = {
-                    profileScope.launch { profileManager.setRememberLastProfileEnabled(!rememberLastProfile) }
-                }
-            )
+        if (profileManager != null) {
+            val rememberLastProfile by profileManager.rememberLastProfileEnabled.collectAsState()
+            val profileScope = androidx.compose.runtime.rememberCoroutineScope()
+            SettingsGroupCard(
+                modifier = Modifier.fillMaxWidth(),
+                title = stringResource(R.string.advanced_section_startup)
+            ) {
+                SettingsToggleRow(
+                    title = stringResource(R.string.advanced_remember_last_profile),
+                    subtitle = stringResource(R.string.advanced_remember_last_profile_subtitle),
+                    checked = rememberLastProfile,
+                    onToggle = {
+                        profileScope.launch { profileManager.setRememberLastProfileEnabled(!rememberLastProfile) }
+                    }
+                )
+            }
         }
 
         } else {
