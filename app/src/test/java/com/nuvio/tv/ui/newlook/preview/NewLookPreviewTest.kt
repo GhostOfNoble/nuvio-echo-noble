@@ -1579,7 +1579,7 @@ class NewLookPreviewTest {
                                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     }
                                     if (hidden) {
-                                        Box(Modifier.matchParentSize().background(Color(0xFF0A1022).copy(alpha = 0.62f)).background(Color.White.copy(alpha = 0.10f)))
+                                        Box(Modifier.matchParentSize().background(Color(0xFF0A1022).copy(alpha = 0.80f)).background(Color.White.copy(alpha = 0.08f)))
                                         Box(
                                             Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.5f)),
                                             contentAlignment = Alignment.Center
@@ -1609,7 +1609,8 @@ class NewLookPreviewTest {
             if (step.actions != null) {
                 val col = step.focus % 7
                 val row = step.focus / 7
-                Box(Modifier.padding(start = start + (96 + 14).dp * col + 104.dp, top = 160.dp + (132 + 48).dp * row)) {
+                val tileX = start + (96 + 14).dp * col
+                Box(Modifier.offset(x = if (col >= 4) tileX - 152.dp else tileX + 106.dp, y = 150.dp + (132 + 44).dp * row)) {
                     androidx.compose.foundation.layout.Column(
                         Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
                             .background(Color(0xFF0A1022).copy(alpha = 0.95f))
