@@ -166,7 +166,7 @@ class NewLookPreviewTest {
                 File(out, "$prefix-${t}ms.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             }
         }
-        frames(false, "90-portal", listOf(500, 1000, 1400, 2000, 2600, 3300, 3600, 4150))
+        frames(false, "90-portal", listOf(700, 1100, 1500, 1850, 1950, 3000, 4100, 4400, 4700, 5000, 5190))
         frames(true, "91-night-portal", listOf(600, 1300, 1800, 2300, 2800, 3300, 3700))
     }
 
