@@ -86,6 +86,7 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
         // Before anything else: the TMDB and Gemini keys are read synchronously from here on.
         com.nuvio.tv.core.apikeys.ApiKeys.init(this)
         com.nuvio.tv.core.live.LiveChannels.init(this)
+        com.nuvio.tv.core.noble.Customise.init(this)
         com.nuvio.tv.core.mum.SimpleMode.init(this)
         com.nuvio.tv.core.noble.PlayTimer.init(this)
         com.nuvio.tv.core.live.LiveGuide.init(this)

@@ -64,7 +64,11 @@ data class LiveUiState(
     val channelsLoading: Boolean = false,
     /** The channel in focus (its now/next shows at the top). */
     val focused: LiveChannel? = null,
-    val preview: LivePreview = LivePreview.Idle
+    val preview: LivePreview = LivePreview.Idle,
+    /** Noble fork (Customise): hidden groups show (frosted) while customising, and the group being moved. */
+    val customising: Boolean = false,
+    val movingGroup: String? = null,
+    val hiddenGroups: Set<String> = emptySet()
 )
 
 /**
@@ -129,14 +133,56 @@ class LiveViewModel @Inject constructor(
             ?: groups.indexOfFirst { it.key == saved }.takeIf { it >= 0 }
             ?: groups.indexOfFirst { it.kind == LiveGroup.Kind.CATALOG }.takeIf { it >= 0 }
             ?: 0
-        _uiState.update { it.copy(groupsLoaded = true, groups = groups, selectedGroup = start) }
-        loadChannels(start)
+        allGroups = groups
+        val shown = customisedGroups(customising = false)
+        val shownStart = shown.indexOfFirst { it.key == groups.getOrNull(start)?.key }.takeIf { it >= 0 } ?: 0
+        _uiState.update { it.copy(groupsLoaded = true, groups = shown, selectedGroup = shownStart) }
+        loadChannels(shownStart)
         // Opens on the last channel, already playing.
         LiveChannels.lastChannel()?.let { last ->
             _uiState.update { it.copy(focused = last) }
             startPreview(last, delayMs = 0)
             focusGuideJob = viewModelScope.launch { runCatching { LiveGuide.load(last) } }
         }
+    }
+
+    // ── Noble fork (Customise everywhere): hide and move groups, saved per profile ──
+    private var allGroups: List<LiveGroup> = emptyList()
+
+    private fun customisedGroups(customising: Boolean): List<LiveGroup> =
+        com.nuvio.tv.core.noble.Customise.apply(LIVE_GROUPS_SCOPE, allGroups, keepHidden = customising) { it.key }
+
+    /** Rebuilds the group list after a change, keeping the selected group selected. */
+    private fun reapplyGroups(customising: Boolean = _uiState.value.customising, moving: String? = _uiState.value.movingGroup) {
+        val state = _uiState.value
+        val selectedKey = state.groups.getOrNull(state.selectedGroup)?.key
+        val shown = customisedGroups(customising)
+        val selected = shown.indexOfFirst { it.key == selectedKey }.takeIf { it >= 0 } ?: 0
+        val hidden = allGroups.map { it.key }.filter { com.nuvio.tv.core.noble.Customise.isHidden(LIVE_GROUPS_SCOPE, it) }.toSet()
+        _uiState.update {
+            it.copy(groups = shown, selectedGroup = selected, customising = customising, movingGroup = moving, hiddenGroups = hidden)
+        }
+        if (shown.getOrNull(selected)?.key != selectedKey) loadChannels(selected)
+    }
+
+    fun setCustomising(on: Boolean) = reapplyGroups(customising = on, moving = if (on) _uiState.value.movingGroup else null)
+
+    fun setGroupHidden(key: String, hidden: Boolean) {
+        com.nuvio.tv.core.noble.Customise.setHidden(LIVE_GROUPS_SCOPE, key, hidden)
+        reapplyGroups(customising = _uiState.value.customising || hidden)
+    }
+
+    fun startMovingGroup(key: String) = reapplyGroups(customising = true, moving = key)
+
+    fun stopMovingGroup() = reapplyGroups(moving = null)
+
+    /** Moves the group being moved one place up (-1) or down (1). Returns its new index. */
+    fun moveGroup(delta: Int): Int? {
+        val key = _uiState.value.movingGroup ?: return null
+        val keys = _uiState.value.groups.map { it.key }
+        if (!com.nuvio.tv.core.noble.Customise.move(LIVE_GROUPS_SCOPE, keys, key, delta)) return null
+        reapplyGroups()
+        return _uiState.value.groups.indexOfFirst { it.key == key }
     }
 
     fun selectGroup(index: Int) {
@@ -390,3 +436,6 @@ class LiveViewModel @Inject constructor(
         private const val MAX_PAGES = 6
     }
 }
+
+/** Noble fork (Customise everywhere): the Live TV screen's groups, as saved. */
+private const val LIVE_GROUPS_SCOPE = "live.groups"

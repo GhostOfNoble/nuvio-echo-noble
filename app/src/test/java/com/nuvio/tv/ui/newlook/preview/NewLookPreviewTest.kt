@@ -63,6 +63,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -1676,6 +1679,7 @@ class NewLookPreviewTest {
 
     @Test
     fun `channel page - channels take the whole width`() {
+        com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
         // Noble fork (noble.26 test): a group of live channels (Mum's MBC) had a grey side panel showing only the
         // channel name. Now the channels fill the page as small portrait tiles, each with its name.
         val base = "https://iptv.example/addon"
@@ -1727,6 +1731,49 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
         shot("95b-channel-page-moved")
+        // Noble fork (Customise everywhere): hold OK on a channel, Hide it, then move another; the real screens.
+        holdFocused()
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(900)
+        shot("97a-real-channel-hidden-frosted")
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 600)
+        holdFocused()
+        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        shot("97b-real-channel-moving")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        shot("97c-real-channels-done")
+    }
+
+    @Test
+    fun `home customise - hide a card and move a row`() {
+        com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
+        show(menuOnTop = false, hideMenu = false)
+        settle(2500)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        holdFocused()
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(1200)
+        shot("98a-real-home-card-hidden-frosted")
+        holdFocused()
+        runCatching { rule.onNodeWithText("Move the row", substring = true).performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 1500)
+        shot("98b-real-home-row-moving-up")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_BACK, settleMs = 1500)
+        shot("98c-real-home-done")
+    }
+
+    /** Holds OK on the focused card (its long click). */
+    private fun holdFocused() {
+        runCatching {
+            rule.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true)[0]
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)
+        }.onFailure { println("CUSTOMISE hold failed: $it") }
+        settle(800)
     }
 
     @Test
