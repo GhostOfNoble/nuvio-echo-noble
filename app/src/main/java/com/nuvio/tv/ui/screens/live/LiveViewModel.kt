@@ -100,6 +100,13 @@ class LiveViewModel @Inject constructor(
     /** Set when a channel goes full screen; coming back puts focus on the channel that was playing. */
     var returningFromFullScreen: Boolean = false
 
+    // Noble fork (Customise everywhere): declared before init, which can load the groups straight away (a field
+    // declared after it would be reset to empty once that load had filled it).
+    private var allGroups: List<LiveGroup> = emptyList()
+    private var rawSections: List<Pair<String, List<LiveChannel>>> = emptyList()
+    private var rawHeadings = true
+    private var rawLoading = false
+
     init {
         viewModelScope.launch { loadGroups() }
     }
@@ -150,7 +157,6 @@ class LiveViewModel @Inject constructor(
     }
 
     // ── Noble fork (Customise everywhere): hide and move groups, saved per profile ──
-    private var allGroups: List<LiveGroup> = emptyList()
 
     private fun customisedGroups(customising: Boolean): List<LiveGroup> =
         com.nuvio.tv.core.noble.Customise.apply(LIVE_GROUPS_SCOPE, allGroups, keepHidden = customising) { it.key }
@@ -243,9 +249,6 @@ class LiveViewModel @Inject constructor(
     }
 
     // Noble fork (Customise everywhere): the group's channels as loaded, before hiding and moving are applied.
-    private var rawSections: List<Pair<String, List<LiveChannel>>> = emptyList()
-    private var rawHeadings = true
-    private var rawLoading = false
 
     private fun channelScope(section: String): String {
         val group = _uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key.orEmpty()

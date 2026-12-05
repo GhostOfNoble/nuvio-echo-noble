@@ -874,7 +874,7 @@ private fun FolderTabs(
                                 modifier = Modifier
                                     .focusRequester(tabRequesters[index])
                                     .customiseMark(
-                                        hidden = customising && com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, tabKey),
+                                        hidden = tabsCustomising && com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, tabKey),
                                         moving = movingTab == tabKey,
                                         radius = 14.dp
                                     )
