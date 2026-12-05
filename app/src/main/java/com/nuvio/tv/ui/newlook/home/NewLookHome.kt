@@ -2017,6 +2017,7 @@ private fun RowCard(
             height = row.cardHeight(dims),
             focused = focused,
             onClick = onClick,
+            onLongClick = onLongClick,
             onFocusChanged = onFocusChanged,
             modifier = modifier
         )
@@ -2029,7 +2030,8 @@ private fun RowCard(
             onFocusChanged = onFocusChanged,
             modifier = modifier,
             highlighted = true,
-            posterScale = dims.posterScale
+            posterScale = dims.posterScale,
+            onLongClick = onLongClick
         )
         row.ranked -> Box(modifier = modifier.size(dims.rankPad + dims.highlightWidth, dims.highlightHeight)) {
             RankNumber(
