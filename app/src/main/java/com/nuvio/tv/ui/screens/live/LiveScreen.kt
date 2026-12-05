@@ -50,6 +50,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
@@ -317,7 +320,9 @@ fun LiveScreen(
     // Back steps out one level: channels to groups. From the groups, Back goes on to the menu as on other screens.
     BackHandler(enabled = inChannels) { focusGroups() }
     // Noble fork (Customise): Back leaves customising (hidden groups go again).
-    BackHandler(enabled = state.customising && state.movingGroup == null) { viewModel.setCustomising(false) }
+    BackHandler(enabled = state.customising && state.movingGroup == null) {
+        if (state.movingChannel != null) viewModel.stopMovingChannel() else viewModel.setCustomising(false)
+    }
     // Looking later in the guide: Back comes back to now first (declared after, so it goes first).
     BackHandler(enabled = inChannels && cursorSec != null) { cursorSec = null }
     // Full screen: Back shrinks the picture into the guide, onto the channel that's playing.
@@ -546,6 +551,11 @@ fun LiveScreen(
                                 reminderKeys = reminderKeys,
                                 modifier = Modifier
                                     .focusRequester(channelRequester(channel.id))
+                                    .customiseMark(
+                                        hidden = channel.id in state.hiddenChannels,
+                                        moving = channel.id == state.movingChannel,
+                                        radius = 10.dp
+                                    )
                                     .onFocusChanged {
                                         if (it.isFocused) {
                                             inChannels = true
@@ -557,6 +567,27 @@ fun LiveScreen(
                                         val native = event.nativeKeyEvent
                                         val isOk = native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_CENTER ||
                                             native.keyCode == AndroidKeyEvent.KEYCODE_ENTER
+                                        // Noble fork (Customise): moving this channel: Up/Down; OK or Back drops it.
+                                        if (state.movingChannel != null) {
+                                            if (native.action != AndroidKeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
+                                            when (native.keyCode) {
+                                                AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
+                                                    viewModel.moveChannel(if (native.keyCode == AndroidKeyEvent.KEYCODE_DPAD_UP) -1 else 1)
+                                                    val id = state.movingChannel
+                                                    if (id != null) scope.launch {
+                                                        withFrameNanos { }
+                                                        withFrameNanos { }
+                                                        tryFocus(channelRequester(id))
+                                                    }
+                                                }
+                                                AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER -> {
+                                                    longPressed = true
+                                                    viewModel.stopMovingChannel()
+                                                }
+                                                AndroidKeyEvent.KEYCODE_BACK -> viewModel.stopMovingChannel()
+                                            }
+                                            return@onPreviewKeyEvent true
+                                        }
                                         when {
                                             isOk && native.action == AndroidKeyEvent.ACTION_DOWN -> {
                                                 // Hold OK: the menu (From the start, Favourites).
@@ -664,7 +695,7 @@ fun LiveScreen(
         }
         if (state.customising) {
             CustomiseHintBar(
-                moving = state.movingGroup != null,
+                moving = state.movingGroup != null || state.movingChannel != null,
                 vertical = true,
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 120.dp)
             )
@@ -709,6 +740,20 @@ fun LiveScreen(
                 programme = programme,
                 favourite = remember(channel.id) { com.nuvio.tv.core.live.LiveChannels.isFavourite(channel.id) },
                 nowSec = nowSec,
+                hidden = channel.id in state.hiddenChannels,
+                onHide = {
+                    holdMenu = null
+                    viewModel.setChannelHidden(channel.id, channel.id !in state.hiddenChannels)
+                    focusChannels()
+                },
+                onMove = {
+                    holdMenu = null
+                    viewModel.startMovingChannel(channel.id)
+                    scope.launch {
+                        withFrameNanos { }
+                        tryFocus(channelRequester(channel.id))
+                    }
+                },
                 onFromStart = {
                     holdMenu = null
                     val url = programme?.let { LiveGuide.restartUrl(channel, it) }
@@ -751,7 +796,11 @@ private fun LiveHoldMenu(
     nowSec: Long,
     onFromStart: () -> Unit,
     onFavourite: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** Noble fork (Customise everywhere): hide (or show) the channel in this group, or move it. */
+    hidden: Boolean = false,
+    onHide: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null
 ) {
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(channel.id) { runCatching { firstFocus.requestFocus() } }
@@ -831,6 +880,21 @@ private fun LiveHoldMenu(
                     modifier = if (programme == null) Modifier.focusRequester(firstFocus) else Modifier,
                     onClick = onFavourite
                 )
+            }
+            if (onHide != null || onMove != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (onHide != null) RestartButton(
+                        text = if (hidden) "Show" else "Hide",
+                        icon = if (hidden) androidx.compose.material.icons.Icons.Filled.Visibility else androidx.compose.material.icons.Icons.Filled.VisibilityOff,
+                        onClick = onHide
+                    )
+                    if (onMove != null) RestartButton(
+                        text = "Move",
+                        icon = androidx.compose.material.icons.Icons.Filled.SwapVert,
+                        onClick = onMove
+                    )
+                }
             }
         }
     }

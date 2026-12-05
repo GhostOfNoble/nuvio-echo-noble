@@ -732,6 +732,17 @@ private fun FolderTabs(
     val competitionRequesters = remember(competitions) { List(competitions.size + 1) { FocusRequester() } }
 
     val tabRequesters = remember(tabs.size) { List(tabs.size) { FocusRequester() } }
+    // Noble fork (Customise everywhere): the tabs (Sky Sports, TNT, 4K...) can be hidden and moved too; saved per profile.
+    var movingTab by remember { mutableStateOf<String?>(null) }
+    var heldTab by remember { mutableStateOf<Int?>(null) }
+    val tabOkHeld = remember { booleanArrayOf(false) }
+    val tabsScope = "folder:${folder.id}:tabs"
+    fun tabCustomiseKey(t: FolderTab) = if (t.isAllTab) "\u0000all" else t.catalogRow?.key() ?: t.label
+    val tabsChanges by com.nuvio.tv.core.noble.Customise.changes.collectAsState()
+    val tabsCustomising = movingTab != null || heldTab != null
+    val shownTabs = remember(tabs, tabsChanges, tabsCustomising) {
+        com.nuvio.tv.core.noble.Customise.apply(tabsScope, tabs.indices.toList(), keepHidden = tabsCustomising) { tabCustomiseKey(tabs[it]) }
+    }
     val itemRequesters = remember(selected) { HashMap<Int, FocusRequester>() }
     fun requester(index: Int) = itemRequesters.getOrPut(index) { FocusRequester() }
     val restoreIndex = viewModel.tabFocusIndex[selected] ?: 0
@@ -853,12 +864,54 @@ private fun FolderTabs(
                             .focusRestorer(tabRequesters.getOrNull(selected) ?: FocusRequester.Default),
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        tabs.forEachIndexed { index, t ->
+                        shownTabs.forEach { index ->
+                            val t = tabs[index]
+                            val tabKey = tabCustomiseKey(t)
                             BrowsePill(
                                 text = if (t.isAllTab) stringResource(R.string.collections_tab_all) else rowTitle(t, uiState.catalogTypeSuffixEnabled, context),
                                 selected = index == selected,
                                 outlined = false,
-                                modifier = Modifier.focusRequester(tabRequesters[index]),
+                                modifier = Modifier
+                                    .focusRequester(tabRequesters[index])
+                                    .customiseMark(
+                                        hidden = customising && com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, tabKey),
+                                        moving = movingTab == tabKey,
+                                        radius = 14.dp
+                                    )
+                                    // Noble fork (Customise): hold OK on a tab for Hide / Move; moving: Left/Right,
+                                    // OK or Back drops it.
+                                    .onPreviewKeyEvent { event ->
+                                        val native = event.nativeKeyEvent
+                                        val isOk = native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER ||
+                                            native.keyCode == android.view.KeyEvent.KEYCODE_ENTER
+                                        if (movingTab != null) {
+                                            if (native.action != android.view.KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent true
+                                            when (native.keyCode) {
+                                                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                                                    val delta = if (native.keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                                                    val keys = shownTabs.map { tabCustomiseKey(tabs[it]) }
+                                                    com.nuvio.tv.core.noble.Customise.move(tabsScope, keys, movingTab!!, delta)
+                                                }
+                                                android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_ENTER -> {
+                                                    tabOkHeld[0] = true
+                                                    movingTab = null
+                                                }
+                                                android.view.KeyEvent.KEYCODE_BACK -> movingTab = null
+                                            }
+                                            return@onPreviewKeyEvent true
+                                        }
+                                        if (!isOk) return@onPreviewKeyEvent false
+                                        if (native.action == android.view.KeyEvent.ACTION_DOWN) {
+                                            if ((native.repeatCount > 0 || native.isLongPress) && !tabOkHeld[0]) {
+                                                tabOkHeld[0] = true
+                                                heldTab = index
+                                            }
+                                            native.repeatCount > 0 || tabOkHeld[0]
+                                        } else if (native.action == android.view.KeyEvent.ACTION_UP && tabOkHeld[0]) {
+                                            tabOkHeld[0] = false
+                                            true
+                                        } else false
+                                    },
                                 // Resting on a tab shows it, as a TV tab row does.
                                 onFocused = {
                                     focusedArt = null
@@ -1029,6 +1082,46 @@ private fun FolderTabs(
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 32.dp)
             )
         }
+    }
+    heldTab?.let { index ->
+        val t = tabs.getOrNull(index)
+        if (t == null) {
+            heldTab = null
+            return@let
+        }
+        val key = tabCustomiseKey(t)
+        val hidden = com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, key)
+        CustomiseMenu(
+            title = if (t.isAllTab) stringResource(R.string.collections_tab_all) else rowTitle(t, uiState.catalogTypeSuffixEnabled, context),
+            hidden = hidden,
+            onHide = {
+                heldTab = null
+                com.nuvio.tv.core.noble.Customise.setHidden(tabsScope, key, true)
+                // Off the hidden tab, onto the next one shown.
+                val next = shownTabs.firstOrNull { it != index && !com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, tabCustomiseKey(tabs[it])) }
+                if (next != null) {
+                    viewModel.selectTab(next)
+                    scope.launch { withFrameNanos { }; runCatching { tabRequesters[next].requestFocus() } }
+                }
+            },
+            onShow = {
+                heldTab = null
+                com.nuvio.tv.core.noble.Customise.setHidden(tabsScope, key, false)
+            },
+            onMove = {
+                heldTab = null
+                movingTab = key
+                scope.launch { withFrameNanos { }; runCatching { tabRequesters[index].requestFocus() } }
+            },
+            onDismiss = { heldTab = null },
+            anyHidden = shownTabs.size < tabs.size || tabs.any { com.nuvio.tv.core.noble.Customise.isHidden(tabsScope, tabCustomiseKey(it)) },
+            onShowHidden = {
+                // Shows every tab again.
+                heldTab = null
+                tabs.forEach { com.nuvio.tv.core.noble.Customise.setHidden(tabsScope, tabCustomiseKey(it), false) }
+            },
+            customising = false
+        )
     }
     heldItem?.let { item ->
         val addonBase = tab?.catalogRow?.addonBaseUrl.orEmpty()
