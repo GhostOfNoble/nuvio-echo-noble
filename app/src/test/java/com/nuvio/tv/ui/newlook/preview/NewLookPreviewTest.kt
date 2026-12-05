@@ -1491,7 +1491,7 @@ class NewLookPreviewTest {
     @Test
     fun `channel page - channels take the whole width`() {
         // Noble fork (noble.26 test): a group of live channels (Mum's MBC) had a grey side panel showing only the
-        // channel name. Now the channels fill the page as wide logo tiles.
+        // channel name. Now the channels fill the page as small portrait tiles, each with its name.
         val base = "https://iptv.example/addon"
         val addon = com.nuvio.tv.domain.model.Addon(
             id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,

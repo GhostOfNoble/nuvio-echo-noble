@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -644,7 +646,8 @@ private fun FolderTabs(
         val gridWidth = maxWidth - FolderStart - panelWidth - gap - FolderEnd
         // Noble fork (noble.30 test): channels are portrait posters like everything else (the poster carries the
         // channel's name); a page of channels just has no side panel, so more of them fit across.
-        val columns = ((gridWidth + dims.gap) / (dims.posterWidth + dims.gap)).toInt().coerceAtLeast(3)
+        val columns = if (channelGrid) ((gridWidth + dims.gap) / (ChannelTileWidth + dims.gap)).toInt().coerceAtLeast(4)
+        else ((gridWidth + dims.gap) / (dims.posterWidth + dims.gap)).toInt().coerceAtLeast(3)
         val cardWidth = (gridWidth - dims.gap * (columns - 1)) / columns
         Row(modifier = Modifier.fillMaxSize().padding(start = FolderStart, end = FolderEnd, top = FolderTop)) {
             if (!channelGrid) Column(modifier = Modifier.width(panelWidth).fillMaxHeight()) {
@@ -775,6 +778,7 @@ private fun FolderTabs(
                                 width = cardWidth,
                                 watched = isItemWatched(item),
                                 match = itemMatch,
+                                channel = channelGrid,
                                 modifier = Modifier.focusRequester(requester(index)),
                                 onClick = {
                                     val programme = itemMatch?.programme()
@@ -820,6 +824,9 @@ private fun FolderTabs(
     }
 }
 
+/** Noble fork (noble.30 test): how wide a channel tile is in a page of channels (about 7 to a row). */
+private val ChannelTileWidth = 104.dp
+
 /** A poster in the tabbed grid: Home's card, without opening out (a grid has no room for it). */
 @Composable
 private fun FolderGridCard(
@@ -827,11 +834,57 @@ private fun FolderGridCard(
     width: Dp,
     watched: Boolean,
     match: LiveMatch? = null,
+    /** Noble fork (noble.30 test): a live channel: a small portrait tile, its logo whole and its name underneath. */
+    channel: Boolean = false,
     modifier: Modifier,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onFocused: () -> Unit
 ) {
+    if (channel) {
+        NewLookCard(
+            width = width,
+            height = width * 1.5f,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onFocusChanged = { if (it) onFocused() },
+            modifier = modifier,
+            depth = com.nuvio.tv.domain.model.CardDepthSurface.POSTERS
+        ) {
+            Column(
+                Modifier.fillMaxSize().background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF2A2F3D), Color(0xFF171A22)))
+                ).padding(horizontal = 8.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // The addon's channel poster is a whole picture; its bare logo fits a small tile better.
+                val logo = item.poster?.takeIf { "/channel.svg?" in it }?.replace("/channel.svg?", "/channel-logo.svg?")
+                    ?: item.logo ?: item.poster
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (logo != null) {
+                        AsyncImage(
+                            model = logo,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1.4f)
+                        )
+                    }
+                }
+                Text(
+                    text = item.name.withoutEmoji(),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 14.sp,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                )
+            }
+        }
+        return
+    }
     NewLookCard(
         width = width,
         height = width * 1.5f,
