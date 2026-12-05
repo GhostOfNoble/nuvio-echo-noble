@@ -1810,7 +1810,7 @@ class NewLookPreviewTest {
     @Test
     fun `home customise - hide and move a collection card`() {
         // Noble fork (noble.31 test): holding OK on a Home collection card did nothing; it now opens Customise.
-        // Home slots its own rows in between, so hold OK on the first card of each row going down; one is the
+        // Home slots its own rows in between, so hide the first card of each row going down; one is the
         // Streaming Services collection.
         com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
         show(menuOnTop = false, hideMenu = false)
@@ -1818,8 +1818,9 @@ class NewLookPreviewTest {
         for (n in 1..6) {
             key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
             holdFocused()
-            shot("98h-real-home-hold-row-$n")
-            key(KeyEvent.KEYCODE_BACK, settleMs = 800)
+            runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE row $n: $it") }
+            settle(1200)
+            shot("98h-real-home-hide-row-$n")
         }
     }
 
