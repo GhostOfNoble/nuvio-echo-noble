@@ -687,6 +687,46 @@ class NewLookPreviewTest {
         shot("69-live-full-screen")
         key(KeyEvent.KEYCODE_BACK, settleMs = 1200)
         shot("69b-live-back-from-full-screen")
+        // Noble fork (Customise everywhere): hold OK on a channel: Hide; on the next: Move it down; on a group: Move.
+        com.nuvio.tv.core.noble.Customise.init(context)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        holdOkKey()
+        shot("99a-live-channel-hold-menu")
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE live hide: $it") }
+        settle(900)
+        shot("99b-live-channel-hidden-frosted")
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 600)
+        holdOkKey()
+        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE live move: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("99c-live-channel-moving")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        holdOkKey()
+        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE group move: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 900)
+        shot("99d-live-group-moving")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
+        key(KeyEvent.KEYCODE_BACK, settleMs = 900)
+        shot("99e-live-done")
+    }
+
+    /** Holds OK on whatever has focus, as the remote does: OK down, OK repeating (a long press), then OK up. */
+    private fun holdOkKey() {
+        rule.runOnUiThread {
+            val a = rule.activity
+            val t = android.os.SystemClock.uptimeMillis()
+            a.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+            a.dispatchKeyEvent(KeyEvent(t, t + 600, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 1, 0, 0, 0, KeyEvent.FLAG_LONG_PRESS))
+        }
+        settle(300)
+        rule.runOnUiThread {
+            val t = android.os.SystemClock.uptimeMillis()
+            rule.activity.dispatchKeyEvent(KeyEvent(t, t + 700, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER, 0))
+        }
+        settle(800)
     }
 
     @Test
@@ -1765,6 +1805,82 @@ class NewLookPreviewTest {
         key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 600)
         key(KeyEvent.KEYCODE_BACK, settleMs = 1500)
         shot("98c-real-home-done")
+    }
+
+    @Test
+    fun `tabs customise - hide and move a tab`() {
+        com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
+        val base = "https://iptv.example/addon"
+        val addon = com.nuvio.tv.domain.model.Addon(
+            id = "com.nabil.iptv", name = "My IPTV", version = "1.11.0", description = null, logo = null,
+            baseUrl = base, catalogs = emptyList(),
+            types = listOf(ContentType.TV), resources = emptyList(), idPrefixes = listOf("xtl:")
+        )
+        com.nuvio.tv.core.live.LiveContent.updateInstalledAddons(listOf(addon))
+        val groups = listOf(
+            "Sky Sports" to listOf("Sky Sports Main Event", "Sky Sports Premier League", "Sky Sports Football", "Sky Sports Arena", "Sky Sports News"),
+            "TNT Sports" to listOf("TNT Sports 1", "TNT Sports 2", "TNT Sports 3", "TNT Sports 4"),
+            "4K Sports" to listOf("Sky Sports 4K", "TNT Sports Ultimate"),
+            "DAZN" to listOf("DAZN 1", "DAZN 2")
+        )
+        val tabs = groups.mapIndexed { g, (label, names) ->
+            val channels = names.mapIndexed { i, n ->
+                MetaPreview(
+                    id = "xtl:ch:${4000 + g * 100 + i}", type = ContentType.TV, rawType = "tv", name = n,
+                    poster = art("logo", "t$g$i", n), posterShape = PosterShape.POSTER,
+                    background = null, logo = art("logo", "t$g$i", n),
+                    description = null, releaseInfo = null, imdbRating = null, genres = emptyList()
+                )
+            }
+            com.nuvio.tv.ui.screens.collection.FolderTab(
+                label = label, rawType = "tv", isLoading = false,
+                catalogRow = com.nuvio.tv.domain.model.CatalogRow(
+                    addonId = addon.id, addonName = addon.name, addonBaseUrl = base, catalogId = "ch_$g", catalogName = label,
+                    type = ContentType.TV, items = channels, hasMore = false
+                )
+            )
+        }
+        val state = MutableStateFlow(
+            com.nuvio.tv.ui.screens.collection.FolderDetailUiState(
+                folder = com.nuvio.tv.domain.model.CollectionFolder(id = "sports", title = "Sports channels"),
+                collectionTitle = "IPTV",
+                viewMode = com.nuvio.tv.domain.model.FolderViewMode.TABBED_GRID,
+                catalogTypeSuffixEnabled = false,
+                tabs = tabs,
+                selectedTabIndex = 0,
+                isLoading = false
+            )
+        )
+        val vm = io.mockk.mockk<com.nuvio.tv.ui.screens.collection.FolderDetailViewModel>(relaxed = true)
+        io.mockk.every { vm.uiState } returns state
+        io.mockk.every { vm.tabFocusIndex } returns mutableMapOf()
+        io.mockk.every { vm.selectTab(any()) } answers { state.value = state.value.copy(selectedTabIndex = firstArg()) }
+        val tracker = io.mockk.mockk<com.nuvio.tv.ui.screens.browse.FocusedDetailsTracker>(relaxed = true)
+        io.mockk.every { tracker.details } returns MutableStateFlow(null)
+        io.mockk.every { vm.focusedDetails } returns tracker
+        val options = io.mockk.mockk<com.nuvio.tv.ui.components.posteroptions.PosterOptionsController>(relaxed = true)
+        io.mockk.every { options.state } returns MutableStateFlow(com.nuvio.tv.ui.components.posteroptions.PosterOptionsState())
+        io.mockk.every { vm.posterOptions } returns options
+        show(menuOnTop = false, hideMenu = false, route = Screen.Home.route) {
+            com.nuvio.tv.ui.screens.collection.FolderDetailScreen(viewModel = vm, onNavigateToDetail = { _, _, _ -> }, onBack = {})
+        }
+        settle(2500)
+        key(KeyEvent.KEYCODE_DPAD_UP, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        key(KeyEvent.KEYCODE_DPAD_RIGHT, settleMs = 900)
+        shot("99f-tabs-on-4k")
+        holdOkKey()
+        shot("99g-tab-hold-menu")
+        runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE tab hide: $it") }
+        settle(1200)
+        shot("99h-tab-hidden")
+        holdOkKey()
+        runCatching { rule.onNodeWithText("Move").performClick() }.onFailure { println("CUSTOMISE tab move: $it") }
+        settle(600)
+        key(KeyEvent.KEYCODE_DPAD_LEFT, settleMs = 900)
+        shot("99i-tab-moving")
+        key(KeyEvent.KEYCODE_DPAD_CENTER, settleMs = 900)
+        shot("99j-tabs-done")
     }
 
     /** Holds OK on the focused card (its long click). */

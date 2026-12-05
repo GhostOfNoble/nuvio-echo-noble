@@ -68,7 +68,10 @@ data class LiveUiState(
     /** Noble fork (Customise): hidden groups show (frosted) while customising, and the group being moved. */
     val customising: Boolean = false,
     val movingGroup: String? = null,
-    val hiddenGroups: Set<String> = emptySet()
+    val hiddenGroups: Set<String> = emptySet(),
+    /** Noble fork (Customise): the channel being moved, and the hidden channels in this group (shown while customising). */
+    val movingChannel: String? = null,
+    val hiddenChannels: Set<String> = emptySet()
 )
 
 /**
@@ -96,6 +99,13 @@ class LiveViewModel @Inject constructor(
 
     /** Set when a channel goes full screen; coming back puts focus on the channel that was playing. */
     var returningFromFullScreen: Boolean = false
+
+    // Noble fork (Customise everywhere): declared before init, which can load the groups straight away (a field
+    // declared after it would be reset to empty once that load had filled it).
+    private var allGroups: List<LiveGroup> = emptyList()
+    private var rawSections: List<Pair<String, List<LiveChannel>>> = emptyList()
+    private var rawHeadings = true
+    private var rawLoading = false
 
     init {
         viewModelScope.launch { loadGroups() }
@@ -147,7 +157,6 @@ class LiveViewModel @Inject constructor(
     }
 
     // ── Noble fork (Customise everywhere): hide and move groups, saved per profile ──
-    private var allGroups: List<LiveGroup> = emptyList()
 
     private fun customisedGroups(customising: Boolean): List<LiveGroup> =
         com.nuvio.tv.core.noble.Customise.apply(LIVE_GROUPS_SCOPE, allGroups, keepHidden = customising) { it.key }
@@ -162,10 +171,13 @@ class LiveViewModel @Inject constructor(
         _uiState.update {
             it.copy(groups = shown, selectedGroup = selected, customising = customising, movingGroup = moving, hiddenGroups = hidden)
         }
-        if (shown.getOrNull(selected)?.key != selectedKey) loadChannels(selected)
+        if (shown.getOrNull(selected)?.key != selectedKey) loadChannels(selected) else renderChannels()
     }
 
-    fun setCustomising(on: Boolean) = reapplyGroups(customising = on, moving = if (on) _uiState.value.movingGroup else null)
+    fun setCustomising(on: Boolean) {
+        if (!on) _uiState.update { it.copy(movingChannel = null) }
+        reapplyGroups(customising = on, moving = if (on) _uiState.value.movingGroup else null)
+    }
 
     fun setGroupHidden(key: String, hidden: Boolean) {
         com.nuvio.tv.core.noble.Customise.setHidden(LIVE_GROUPS_SCOPE, key, hidden)
@@ -236,21 +248,74 @@ class LiveViewModel @Inject constructor(
         }
     }
 
+    // Noble fork (Customise everywhere): the group's channels as loaded, before hiding and moving are applied.
+
+    private fun channelScope(section: String): String {
+        val group = _uiState.value.groups.getOrNull(_uiState.value.selectedGroup)?.key.orEmpty()
+        return "live.ch:$group:$section"
+    }
+
     private fun setSections(sections: List<Pair<String, List<LiveChannel>>>, loading: Boolean) {
-        val headings = ArrayList<Pair<Int, String>>()
-        val channels = ArrayList<LiveChannel>()
-        // Noble fork: a set, not a scan of the list for each channel (big rows made changing group stutter).
-        val seen = HashSet<String>()
-        sections.forEach { (name, list) ->
-            // A category of one part needs no heading.
-            if (sections.size > 1) headings += channels.size to name
-            list.forEach { c -> if (seen.add(c.id)) channels += c }
-        }
-        _uiState.update { it.copy(channels = channels, headings = headings, channelsLoading = loading) }
+        rawSections = sections
+        rawHeadings = true
+        rawLoading = loading
+        renderChannels()
     }
 
     private fun setChannels(channels: List<LiveChannel>, loading: Boolean) {
-        _uiState.update { it.copy(channels = channels, headings = emptyList(), channelsLoading = loading) }
+        rawSections = listOf("" to channels)
+        rawHeadings = false
+        rawLoading = loading
+        renderChannels()
+    }
+
+    private fun renderChannels() {
+        val customising = _uiState.value.customising
+        val headings = ArrayList<Pair<Int, String>>()
+        val channels = ArrayList<LiveChannel>()
+        val hidden = HashSet<String>()
+        // Noble fork: a set, not a scan of the list for each channel (big rows made changing group stutter).
+        val seen = HashSet<String>()
+        rawSections.forEach { (name, list) ->
+            val scope = channelScope(name)
+            val shown = com.nuvio.tv.core.noble.Customise.apply(scope, list, keepHidden = customising) { it.id }
+            // A category of one part needs no heading.
+            if (rawHeadings && rawSections.size > 1 && shown.isNotEmpty()) headings += channels.size to name
+            shown.forEach { c ->
+                if (seen.add(c.id)) {
+                    channels += c
+                    if (customising && com.nuvio.tv.core.noble.Customise.isHidden(scope, c.id)) hidden += c.id
+                }
+            }
+        }
+        _uiState.update { it.copy(channels = channels, headings = headings, channelsLoading = rawLoading, hiddenChannels = hidden) }
+    }
+
+    private fun sectionOf(channelId: String): String? = rawSections.firstOrNull { (_, list) -> list.any { it.id == channelId } }?.first
+
+    fun setChannelHidden(channelId: String, hidden: Boolean) {
+        val section = sectionOf(channelId) ?: return
+        com.nuvio.tv.core.noble.Customise.setHidden(channelScope(section), channelId, hidden)
+        if (hidden && !_uiState.value.customising) _uiState.update { it.copy(customising = true) }
+        reapplyGroups(customising = _uiState.value.customising)
+    }
+
+    fun startMovingChannel(channelId: String) {
+        _uiState.update { it.copy(customising = true, movingChannel = channelId) }
+        reapplyGroups(customising = true)
+    }
+
+    fun stopMovingChannel() = _uiState.update { it.copy(movingChannel = null) }
+
+    /** Moves the channel being moved one place up (-1) or down (1) within its part of the group. New index, or null. */
+    fun moveChannel(delta: Int): Int? {
+        val id = _uiState.value.movingChannel ?: return null
+        val section = sectionOf(id) ?: return null
+        val sectionIds = rawSections.first { it.first == section }.second.map { it.id }.toSet()
+        val keys = _uiState.value.channels.map { it.id }.filter { it in sectionIds }
+        if (!com.nuvio.tv.core.noble.Customise.move(channelScope(section), keys, id, delta)) return null
+        renderChannels()
+        return _uiState.value.channels.indexOfFirst { it.id == id }
     }
 
     /** Noble fork (noble.22 test): the last 10 channels played, newest first (older installs start from last/previous). */
