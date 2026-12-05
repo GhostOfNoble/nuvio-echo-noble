@@ -41,6 +41,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.AppTheme
 import com.nuvio.tv.ui.theme.Mosaic
 import com.nuvio.tv.ui.theme.MosaicStarMarker
+import com.nuvio.tv.ui.theme.drawMosaicStar
 import com.nuvio.tv.ui.theme.MosaicVariant
 import com.nuvio.tv.ui.theme.mosaicVariant
 import kotlin.math.hypot
@@ -134,22 +135,11 @@ private fun MosaicThemeTile(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                // The Mosaic mark drawn in place (the launcher PNGs differ in debug builds).
+                // The Mosaic mark drawn in place (the launcher PNGs differ in debug builds). 5 Dec: the five-point star.
                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth(0.62f).aspectRatio(1f)) {
-                    val c = center
                     val r = size.minDimension * 0.46f
                     val gold = Brush.linearGradient(Mosaic.GoldRing, start = Offset.Zero, end = Offset(size.width, size.height))
-                    com.nuvio.tv.ui.theme.zelligeSquares(c, r).forEach { path ->
-                        drawPath(path, gold, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.075f))
-                    }
-                    val t = r * 0.30f
-                    val play = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(c.x - t * 0.55f, c.y - t * 0.75f)
-                        lineTo(c.x + t * 0.85f, c.y)
-                        lineTo(c.x - t * 0.55f, c.y + t * 0.75f)
-                        close()
-                    }
-                    drawPath(play, Color.White)
+                    drawMosaicStar(Offset(center.x, size.height * 0.52f), r, gold, r * 0.085f)
                 }
                 if (selected) {
                     MosaicStarMarker(

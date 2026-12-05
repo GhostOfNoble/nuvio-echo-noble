@@ -42,7 +42,12 @@ val LocalQuietSelection = androidx.compose.runtime.staticCompositionLocalOf { fa
  */
 internal val focusRingColor: Color
     @Composable @ReadOnlyComposable
-    get() = if (LocalQuietFocus.current || NuvioTheme.currentTheme == AppTheme.WHITE) HairlineColor else NuvioTheme.colors.FocusRing
+    get() = when {
+        // Noble fork (5 Dec, Nabil): in Mosaic the thing you're on always has the gold border, whatever Quiet focus says.
+        com.nuvio.tv.ui.theme.isMosaic -> NuvioTheme.colors.FocusRing
+        LocalQuietFocus.current || NuvioTheme.currentTheme == AppTheme.WHITE -> HairlineColor
+        else -> NuvioTheme.colors.FocusRing
+    }
 
 /**
  * Liquid glass at full transparency: no frosting and no blur, so it's plain layered

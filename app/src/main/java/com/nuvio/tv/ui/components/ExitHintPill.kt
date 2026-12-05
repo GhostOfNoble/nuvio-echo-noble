@@ -31,7 +31,7 @@ import androidx.tv.material3.Text
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.theme.Mosaic
 import com.nuvio.tv.ui.theme.isMosaic
-import com.nuvio.tv.ui.theme.zelligeSquares
+import com.nuvio.tv.ui.theme.drawMosaicStar
 
 /**
  * Noble fork (noble.26): "Press back again to exit" drawn by the app, in the theme, instead of an Android toast (the
@@ -53,19 +53,11 @@ internal fun ExitHintPill(visible: Boolean, modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (mosaic) {
-                    // The theme's mark: the zellige star in gold with the white play button.
+                    // The theme's mark: the Mosaic star in gold (5 Dec: five points, interlaced).
                     Canvas(Modifier.size(26.dp)) {
-                        val c = center
-                        val r = size.minDimension * 0.46f
                         val gold = Brush.linearGradient(Mosaic.GoldRing, start = Offset.Zero, end = Offset(size.width, size.height))
-                        zelligeSquares(c, r).forEach { drawPath(it, gold, style = Stroke(width = r * 0.11f)) }
-                        val t = r * 0.32f
-                        drawPath(Path().apply {
-                            moveTo(c.x - t * 0.55f, c.y - t * 0.75f)
-                            lineTo(c.x + t * 0.85f, c.y)
-                            lineTo(c.x - t * 0.55f, c.y + t * 0.75f)
-                            close()
-                        }, Color.White)
+                        val r = size.minDimension * 0.46f
+                        drawMosaicStar(Offset(center.x, size.height * 0.52f), r, gold, r * 0.13f)
                     }
                     Spacer(Modifier.width(10.dp))
                 }

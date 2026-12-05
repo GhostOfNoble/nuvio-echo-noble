@@ -122,6 +122,8 @@ internal fun NewLookCard(
     val focusedBorder = when {
         // Noble fork: Mosaic gives Mum the brand gold, a touch brighter so it still reads from across the room.
         com.nuvio.tv.core.mum.LocalSimpleMode.current -> Border(BorderStroke(5.dp, if (com.nuvio.tv.ui.theme.isMosaic) Color(0xFFF2C25A) else Color(0xFFFFC233)), shape = shape)
+        // Noble fork (5 Dec, Nabil): Mosaic always marks the focused card with a 2 dp gold border, and only that card.
+        com.nuvio.tv.ui.theme.isMosaic -> Border(BorderStroke(2.dp, ring), shape = shape)
         quietSelection -> Border.None
         else -> Border(BorderStroke(1.dp, ring), shape = shape)
     }

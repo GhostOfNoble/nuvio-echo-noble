@@ -76,8 +76,8 @@ fun LoadingIndicator(
 }
 
 /**
- * Noble fork: Mosaic's loader. The zellige star's gold line draws itself (both squares at once, as in the Portal
- * intro), then lets go from its start, over the same 2 s loop as the ring.
+ * Noble fork: Mosaic's loader. The star's gold line draws itself in one stroke (as in the Portal intro), then lets go
+ * from its start, over the same 2 s loop as the ring. (5 Dec: the five-point star.)
  */
 @Composable
 internal fun MosaicStarLoader(frame: () -> Float, modifier: Modifier) {
@@ -86,22 +86,22 @@ internal fun MosaicStarLoader(frame: () -> Float, modifier: Modifier) {
             modifier = Modifier
                 .size(NuvioTheme.spacing.xxxl)
                 .drawWithCache {
-                    val center = Offset(size.width / 2f, size.height / 2f)
-                    val radius = size.minDimension * 0.42f
-                    val squares = com.nuvio.tv.ui.theme.zelligeSquares(center, radius)
+                    val center = Offset(size.width / 2f, size.height * 0.52f)
+                    val radius = size.minDimension * 0.44f
+                    val squares = listOf(com.nuvio.tv.ui.theme.mosaicStarLine(center, radius))
                     val measures = squares.map { square ->
                         androidx.compose.ui.graphics.PathMeasure().apply { setPath(square, false) }
                     }
-                    val stroke = Stroke(width = size.minDimension * 0.06f, cap = StrokeCap.Round)
-                    val faint = Stroke(width = size.minDimension * 0.03f)
+                    val stroke = Stroke(width = size.minDimension * 0.06f, cap = StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+                    val faint = Stroke(width = size.minDimension * 0.03f, join = androidx.compose.ui.graphics.StrokeJoin.Round)
                     val segment = androidx.compose.ui.graphics.Path()
                     onDrawBehind {
                         val f = frame() / 60f
                         val head = LoadingEasing.transform((f / 0.8f).coerceIn(0f, 1f))
                         val tail = LoadingEasing.transform(((f - 0.2f) / 0.8f).coerceIn(0f, 1f))
-                        // The squares' outline, faint, so the star is always there; the gold line moves over it.
+                        // The star's line, faint, so the star is always there; the gold line moves over it.
                         squares.forEach { drawPath(it, com.nuvio.tv.ui.theme.Mosaic.Gold, alpha = 0.16f, style = faint) }
-                        // The same share of each square at once.
+                        // The moving stretch of the line.
                         segment.reset()
                         measures.forEach { m -> m.getSegment(tail * m.length, head * m.length, segment, true) }
                         drawPath(segment, com.nuvio.tv.ui.theme.Mosaic.Gold, style = stroke)
