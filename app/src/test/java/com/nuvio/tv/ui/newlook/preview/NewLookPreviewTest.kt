@@ -1811,10 +1811,11 @@ class NewLookPreviewTest {
     fun `home customise - hide and move a collection card`() {
         // Noble fork (noble.31 test): holding OK on a Home collection card did nothing; it now opens Customise.
         com.nuvio.tv.core.noble.Customise.init(org.robolectric.RuntimeEnvironment.getApplication())
-        show(menuOnTop = false, hideMenu = false)
+        // The collection row first, so one press down lands on it.
+        show(menuOnTop = false, hideMenu = false, rows = presentationRows().sortedBy { if (it.key == "collection_studios") 0 else 1 })
         settle(2500)
-        key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1200)
         key(KeyEvent.KEYCODE_DPAD_DOWN, settleMs = 1500)
+        shot("98c2-real-home-collection-focused")
         holdFocused()
         shot("98d-real-home-collection-hold-menu")
         runCatching { rule.onNodeWithText("Hide").performClick() }.onFailure { println("CUSTOMISE step failed: $it") }
