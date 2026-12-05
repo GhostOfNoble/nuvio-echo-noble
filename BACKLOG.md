@@ -367,7 +367,7 @@ App-wide consistency (he asked when this happens)
   4. Add-ons card version + catalogue line: merge into one 13 sp line.
   5. Customise Home mock: keep button hints clear of the cards; scroll the row so the Show button is never cut off.
   Contrast passed (secondary text about 7:1 on navy cards).
-- **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl.
+- **Customise Home** (2 Dec, Nabil: backlog for now). Hold OK on a card to start. Level 1: collection cards on Home can be moved (Left/Right, OK to drop) or hidden; hidden cards show frosted with a hidden mark only while customising. Level 2: inside a collection, rows can be hidden or moved; hidden rows fold into a frosted strip. Saved per TV profile, with no change to the Nuvio account collections. New feature, L. Mock-ups: /mnt/project-files/noble-mosaic-reskin/customise/ (92*, 93*); mock code is preview-only in NewLookPreviewTest on claude/project-thread-35slfl. Level 3 (Nabil, 5 Dec): inside an IPTV category (e.g. Sports channels), hide and reorder channels.
 - Mosaic brand sound (discussion only, thread "Create a Mosaic sound", 1 Dec): the app still plays the old Nuvio Echo intro sound under Portal and Night Portal. Nabil wants a sound that fits the brand, e.g. a short Moroccan-style jingle on an Arabian oud. Nothing to build yet.
 - **Channel up/down in the player.** Parked: Up/Down currently opens the scrubber. Idea to decide: on live channels only (no scrubbing there), Left/Right = previous/next channel in the same row, with a small channel logo banner. M.
 - **Menus feel laggy.** Performance pass later. M–L.
@@ -432,5 +432,5 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 4. Let him hide channels (Action, Arena, Golf, Tennis, Racing, Cricket...) and move them around himself.
 5. Hold on a channel shows "Add to library" and "Mark as watched", and "Go to details" just plays it: channel hold menu needs channel-relevant options only.
 6. Sports channels heading became a long breadcrumb ("Sports channels > Sky Sports · TV" ...) with no consistent capitals; he wants the old single heading with a sliding pill to pick the group.
-7. Holding on Home collections (e.g. Discover) does nothing: he expected hide/move/edit collections. Unclear what was built; to check.
+7. Holding on Home collections does nothing: Customise Home was never built (parked 2 Dec, see Customise Home item). Asked Nabil 5 Dec whether to promote it.
 Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more changes" 00:23.
