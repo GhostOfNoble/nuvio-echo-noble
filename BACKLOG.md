@@ -424,3 +424,13 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 ### noble.31 batch (Nabil, 5 Dec 00:08, "fix now")
 - Episodes panel (every show, IPTV or not): hold OK on an episode > "Mark watched up to here" (that episode, earlier ones in its season and all earlier seasons; specials left alone). Hold OK on a season > "Mark season as watched" (or "unwatched" when it already is). Before this, only the hero's watched toggle (whole show) existed; the ViewModel already had per-season marking, unused in this panel.
 - In-app update check: each release now also publishes version.json; the app reads .../releases/latest/download/version.json (plain download, no API limit) and falls back to the API. Cause of "GitHub API error: 403" not confirmed; likely the API's 60 requests/hour for one home connection. Our builds are prereleases by version name, so the app was on the Beta channel, which lists all releases through the API. The first update onto noble.31 still goes through the old check (or Downloader).
+
+### From noble.30 test (Nabil, 5 Dec 00:23)
+1. IPTV collection has a "Live football" card again: regression. Should be Today's Games, My Club, Sports channels; the rest of live football lives in Live TV.
+2. Channel pages: back to PORTRAIT tiles for everything (series and live), just fill the screen. Wide logo-only tiles (noble.27 concept d1bb9c4, noble.30 6b39aab) lose the names: every tile needs its channel name under/over the logo; several 4K channels share the same logo or have none.
+3. Channel order: TNT Sports 1, 2, 3, 4, 5 first, then the rest (Events channels don't belong mixed in). Sky Sports: Main Event, Premier League, Football, Arena, News, then the rest.
+4. Let him hide channels (Action, Arena, Golf, Tennis, Racing, Cricket...) and move them around himself.
+5. Hold on a channel shows "Add to library" and "Mark as watched", and "Go to details" just plays it: channel hold menu needs channel-relevant options only.
+6. Sports channels heading became a long breadcrumb ("Sports channels > Sky Sports · TV" ...) with no consistent capitals; he wants the old single heading with a sliding pill to pick the group.
+7. Holding on Home collections (e.g. Discover) does nothing: he expected hide/move/edit collections. Unclear what was built; to check.
+Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more changes" 00:23.
