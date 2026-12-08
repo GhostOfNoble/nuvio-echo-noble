@@ -450,3 +450,9 @@ Noble.31 (mark watched, update file) waits for these: Nabil chose "Wait for more
 
 ### NEXT FIX (Nabil 6 Dec 02:26, regression, waits on make the change)
 - Update bar's Download can't be reached from Home with the remote (not from Continue Watching, not from the profile icon); only via Settings. Cause: noble.13 (2334f54) made Up from the hero go to the bar via UpdateBarFocus.focus(). noble.27's still hero (82b2f0f) removed the hero's buttons, so that path (NewLookHome heroHasFocus branch) is never reached; Up from the first row now only goes to the top bar when the menu is on top, otherwise does nothing. Nothing else calls UpdateBarFocus.focus(). Fix: Up from Home's first row (and from the profile icon) goes to the update bar when it's showing. (S)
+
+### NEXT FIX (security audit 8 Dec, waits on make the change)
+Report: studio/SECURITY-AUDIT-2026-12-08.md. Verdict: clean; no login or token goes anywhere the official app doesn't send it.
+- Turn off CloudStream extensions in Mosaic: hide the extension repository settings and skip loading any extension (ExternalExtensionLoader), so no outside code can run with the app's access, even if one arrives through account sync. Only worth doing if Nabil doesn't use CloudStream extensions (to check: any extension repositories in Settings). (S, must-have)
+- Backlog (optional): one live traffic check of a test build in an emulator to confirm the code review. Costs one CI run. (S, nice-to-have)
+

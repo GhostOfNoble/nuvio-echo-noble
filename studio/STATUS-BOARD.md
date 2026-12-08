@@ -11,5 +11,6 @@ Updated: 2026-12-03 by Producer (process review thread). Lines marked "to confir
 | Settings / Appearance redesign (Theme card, layout zones, Add-ons, Content & Discovery) | Design (previews on main) | Art Director (Reskin thread) | Nabil's OK on previews, then "make the change" (to confirm) | 0 | 0 | — |
 | Profiles review | Parked | — | Fire Stick review (preview branch `claude/project-thread-lfb05u`) | 0 | 0 | — |
 | Live TV improvements | to confirm | Live TV thread | to confirm | to confirm | to confirm | — |
+| Security audit (8 Dec): turn off CloudStream extensions | Logged | Security & Licence | Nabil's "make the change" | 0 | 0 | — |
 
 Stages, in order: Logged → Batched → Approved ("make the change") → Design → Code → Review → Security → Build → Testing (Nabil) → Signed off → Done
