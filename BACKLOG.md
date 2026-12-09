@@ -421,6 +421,17 @@ Source: github.com/zoga2o3-ops/Nuvio-One (GPL-3.0, live TV from NuvioPlusIPTV by
 - PARKED (Nabil, 4 Dec 22:15: no use for it) (M) Player: ClearKey DRM streams from addon keys (895209966, c32f495ea).
 - (M) Calendar: month view, premiere badges, many follow fixes (6f35be29a and others). Our Calendar is Echo's; compare before porting.
 
+### From upstream: NuvioTV 1.2.0-beta.6 (seen 9 Dec 18:47; 186 commits since beta.5)
+- (S) Player: TrueHD audio no longer crashes on armeabi-v7a (Mum's Fire Stick build) (ceb66b369).
+- (S) Player: non-ASCII headers no longer crash the Blu-ray probe; bad auto-play exclusion regex no longer crashes (9a027ee3f, b7c9c8b84).
+- (S) Player: ignore outro timestamps past the end of the file; preload next-episode sources before the post-credits skip (7154bd05f).
+- (S) Home: startup no longer waits on the library premieres fetch (3657efaf5). Check whether it applies to our Home.
+- (S) Profiles: fix a DataStore race when switching/clearing a profile (c985ced69).
+- (M) Trakt: sync rebuilt on a snapshot engine, library cached to disk per profile, parallel page reads (b6d0e068f, a05fe5177, cd68a8922). Faster Trakt on start; bigger port.
+- (M) Home: "in your library" bookmark badge on catalog cards, with a setting (717a6d1e1). Design call.
+- (S-M) Player: offer video-only playback when audio DRM fails (a1716b84c).
+- Not for Noble: Usenet indexer settings, translations.
+
 ### noble.31 batch (Nabil, 5 Dec 00:08, "fix now")
 - Episodes panel (every show, IPTV or not): hold OK on an episode > "Mark watched up to here" (that episode, earlier ones in its season and all earlier seasons; specials left alone). Hold OK on a season > "Mark season as watched" (or "unwatched" when it already is). Before this, only the hero's watched toggle (whole show) existed; the ViewModel already had per-season marking, unused in this panel.
 - In-app update check: each release now also publishes version.json; the app reads .../releases/latest/download/version.json (plain download, no API limit) and falls back to the API. Cause of "GitHub API error: 403" not confirmed; likely the API's 60 requests/hour for one home connection. Our builds are prereleases by version name, so the app was on the Beta channel, which lists all releases through the API. The first update onto noble.31 still goes through the old check (or Downloader).
